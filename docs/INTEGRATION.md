@@ -94,3 +94,15 @@
 ## 8. 持久层统一约定
 
 全组统一采用 Spring JDBC（JdbcTemplate）访问 MySQL。每个模块只通过自己的 Repository 读写所属表；跨模块业务通过模块 Service 契约调用。迁移脚本按版本追加，已共享的历史脚本不回写。各成员使用本机数据库，环境变量和建库步骤见 DATABASE_ACCESS.md。
+
+## 9. M01 MVP 补充（2026-12-12，待联调冻结）
+
+M01 已实现后端登录与资料；其他模块状态不变。详见 [API 契约](m01/M01-API契约.md) 和 [Java 协作签名](m01/M01-模块协作说明.md)。
+
+- 新增 GET /api/v1/auth/csrf，写请求均携带 X-CSRF-TOKEN；登录轮换 Session ID 并使旧 CSRF 失效，前端重新领取。Cookie 暂定 JSESSIONID、HttpOnly、SameSite=Lax、空闲 30 分钟；HTTPS 设置 SESSION_COOKIE_SECURE=true。
+- /api/** 和 /uploads/** 统一保护：健康检查、CSRF、发码、登录允许匿名，其余须登录。角色与资源归属仍由各模块 Service 检查。
+- CurrentUserService.requireCurrentUserId() 提供可信身份；requireCurrentUser() 返回内部账号，不直接序列化公开。AccountStatusService.setBanned(long, boolean) 检查当前管理员，在外层事务提交后失效目标全部已有 Session。
+- GET/PATCH /users/me、GET /users/{id}/profile 已实现；B/D 数据暂返回 NOT_INTEGRATED，等待 ProfileQueries 适配。
+- A 暂维护 POST /uploads，仅 avatar，JPEG/PNG、2 MiB 暂定；B/D 扩展 usage 前先协调，不创建竞争路由。
+- 冷却暂定 HTTP 429 CODE_COOLDOWN，邮件失败 503 MAIL_UNAVAILABLE；SQL 位于 migrations/drafts，编号待协调，不自动执行。
+- Mock 仅显式 dev/test 本机文件收件，生产不降级；真实 MySQL／SMTP 状态以 M01 测试记录为准。

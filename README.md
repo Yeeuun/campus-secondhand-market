@@ -68,6 +68,10 @@ mvn spring-boot:run
 
 前端配置和 E 管理端实现尚未纳入本次提交，因此此提交本身不提供可运行的前端页面。
 
+## M01 后端更新（2026-12-12）
+
+上文骨架状态描述初始 main 基线；本分支新增 M01 邮箱验证码、Session/CSRF、个人资料、头像与账号状态协作，其他模块仍为骨架，不含前端或 M05。启动与本机收件见 [M01 README](backend/src/main/java/com/campusmarket/m01auth/README.md)，接口与测试见 [docs/m01](docs/m01/M01-API契约.md)。无凭据时可显式启动仅本机 H2 测试服务器供合成数据联调，不等同真实 MySQL 验收。
+
 ## 协作约定
 
 1. API 使用 `/api/v1` 前缀，成功与失败响应遵循统一结构。
