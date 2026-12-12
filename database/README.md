@@ -24,3 +24,7 @@
 | `category`、`audit_log` | E | 分类与后台审计由 E 维护 |
 
 精确字段、约束和迁移脚本经团队评审后再追加。
+
+## 团队访问约定
+
+Java 后端统一使用 Spring JDBC（JdbcTemplate）。每位成员连接自己的本机 MySQL 数据库；建表和变更通过 migrations/ 中的版本化 SQL 共享。完整配置与执行说明见 [docs/DATABASE_ACCESS.md](../docs/DATABASE_ACCESS.md)。

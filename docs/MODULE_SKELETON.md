@@ -42,3 +42,7 @@
 6. 相关负责人共同更新 `docs/INTEGRATION.md`，之后再开展跨模块联调。
 
 本骨架不代表各模块功能已经实现，也不代表草稿接口已通过团队评审。
+
+## 数据访问约定
+
+全组统一使用 Spring JDBC（JdbcTemplate）。Repository 只能读写本模块所属表；SQL 迁移由各模块负责人按 docs/DATABASE_ACCESS.md 约定追加到 database/migrations/，不得修改已共享的历史脚本。

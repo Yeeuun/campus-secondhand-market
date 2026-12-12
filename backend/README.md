@@ -1,6 +1,6 @@
 # Backend
 
-一期 Spring Boot 单体后端骨架。当前提供 `/api/v1/health` 和统一响应封装，尚未连接 MySQL，也没有实现业务模块、Session 登录或管理员鉴权。
+一期 Spring Boot 单体后端骨架，统一使用 Spring JDBC + 本机 MySQL。当前提供 `/api/v1/health` 和统一响应封装；数据库连接配置已加入，业务 Repository、表迁移、Session 登录和管理员鉴权仍待实现。
 
 ## 环境
 
@@ -32,4 +32,8 @@ com.campusmarket/
 └─ m08admin/
 ```
 
-持久化技术和迁移工具尚未在 Sprint 1 设计基线中冻结；添加前由团队确认后，在 `pom.xml`、`application.yml` 和 `database/migrations/` 同步约定。
+持久层已统一为 Spring JDBC（JdbcTemplate）；自动迁移工具尚未选定，当前按团队评审后的版本化 SQL 手动执行。
+
+## 持久层约定
+
+全组统一使用 Spring JDBC（JdbcTemplate）访问本机 MySQL 8.x。仓储类位于各自模块的 repository/ 包；业务规则留在 service/；模块间通过 Service 契约协作，不直接访问其他模块的数据表。本机连接变量、迁移顺序和数据归属见 [docs/DATABASE_ACCESS.md](../docs/DATABASE_ACCESS.md)。

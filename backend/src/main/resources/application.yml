@@ -1,6 +1,11 @@
 spring:
   application:
     name: campusmarket-backend
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/campus_market?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USERNAME:campus_market}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
 
 server:
   port: ${SERVER_PORT:8080}

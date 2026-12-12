@@ -21,6 +21,7 @@ flowchart LR
 | 前端 | Vue 3、Vite、JavaScript |
 | 后端 | Java 17、Spring Boot 3.5.x、Maven |
 | 数据库 | MySQL 8.x；结构通过版本化迁移脚本维护 |
+| 数据访问 | 全组统一使用 Spring JDBC（JdbcTemplate） |
 | API | REST/JSON，统一前缀 `/api/v1`；响应包含 `code`、`message`、`data` |
 | 会话 | 服务端 Session 与 Cookie；后端负责身份和权限校验 |
 
@@ -29,6 +30,7 @@ flowchart LR
 - `backend/`：Spring Boot 基础骨架，包含统一响应、异常处理和健康检查接口。
 - `database/`：数据库迁移目录及协作约定，目前不包含业务表迁移。
 - `docs/INTEGRATION.md`：模块接口、状态和协作边界约定。
+- `docs/DATABASE_ACCESS.md`：本机 MySQL、Spring JDBC 和迁移脚本协作规范。
 - `frontend/`：本地工作目录中的前端内容不属于本次提交范围；E 管理端页面、API、mock 数据和样式仍由负责同学在本地开发。
 
 ## 模块分工
@@ -51,7 +53,7 @@ flowchart LR
 - M01–M08 后端模块包骨架，统一采用 Controller、Service、DTO、Entity、Repository 分层。
 - 后端 Maven 配置、数据库目录说明、接口协作文档和[模块骨架说明](docs/MODULE_SKELETON.md)。
 
-本次提交不包含 SRS、会议记录等原始项目材料，也不包含 E 管理端的页面、API、mock 数据或样式。M01–M08 目前只有包结构和协作边界，没有业务实现、数据库迁移、Session 登录或真实权限控制。
+本次提交不包含 SRS、会议记录等原始项目材料，也不包含 E 管理端的页面、API、mock 数据或样式。后端已配置 Spring JDBC 与本机 MySQL 连接入口；M01–M08 目前只有包结构和协作边界，业务 Repository、数据库迁移、Session 登录和真实权限控制仍待实现。
 
 ## 本地运行
 
