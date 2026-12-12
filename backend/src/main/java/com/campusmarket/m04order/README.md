@@ -24,3 +24,13 @@
 验证记录：后端 Maven 按 Java 17 目标编译成功；独立临时 Java 程序检查状态规则 27 项、预约和参与者规则 30 项，均通过。当前团队 POM 未引入测试框架，因此临时验证程序未加入仓库。
 
 新增跨模块方法、字段和状态前，由相关模块负责人先确认 `docs/INTEGRATION.md`。模块不得直接修改其他模块的数据表。
+
+## 基础订单接口（待 A/B 联调）
+
+`POST /api/v1/orders` 创建 `pending_confirm` 申请；`GET /api/v1/orders` 按当前用户的 buyer/seller 身份分页查询。M04 只维护 `trade_order`，通过 `OrderIdentityPort` 获取可信身份和账号状态，通过 `OrderItemPort` 在同一数据源事务中锁定商品并复核状态；正式实现须由 A/B 模块提供。当前没有 A/B 正式实现。
+
+订单 Service 和 Controller 由 M04 专属 `m04.order.enabled=true` 条件开关加载。默认关闭时，整个后端可正常启动，订单 GET/POST 仅返回 503 `ORDER_UNAVAILABLE`，不执行任何订单操作；显式开启时仍必须提供 A/B 接口实现，否则启动失败。此开关不提供身份绕过能力。M04 专属异常映射处理 400/401/403/409；商品不存在 404 `ITEM_NOT_FOUND`、自购 403 `SELF_PURCHASE_FORBIDDEN` 暂待团队确认。
+
+本地 `database/local-test/m04/` 的模拟 `user/item` 表、`X-M04-Test-User` 请求头和模拟适配器只用于隔离测试，均不在正式后端运行代码或正式 migrations 中。真实 MySQL 的仓储读写检查 17 项通过；使用模拟 A/B 依赖的 HTTP/MySQL 检查 26 项通过，含商品下架与下单争锁分支。两项检查后订单表为 0 行、模拟商品保持 `on_sale`。这**不是**正式 Session 登录或真实商品服务联调。
+
+默认开关验证：不传 `m04.order.enabled` 时，用同样的 classpath 编译并运行 `StartupGateCheck.java`。预期健康检查为 200，订单 GET 为 503 `ORDER_UNAVAILABLE`；这个程序不提供模拟身份或商品适配器。

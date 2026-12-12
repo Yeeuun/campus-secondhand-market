@@ -1,0 +1,55 @@
+package com.campusmarket.m04order.controller;
+
+import com.campusmarket.common.ApiResponse;
+import com.campusmarket.m04order.service.OrderApplicationService;
+import com.campusmarket.m04order.service.OrderParticipantRules;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+/** M04-only HTTP mapping; shared exception handling remains unchanged. */
+@Order(Ordered.HIGHEST_PRECEDENCE)
+@RestControllerAdvice(assignableTypes = OrderController.class)
+public class OrderExceptionHandler {
+    @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class,
+            HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class})
+    public ResponseEntity<ApiResponse<Void>> invalidInput(Exception exception) {
+        return response(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "订单参数不合法");
+    }
+
+    @ExceptionHandler(OrderParticipantRules.MissingIdentityException.class)
+    public ResponseEntity<ApiResponse<Void>> unauthenticated() {
+        return response(HttpStatus.UNAUTHORIZED, "SESSION_EXPIRED", "请先登录");
+    }
+
+    @ExceptionHandler({OrderParticipantRules.ForbiddenException.class,
+            OrderApplicationService.SelfPurchaseException.class,
+            OrderApplicationService.AccountInactiveException.class})
+    public ResponseEntity<ApiResponse<Void>> forbidden(RuntimeException exception) {
+        String code = exception instanceof OrderApplicationService.SelfPurchaseException
+                ? "SELF_PURCHASE_FORBIDDEN" : "FORBIDDEN";
+        return response(HttpStatus.FORBIDDEN, code, "无权执行该操作");
+    }
+
+    @ExceptionHandler(OrderApplicationService.OrderItemNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> itemNotFound() {
+        return response(HttpStatus.NOT_FOUND, "ITEM_NOT_FOUND", "商品不存在");
+    }
+
+    @ExceptionHandler(OrderApplicationService.OrderConflictException.class)
+    public ResponseEntity<ApiResponse<Void>> conflict() {
+        return response(HttpStatus.CONFLICT, "ORDER_STATE_CONFLICT", "商品状态已变化，请刷新后重试");
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> response(HttpStatus status, String code, String message) {
+        return ResponseEntity.status(status).body(ApiResponse.error(code, message));
+    }
+}

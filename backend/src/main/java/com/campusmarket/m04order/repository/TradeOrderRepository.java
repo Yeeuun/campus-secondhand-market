@@ -1,0 +1,94 @@
+package com.campusmarket.m04order.repository;
+
+import com.campusmarket.m04order.entity.TradeOrder;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.stereotype.Repository;
+
+/** Owns access to trade_order only; cross-module item/user data stays in their services. */
+@Repository
+public class TradeOrderRepository {
+    private final JdbcTemplate jdbc;
+    private final TradeOrderRowMapper rowMapper = new TradeOrderRowMapper();
+
+    public TradeOrderRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Local test schema generates a BIGINT key; the team ID policy is pending review. */
+    public long insert(TradeOrder order) {
+        Objects.requireNonNull(order, "order");
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    TradeOrderJdbcSchema.INSERT, Statement.RETURN_GENERATED_KEYS);
+            statement.setLong(1, order.getItemId());
+            statement.setLong(2, order.getBuyerId());
+            statement.setLong(3, order.getSellerId());
+            statement.setString(4, order.getStatus().getValue());
+            setTime(statement, 5, order.getAppointTime());
+            statement.setString(6, order.getAppointPlace());
+            setTime(statement, 7, order.getAgreedAt());
+            setTime(statement, 8, order.getBuyerConfirmedAt());
+            setTime(statement, 9, order.getSellerConfirmedAt());
+            setTime(statement, 10, order.getCompletedAt());
+            if (order.getCancelBy() == null) {
+                statement.setNull(11, java.sql.Types.VARCHAR);
+            } else {
+                statement.setString(11, order.getCancelBy().getValue());
+            }
+            return statement;
+        }, keyHolder);
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException("Insert did not return an order ID");
+        }
+        return key.longValue();
+    }
+
+    public Optional<TradeOrder> findById(long id) {
+        return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID, rowMapper, id).stream().findFirst();
+    }
+
+    /** One-based page and pageSize 1..100 are provisional API limits. */
+    public List<TradeOrder> findByBuyerId(long buyerId, int page, int pageSize) {
+        return page(TradeOrderJdbcSchema.FIND_BY_BUYER, buyerId, page, pageSize);
+    }
+
+    /** One-based page and pageSize 1..100 are provisional API limits. */
+    public List<TradeOrder> findBySellerId(long sellerId, int page, int pageSize) {
+        return page(TradeOrderJdbcSchema.FIND_BY_SELLER, sellerId, page, pageSize);
+    }
+
+    public long countByBuyerId(long buyerId) {
+        return jdbc.queryForObject(TradeOrderJdbcSchema.COUNT_BY_BUYER, Long.class, buyerId);
+    }
+
+    public long countBySellerId(long sellerId) {
+        return jdbc.queryForObject(TradeOrderJdbcSchema.COUNT_BY_SELLER, Long.class, sellerId);
+    }
+    private List<TradeOrder> page(String sql, long userId, int page, int pageSize) {
+        if (page < 1 || pageSize < 1 || pageSize > 100) {
+            throw new IllegalArgumentException("page must be >= 1 and pageSize must be 1..100");
+        }
+        long offset = ((long) page - 1) * pageSize;
+        return jdbc.query(sql, rowMapper, userId, pageSize, offset);
+    }
+
+    private static void setTime(PreparedStatement statement, int position, LocalDateTime value)
+            throws SQLException {
+        if (value == null) {
+            statement.setNull(position, java.sql.Types.TIMESTAMP);
+        } else {
+            statement.setTimestamp(position, Timestamp.valueOf(value));
+        }
+    }
+}

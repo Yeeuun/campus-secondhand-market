@@ -1,0 +1,104 @@
+package com.campusmarket.m04order.service;
+
+import com.campusmarket.m04order.dto.CreateOrderRequest;
+import com.campusmarket.m04order.dto.CreateOrderResponse;
+import com.campusmarket.m04order.dto.OrderListResponse;
+import com.campusmarket.m04order.dto.OrderSummary;
+import com.campusmarket.m04order.entity.OrderStatus;
+import com.campusmarket.m04order.entity.TradeOrder;
+import com.campusmarket.m04order.repository.TradeOrderRepository;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@ConditionalOnProperty(prefix = "m04.order", name = "enabled", havingValue = "true")
+public class OrderApplicationService {
+    private static final ZoneId PROJECT_ZONE = ZoneId.of("Asia/Shanghai");
+    private final OrderIdentityPort identity;
+    private final OrderItemPort items;
+    private final TradeOrderRepository orders;
+
+    public OrderApplicationService(OrderIdentityPort identity, OrderItemPort items,
+                                   TradeOrderRepository orders) {
+        this.identity = identity;
+        this.items = items;
+        this.orders = orders;
+    }
+
+    @Transactional
+    public CreateOrderResponse create(CreateOrderRequest request) {
+        long buyerId = currentUserId();
+        OrderAppointmentRules.validateForCreation(request.appointTime(), request.appointPlace(), now());
+        // Item lock must be the first database row lock in the order creation transaction.
+        OrderItemPort.LockedItem item = items.lockById(request.itemId());
+        if (item == null) {
+            throw new OrderItemNotFoundException();
+        }
+        identity.requireActiveAccount(buyerId);
+        if (item.sellerId() == buyerId) {
+            throw new SelfPurchaseException();
+        }
+        if (!"on_sale".equals(item.status())) {
+            throw new OrderConflictException("Item is not on sale");
+        }
+        OrderAppointmentRules.validateForCreation(request.appointTime(), request.appointPlace(), now());
+        TradeOrder order = new TradeOrder();
+        order.setItemId(item.itemId());
+        order.setBuyerId(buyerId);
+        order.setSellerId(item.sellerId());
+        order.setStatus(OrderStatus.PENDING_CONFIRM);
+        order.setAppointTime(request.appointTime());
+        order.setAppointPlace(request.appointPlace());
+        long orderId = orders.insert(order);
+        return new CreateOrderResponse(orderId, OrderStatus.PENDING_CONFIRM.getValue());
+    }
+
+    @Transactional(readOnly = true)
+    public OrderListResponse list(String role, int page, int pageSize) {
+        long userId = currentUserId();
+        if (page < 1 || pageSize < 1 || pageSize > 100) {
+            throw new IllegalArgumentException("Invalid pagination");
+        }
+        List<TradeOrder> rows;
+        long total;
+        if ("buyer".equals(role)) {
+            rows = orders.findByBuyerId(userId, page, pageSize);
+            total = orders.countByBuyerId(userId);
+        } else if ("seller".equals(role)) {
+            rows = orders.findBySellerId(userId, page, pageSize);
+            total = orders.countBySellerId(userId);
+        } else {
+            throw new IllegalArgumentException("role must be buyer or seller");
+        }
+        List<OrderSummary> summaries = rows.stream().map(row -> {
+            OrderParticipantRules.requireView(userId, row.getBuyerId(), row.getSellerId());
+            return new OrderSummary(row.getId(), row.getItemId(), row.getBuyerId(),
+                    row.getSellerId(), row.getStatus().getValue(), row.getAppointTime(),
+                    row.getAppointPlace(), row.getBuyerConfirmedAt(), row.getSellerConfirmedAt());
+        }).toList();
+        return new OrderListResponse(summaries, total);
+    }
+
+    private long currentUserId() {
+        Long id = identity.currentUserId();
+        if (id == null) {
+            throw new OrderParticipantRules.MissingIdentityException();
+        }
+        return id;
+    }
+
+    private static LocalDateTime now() {
+        return LocalDateTime.now(PROJECT_ZONE);
+    }
+
+    public static final class OrderItemNotFoundException extends RuntimeException {}
+    public static final class SelfPurchaseException extends RuntimeException {}
+    public static final class AccountInactiveException extends RuntimeException {}
+    public static final class OrderConflictException extends RuntimeException {
+        public OrderConflictException(String message) { super(message); }
+    }
+}
