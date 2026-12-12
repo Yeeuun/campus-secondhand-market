@@ -106,3 +106,5 @@ M01 已实现后端登录与资料；其他模块状态不变。详见 [API 契�
 - A 暂维护 POST /uploads，仅 avatar，JPEG/PNG、2 MiB 暂定；B/D 扩展 usage 前先协调，不创建竞争路由。
 - 冷却暂定 HTTP 429 CODE_COOLDOWN，邮件失败 503 MAIL_UNAVAILABLE；SQL 位于 migrations/drafts，编号待协调，不自动执行。
 - Mock 仅显式 dev/test 本机文件收件，生产不降级；真实 MySQL／SMTP 状态以 M01 测试记录为准。
+
+M01 前端已按原始 HTML 原型实现登录与个人资料，启动见 frontend/README.md。本轮联调统一使用 `http://127.0.0.1:5173` 与 `http://127.0.0.1:8080`，避免混用主机名；Vite 代理 /api 和 /uploads。请求层统一携带 Cookie 与写请求 CSRF，登录后刷新令牌，401 返回登录。上方本地地址表保留初始骨架示例，M01 实际联调以本段为准。H2 浏览器验收结果见 m01/M01-测试记录.md，不代表 MySQL 验收。

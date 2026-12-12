@@ -70,7 +70,7 @@ mvn spring-boot:run
 
 ## M01 后端更新（2026-12-12）
 
-上文骨架状态描述初始 main 基线；本分支新增 M01 邮箱验证码、Session/CSRF、个人资料、头像与账号状态协作，其他模块仍为骨架，不含前端或 M05。启动与本机收件见 [M01 README](backend/src/main/java/com/campusmarket/m01auth/README.md)，接口与测试见 [docs/m01](docs/m01/M01-API契约.md)。无凭据时可显式启动仅本机 H2 测试服务器供合成数据联调，不等同真实 MySQL 验收。
+上文骨架状态描述初始 main 基线；本分支新增 M01 邮箱验证码、Session/CSRF、个人资料、头像与账号状态协作，以及配套 Vue 登录与资料前端，其他模块仍为骨架，不含 M05。后端与收件见 [M01 README](backend/src/main/java/com/campusmarket/m01auth/README.md)，前端启动见 [frontend/README.md](frontend/README.md)，接口与测试见 [docs/m01](docs/m01/M01-API契约.md)。统一使用 127.0.0.1：前端 5173 代理后端 8080。无凭据时可显式启动仅本机 H2 测试服务联调，不等同真实 MySQL 验收。
 
 ## 协作约定
 
