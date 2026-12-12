@@ -1,0 +1,24 @@
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*.local
+
+# Backend
+backend/target/
+backend/.env
+backend/*.log
+
+# Runtime data and credentials
+uploads/
+*.local.yml
+*.local.yaml
+.env
+.env.*.local
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.iml

@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: campusmarket-backend
+
+server:
+  port: ${SERVER_PORT:8080}
+
+logging:
+  level:
+    root: INFO
+    com.campusmarket: INFO
