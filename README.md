@@ -48,9 +48,10 @@ flowchart LR
 - Spring Boot 应用启动入口。
 - 通用 API 响应结构和全局异常处理。
 - `GET /api/v1/health` 健康检查接口。
-- 后端 Maven 配置、数据库目录说明和接口协作文档。
+- M01–M08 后端模块包骨架，统一采用 Controller、Service、DTO、Entity、Repository 分层。
+- 后端 Maven 配置、数据库目录说明、接口协作文档和[模块骨架说明](docs/MODULE_SKELETON.md)。
 
-本次提交不包含 SRS、会议记录等原始项目材料，也不包含 E 管理端的页面、API、mock 数据或样式。当前骨架没有接入 MySQL、Session 登录、业务模块或真实权限控制。
+本次提交不包含 SRS、会议记录等原始项目材料，也不包含 E 管理端的页面、API、mock 数据或样式。M01–M08 目前只有包结构和协作边界，没有业务实现、数据库迁移、Session 登录或真实权限控制。
 
 ## 本地运行
 
