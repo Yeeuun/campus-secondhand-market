@@ -46,6 +46,8 @@ PATCH 示例：`{"nickname":"新昵称","avatarUrl":"/uploads/avatars/1/服务�
 
 `NOT_INTEGRATED` 表示 B/D 依赖未接入，不表示用户没有商品／评价。接入后由对应 Service 返回 `AVAILABLE` 与公开 DTO 集合。当前无虚构商品或评价。
 
+V1.1 前端公开主页地址 `/profiles/{userId}`，B 商品详情传真实用户ID；聊天返回链接可使用 `?fromConversation={conversationId}`。个人中心 `/me` 为本人资料；订单、发布、收藏入口和公开主页举报入口依赖其他模块，当前只提示待接入，不返回或模拟业务数据。
+
 ## 错误
 
 结构：`{"code":"CODE_INVALID","message":"验证码错误","data":null}`。

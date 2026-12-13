@@ -3,13 +3,17 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { session } from '../state/session.js'
 import * as api from '../api/m05/index.js'
-import { mergeMessages, validMessage, textLength, readOnlyText, startPolling } from '../utils/messages.js'
+import { mergeMessages, validMessage, textLength, readOnlyText, startPolling, canOpenOrder, peerProfileRoute, showRiskBanner } from '../utils/messages.js'
 import MessageBubble from '../components/MessageBubble.vue'
+import UserAvatar from '../components/UserAvatar.vue'
+import { assessMessage } from '../utils/moderation.js'
 
 const route = useRoute(), router = useRouter()
 const threads = ref([]), current = ref(null), messages = ref([]), draft = ref('')
 const error = ref(''), loading = ref(true), sending = ref(false), switching = ref(false)
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
+const dismissedRisk = ref(false), orderNotice = ref(false)
+const risk = computed(() => assessMessage(draft.value))
 let alive = true, generation = 0, stopPolling = () => {}, refreshing = false
 const canSend = computed(() => current.value && !current.value.readOnly && validMessage(draft.value) && !sending.value && !switching.value)
 async function loadList(append = false) {
@@ -25,6 +29,7 @@ async function readVisible(thread, rows) {
 async function select(id) {
   const selected = ++generation
   switching.value = true; error.value = ''; messages.value = []; current.value = null; draft.value = ''
+  dismissedRisk.value = false; orderNotice.value = false
   try {
     const data = await api.history(id)
     if (!alive || selected !== generation) return
@@ -119,10 +124,15 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
         <button v-if="listBefore" class="m01-button" @click="loadList(true).catch(e => error = e.message)">更多会话</button>
       </aside>
       <div v-if="current" class="chat">
-        <header><h2>{{ current.peer?.nickname || '账号不可用' }}</h2><p>{{ current.itemTitle }} · 商品 #{{ current.itemId }} <span v-if="current.itemStatus === 'sold'">（已售，既有会话可继续沟通）</span></p></header>
+        <header>
+          <RouterLink v-if="current.peer" class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="40" /><h2>{{ current.peer.nickname }}</h2></RouterLink>
+          <h2 v-else>账号不可用</h2>
+          <div class="product"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><div><strong>{{ current.itemTitle }}</strong><p>商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</p></div><button v-if="canOpenOrder(current)" class="m01-button" @click="orderNotice = true">确认下单</button></div>
+          <p v-if="orderNotice" role="status">订单服务尚未接入，请等待 C 模块提供下单入口。</p>
+        </header>
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
         <div class="history" aria-label="聊天记录"><button v-if="before" class="m01-button" :disabled="switching" @click="older">查看更早消息</button><p v-if="!messages.length" class="empty">还没有消息，开始站内沟通吧。</p><MessageBubble v-for="message in messages" :key="message.id" :message="message" :mine="message.senderId === session.user?.userId" /></div>
-        <form class="composer" @submit.prevent="send"><label for="message-content">发送消息</label><textarea id="message-content" v-model="draft" :disabled="current.readOnly || sending" rows="3" placeholder="在站内约定价格、时间和地点，请勿发送外部联系方式。"></textarea><div><small :class="{ over: textLength(draft) > 500 }">{{ textLength(draft) }}/500 字</small><button class="m01-button primary" :disabled="!canSend">{{ sending ? '发送中…' : '发送消息' }}</button></div></form>
+        <form class="composer" @submit.prevent="send"><label for="message-content">发送消息</label><div v-if="showRiskBanner(risk, dismissedRisk)" class="risk" role="status"><span>请在站内沟通，谨慎对待站外联系和提前付款。</span><button type="button" @click="dismissedRisk = true" aria-label="关闭安全提示">×</button></div><textarea id="message-content" v-model="draft" :disabled="current.readOnly || sending" rows="3" placeholder="在站内约定价格、时间和地点，请勿发送外部联系方式。"></textarea><div><small :class="{ over: textLength(draft) > 500 }">{{ textLength(draft) }}/500 字</small><button class="m01-button primary" :disabled="!canSend">{{ sending ? '发送中…' : '发送消息' }}</button></div></form>
       </div>
       <div v-else class="choose"><h2>{{ switching ? '正在加载聊天记录' : '选择一个会话' }}</h2><p>与买家或卖家在站内安心沟通。</p></div>
     </section>
@@ -138,6 +148,7 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 .thread { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 8px; border: 1px solid transparent; background: transparent; padding: 15px; border-radius: 14px; color: #334155; margin: 8px 0; }
 .thread.selected { background: white; border-color: #c7d2fe; }.thread span { font-size: 12px; overflow-wrap: anywhere; }.thread small { color: #64748b; }.thread b { background: #e11d48; color: white; border-radius: 15px; padding: 2px 7px; font-size: 11px; }
 .chat { display: flex; flex-direction: column; min-width: 0; }.chat header { padding: 20px 24px; border-bottom: 1px solid #edf0f5; }.chat header p { font-size: 12px; color: #64748b; margin: 0; }
+.peer { display:flex; align-items:center; gap:12px; color:inherit; text-decoration:none; }.peer h2 { margin:0; }.product { display:flex; align-items:center; gap:12px; padding-top:15px; }.product img { width:48px; height:48px; object-fit:cover; border-radius:8px; }.product div { flex:1; min-width:0; }.product strong { font-size:13px; overflow-wrap:anywhere; }.product p { margin-top:5px!important; }.risk { background:#fffbeb; color:#92400e; border-radius:8px; padding:10px; font-size:12px; gap:8px; }.risk button { border:0; background:transparent; color:inherit; font-size:20px; }
 .history { flex: 1; padding: 15px 24px; max-height: 440px; min-height: 240px; overflow-y: auto; }.composer { padding: 20px 24px; border-top: 1px solid #edf0f5; }.composer label { display: block; font-size: 12px; margin-bottom: 9px; color: #64748b; }.composer textarea { width: 100%; border: 1px solid #dce2ec; border-radius: 12px; padding: 12px; font: inherit; resize: vertical; }.composer > div { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }.composer small { color: #64748b; }.composer .over { color: #be123c; }
 .empty,.choose p { color: #64748b; font-size: 13px; line-height: 1.8; }.choose { display: grid; place-content: center; padding: 30px; text-align: center; }.error { background: #fff1f2; color: #9f1239; padding: 14px; border-radius: 12px; font-size: 14px; }.readonly,.consult { padding: 14px 24px; background: #fffbeb; color: #92400e; font-size: 13px; }.consult { margin-bottom: 16px; border-radius: 14px; }
 @media(max-width:700px) { .messages-page { padding: 0 12px; margin: 20px auto; }.messenger { grid-template-columns: 1fr; }.threads { max-height: 230px; overflow-y: auto; border-bottom: 1px solid #edf0f5; }.chat header,.composer,.history { padding: 16px; }.page-heading { align-items: flex-start; }h1 { font-size: 21px; } }

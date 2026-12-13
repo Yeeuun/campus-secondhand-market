@@ -83,7 +83,7 @@ public class MessageService {
         ItemMessagingQuery.Item item;
         try { item=items.find(c.itemId()); } catch(M05Exception unavailable) { item=null; }
         String reason=reason(c,item);
-        return new MessageViews.Thread(c.id(),c.itemId(),item==null?c.itemTitle():item.title(),item==null?"unavailable":item.status(),
+        return new MessageViews.Thread(c.id(),c.itemId(),item==null?c.itemTitle():item.title(),item==null?"unavailable":item.status(),item==null?null:item.thumbnailUrl(),item==null?null:item.price(),actor==c.buyerId(),
                 users.find(actor==c.buyerId()?c.sellerId():c.buyerId()),repository.unread(c,actor),c.lastMessageAt(),reason!=null,reason);
     }
     private String reason(Conversation c,ItemMessagingQuery.Item item) {

@@ -14,6 +14,8 @@
 
 Thread 字段：id、itemId、itemTitle、itemStatus、peer（id、nickname、avatarUrl、status）、unreadCount、lastMessageAt、readOnly、readOnlyReason。peer 使用 M01 内部无邮箱账号摘要；不返回邮箱、role、验证码或 Session。已下架／封禁仍可由可登录参与者读取历史。商品依赖不可用保留标题快照、status=unavailable，不能把快照当成实时商品。
 
+V1.1 追加 itemThumbnailUrl、itemPrice、buyer（由服务端根据会话身份判断），旧字段不变；B未提供图片或价格时为null。会话头像／昵称跳转 /profiles/{peer.id}，不通过昵称定位。C下单尚未接入，在售且 buyer=true、会话可写时入口仅显示待接入提示。
+
 会话列表按创建 ID 降序稳定翻页，未按最后活动重新排序；totalUnread 包含全部本人会话。历史首次查询最近一页，以 ID 升序返回；nextBeforeId 用于向前翻页。afterId 为最后已显示消息 ID，取其后的最早一页（升序）；hasMore 时后续轮询继续推进，避免漏掉突发消息。两种游标不可同时传，必须为正数；不使用时间戳作为分页键。
 
 已读时机：打开选中会话并成功展示最新页／增量页，且页面可见时，提交该页最后消息 ID；GET 不隐式修改已读。只允许标记该会话已存在的消息，旧游标不会倒退。自己发出的消息不计本人未读。
@@ -21,7 +23,7 @@ Thread 字段：id、itemId、itemTitle、itemStatus、peer（id、nickname、av
 | HTTP / code | 场景 |
 |---|---|
 | 400 INVALID_INPUT | 空白、超500 Unicode码点、无效游标／页大小 |
-| 400 CONTACT_BLOCKED | 联系方式命中；消息不入库 |
+| 400 CONTACT_BLOCKED | 联系方式、链接或配置的屏蔽词命中；消息不入库 |
 | 400 SELF_CONVERSATION | 咨询自己的商品 |
 | 401 SESSION_EXPIRED | 未登录／会话过期 |
 | 403 FORBIDDEN / CSRF_INVALID / ACCOUNT_BANNED | 非参与者、CSRF、操作者封禁；复用 M01 |
@@ -29,6 +31,8 @@ Thread 字段：id、itemId、itemTitle、itemStatus、peer（id、nickname、av
 | 409 ITEM_NOT_OPEN | 非在售商品首次咨询（暂定策略） |
 | 409 CONVERSATION_READ_ONLY | 下架、对方账号不可用、商品缺失或状态未知 |
 | 503 ITEM_SERVICE_UNAVAILABLE / DATABASE_UNAVAILABLE | B 未接入／消息数据服务不可用 |
+
+V1.1 微信／QQ等单纯平台词和先款等为软提示，不影响发送。明确账号的旧拦截保留为暂定规则。被拒消息不写入、不增加未读；词表和例外边界见 Sprint1-V1.1需求变更影响分析。
 
 readOnlyReason 为 ITEM_OFF_SHELF、ACCOUNT_UNAVAILABLE 或 ITEM_UNAVAILABLE。所有错误沿用统一响应，不返回 SQL 或内部异常。发送不自动重试；网络中断后的人工重发可能重复，消息幂等令牌未纳入本轮基线。
 

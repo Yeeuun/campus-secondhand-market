@@ -64,6 +64,17 @@ abstract class MessageAcceptance {
         long id=conversation(); assertThat(messages.create(itemId).id()).isEqualTo(id);
         as(seller); code(()->messages.create(itemId),"SELF_CONVERSATION");
     }
+    @Test void v11ProductCardAndBuyerEligibilityUseTrustedIds() {
+        items.data.put(itemId,new ItemMessagingQuery.Item(itemId,seller.id(),"合成教材","on_sale","/uploads/items/synthetic.png",new java.math.BigDecimal("35.50")));
+        long id=conversation(); var buyerView=messages.history(id,null,null,30).conversation();
+        assertThat(buyerView.buyer()).isTrue(); assertThat(buyerView.itemPrice()).isEqualByComparingTo("35.50");
+        assertThat(buyerView.itemThumbnailUrl()).isEqualTo("/uploads/items/synthetic.png");
+        assertThat(buyerView.peer().id()).isEqualTo(seller.id());
+        as(seller); var sellerView=messages.history(id,null,null,30).conversation();
+        assertThat(sellerView.buyer()).isFalse(); assertThat(sellerView.peer().id()).isEqualTo(buyer.id());
+        jdbc.update("UPDATE `user` SET nickname='same-name' WHERE id IN (?,?)",buyer.id(),seller.id());
+        assertThat(messages.history(id,null,null,30).conversation().peer().id()).isEqualTo(buyer.id());
+    }
     @Test void concurrentCreateUsesOneConversation() throws Exception {
         Set<Long> ids=new HashSet<>(parallel(8,()->{as(buyer);return messages.create(itemId).id();}));
         assertThat(ids).hasSize(1);
@@ -84,6 +95,12 @@ abstract class MessageAcceptance {
         long id=conversation();
         for(String text:List.of("电话：13800138000","１3８００１３８０００","1 3 8 0 0 1 3 8 0 0 0","微信 abc_123","QQ: 12345678","QQ号码是123456","wx: sample_id","12345678")) code(()->messages.send(id,text),"CONTACT_BLOCKED");
         assertThat(messages.history(id,null,null,30).items()).isEmpty();
+    }
+    @Test void v11BlockedMessageDoesNotIncreaseUnread() {
+        long id=conversation();
+        for(String text:List.of("微信 example.com","１ ３ ８ ０ ０ １ ３ ８ ０ ０ ０","傻 逼","代 考","裸 聊","刷 信 誉")) code(()->messages.send(id,text),"CONTACT_BLOCKED");
+        assertThat(messages.history(id,null,null,30).items()).isEmpty();
+        as(seller); assertThat(messages.list(null,30).totalUnread()).isZero();
     }
     @Test void ordinaryTradeNumbersAllowed() {
         long id=conversation();

@@ -4,6 +4,7 @@ import com.campusmarket.m01auth.dto.Profile;
 import com.campusmarket.m01auth.dto.SelfProfile;
 import com.campusmarket.m01auth.repository.AccountRepository;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,9 +20,10 @@ public class ProfileService {
     private final Clock clock;
     private final ObjectProvider<ProfileQueries.Items> items;
     private final ObjectProvider<ProfileQueries.Reviews> reviews;
+    private final ObjectMapper mapper;
     public ProfileService(AccountRepository accounts,CurrentUserService current,AvatarService avatars,Clock clock,
-            ObjectProvider<ProfileQueries.Items> items,ObjectProvider<ProfileQueries.Reviews> reviews) {
-        this.accounts=accounts; this.current=current; this.avatars=avatars; this.clock=clock; this.items=items; this.reviews=reviews;
+            ObjectProvider<ProfileQueries.Items> items,ObjectProvider<ProfileQueries.Reviews> reviews,ObjectMapper mapper) {
+        this.accounts=accounts; this.current=current; this.avatars=avatars; this.clock=clock; this.items=items; this.reviews=reviews; this.mapper=mapper;
     }
     public SelfProfile me() { return SelfProfile.from(current.requireCurrentUser()); }
     @Transactional
@@ -55,8 +57,19 @@ public class ProfileService {
         if(id<=0) throw M01Exception.invalid("用户 ID 不合法");
         var user=accounts.find(id).orElseThrow(() -> new M01Exception(404,"USER_NOT_FOUND","用户不存在"));
         var itemAdapter=items.getIfAvailable(); var reviewAdapter=reviews.getIfAvailable();
-        return new PublicProfile(Profile.from(user),itemAdapter==null?ProfileQueries.Section.disconnected():itemAdapter.findOnSale(id),
-                itemAdapter==null?ProfileQueries.Section.disconnected():itemAdapter.findSold(id),
-                reviewAdapter==null?ProfileQueries.Section.disconnected():reviewAdapter.findReceived(id));
+        return new PublicProfile(Profile.from(user),itemAdapter==null?ProfileQueries.Section.disconnected():safeSection(itemAdapter.findOnSale(id),false),
+                itemAdapter==null?ProfileQueries.Section.disconnected():safeSection(itemAdapter.findSold(id),false),
+                reviewAdapter==null?ProfileQueries.Section.disconnected():safeSection(reviewAdapter.findReceived(id),true));
+    }
+    /** Explicit scalar allowlist prevents adapters accidentally exposing private records. */
+    ProfileQueries.Section safeSection(ProfileQueries.Section section,boolean review) {
+        if(section==null || !"AVAILABLE".equals(section.status()) || section.items()==null) return ProfileQueries.Section.disconnected();
+        Set<String> allowed=review?Set.of("id","content","rating","createdAt","reviewerNickname"):Set.of("id","title","price","thumbnailUrl","status");
+        var safe=section.items().stream().limit(50).map(item->{
+            JsonNode node=mapper.valueToTree(item); var result=new LinkedHashMap<String,Object>();
+            for(String key:allowed) { JsonNode field=node.path(key); if(field.isValueNode() && !field.isNull()) result.put(key,mapper.convertValue(field,Object.class)); }
+            return result;
+        }).toList();
+        return new ProfileQueries.Section("AVAILABLE",safe);
     }
 }

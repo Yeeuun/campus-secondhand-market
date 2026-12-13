@@ -1,12 +1,19 @@
 <script setup>
 import { onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getPublicProfile } from '../api/m01/index.js'
 import { formatDate } from '../utils/m01.js'
 import AppIcon from '../components/AppIcon.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import StatusMessage from '../components/StatusMessage.vue'
 const route = useRoute()
+const router = useRouter()
+const reportNotice = ref(false)
+function goBack() {
+  if (/^[1-9]\d*$/.test(String(route.query.fromConversation || ''))) router.push({path:'/messages',query:{conversation:route.query.fromConversation}})
+  else if (window.history.state?.back) router.back()
+  else router.push('/me')
+}
 const profile = ref(null)
 const loading = ref(true)
 const error = ref('')
@@ -25,7 +32,7 @@ onUnmounted(() => generation++)
 
 <template>
   <main class="public-page">
-    <RouterLink class="back-link" to="/me">← 返回个人中心</RouterLink>
+    <button class="back-link" @click="goBack">← 返回上一页</button>
     <section class="public-card" aria-labelledby="public-title">
       <h1 id="public-title">公开主页</h1>
       <div v-if="loading" class="empty" role="status"><span class="m01-spinner"></span><p>正在加载公开资料…</p></div>
@@ -33,7 +40,8 @@ onUnmounted(() => generation++)
       <template v-else-if="profile">
         <div class="public-identity"><UserAvatar :url="profile.user.avatarUrl" :nickname="profile.user.nickname" :size="76" /><div><h2>{{ profile.user.nickname }}</h2><p>注册于 {{ formatDate(profile.user.registeredAt) }}</p></div><span class="public-badge"><AppIcon name="globe" :size="14" /> 公开资料</span></div>
         <p class="privacy-caption">这里仅展示公开昵称、头像及注册时间，不展示校园邮箱或登录信息。</p>
-        <div class="sections"><section v-for="section in sections" :key="section.key" class="dependency"><h3>{{ section.label }}</h3><div class="empty"><AppIcon :name="section.key === 'reviews' ? 'book' : 'globe'" :size="25" /><p>{{ profile[section.key]?.status === 'NOT_INTEGRATED' ? '数据服务尚未接入' : '展示契约尚待模块联调' }}</p><span>{{ section.key === 'reviews' ? '评价服务接入后将在这里展示' : '商品服务接入后将在这里展示' }}</span></div></section></div>
+        <button class="m01-button" @click="reportNotice = true">举报该用户</button><p v-if="reportNotice" role="status">举报服务尚未接入，请等待 D 模块提供举报组件。</p>
+        <div class="sections"><section v-for="section in sections" :key="section.key" class="dependency"><h3>{{ section.label }}</h3><div v-if="profile[section.key]?.status !== 'AVAILABLE'" class="empty"><AppIcon :name="section.key === 'reviews' ? 'book' : 'globe'" :size="25" /><p>数据服务尚未接入</p></div><p v-else-if="!profile[section.key].items.length" class="empty">暂无{{ section.label }}</p><article v-for="entry in profile[section.key]?.status === 'AVAILABLE' ? profile[section.key].items : []" :key="entry.id" class="entry"><strong>{{ section.key === 'reviews' ? (entry.reviewerNickname || '用户评价') : (entry.title || '商品') }}</strong><p>{{ section.key === 'reviews' ? entry.content : (entry.price == null ? '价格暂未提供' : `¥${entry.price}`) }}</p></article></section></div>
       </template>
     </section>
   </main>
@@ -41,7 +49,7 @@ onUnmounted(() => generation++)
 
 <style scoped>
 .public-page { flex: 1; max-width: 1124px; width: 100%; margin: 0 auto; padding: 32px 28px; }
-.back-link { display: inline-block; font-size: 12px; color: #526789; text-decoration: none; margin-bottom: 24px; }
+.back-link { display: inline-block; font-size: 12px; color: #526789; text-decoration: none; margin-bottom: 24px; border:0; background:transparent; }
 .back-link:hover { color: #4338ca; }
 .public-card { background: white; border: 1px solid #e3e8f1; border-radius: 23px; padding: 30px 34px; }
 .public-card h1 { margin: 0 0 26px; font-size: 20px; }
@@ -54,6 +62,7 @@ onUnmounted(() => generation++)
 .sections { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
 .dependency { border: 1px solid #e7ecf3; border-radius: 16px; padding: 18px; }
 .dependency h3 { margin: 0; font-size: 13px; color: #475569; }
+.entry { border-top:1px solid #edf0f5; padding:12px 0; overflow-wrap:anywhere; font-size:13px; }.entry p { color:#64748b; white-space:pre-wrap; }
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 0 22px; text-align: center; color: #6b7d99; }
 .empty p { font-size: 12px; margin: 13px 0 6px; color: #55647d; }
 .empty span { font-size: 10px; line-height: 1.8; color: #64748b; }

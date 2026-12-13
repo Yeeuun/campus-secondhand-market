@@ -92,12 +92,15 @@ abstract class IdentityAcceptance {
     }
     @Test void selfAndPublicHttpProfilesAndPatchBoundaries() throws Exception {
         mvc.perform(get("/api/v1/users/me")).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+        mvc.perform(get("/api/v1/users/"+admin.id()+"/profile")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/users/me").with(authentication(token(user))).param("userId",Long.toString(admin.id())).param("role","admin"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.userId").value(user.id())).andExpect(jsonPath("$.data.role").value("user")).andExpect(jsonPath("$.data.status").value("active")).andExpect(jsonPath("$.data.email").doesNotExist());
         mvc.perform(get("/api/v1/users/me").with(authentication(token(admin))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.role").value("admin")).andExpect(jsonPath("$.data.status").value("active"));
         mvc.perform(get("/api/v1/users/"+admin.id()+"/profile").with(authentication(token(user))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.user.role").doesNotExist()).andExpect(jsonPath("$.data.user.status").doesNotExist()).andExpect(jsonPath("$.data.user.email").doesNotExist());
+        mvc.perform(get("/api/v1/users/"+admin.id()+"/profile").with(authentication(token(user))))
+            .andExpect(jsonPath("$.data.orders").doesNotExist()).andExpect(jsonPath("$.data.favorites").doesNotExist());
         for(String field:List.of("role","status","email","userId")) {
             mvc.perform(patch("/api/v1/users/me").with(authentication(token(user))).with(csrf()).contentType("application/json").content("{\""+field+"\":\"admin\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
