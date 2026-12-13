@@ -1,0 +1,75 @@
+package com.campusmarket.m01auth.service;
+
+import com.campusmarket.m01auth.dto.Profile;
+import com.campusmarket.m01auth.dto.SelfProfile;
+import com.campusmarket.m01auth.repository.AccountRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
+import java.util.*;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ProfileService {
+    public record PublicProfile(Profile user,ProfileQueries.Section onSale,ProfileQueries.Section sold,ProfileQueries.Section reviews) { }
+    private final AccountRepository accounts;
+    private final CurrentUserService current;
+    private final AvatarService avatars;
+    private final Clock clock;
+    private final ObjectProvider<ProfileQueries.Items> items;
+    private final ObjectProvider<ProfileQueries.Reviews> reviews;
+    private final ObjectMapper mapper;
+    public ProfileService(AccountRepository accounts,CurrentUserService current,AvatarService avatars,Clock clock,
+            ObjectProvider<ProfileQueries.Items> items,ObjectProvider<ProfileQueries.Reviews> reviews,ObjectMapper mapper) {
+        this.accounts=accounts; this.current=current; this.avatars=avatars; this.clock=clock; this.items=items; this.reviews=reviews; this.mapper=mapper;
+    }
+    public SelfProfile me() { return SelfProfile.from(current.requireCurrentUser()); }
+    @Transactional
+    public SelfProfile patch(Map<String,JsonNode> fields) {
+        if(fields==null || fields.isEmpty() || !Set.of("nickname","avatarUrl").containsAll(fields.keySet())) {
+            throw M01Exception.invalid("仅允许修改 nickname 和 avatarUrl，且至少提供一项");
+        }
+        long id=current.requireCurrentUserId();
+        var account=accounts.lock(id).orElseThrow();
+        if(!"active".equals(account.status())) throw new M01Exception(403,"ACCOUNT_BANNED","账号已被封禁");
+        String nickname=account.nickname(), avatar=account.avatarUrl();
+        if(fields.containsKey("nickname")) {
+            JsonNode node=fields.get("nickname");
+            if(node==null || !node.isTextual()) throw M01Exception.invalid("昵称必须为字符串");
+            nickname=node.textValue().trim();
+            if(nickname.isBlank() || nickname.codePointCount(0,nickname.length())>64 || nickname.codePoints().anyMatch(Character::isISOControl)) {
+                throw M01Exception.invalid("昵称须为 1 到 64 个字符且不含控制字符");
+            }
+        }
+        if(fields.containsKey("avatarUrl")) {
+            JsonNode node=fields.get("avatarUrl");
+            if(node!=null && !node.isNull() && !node.isTextual()) throw M01Exception.invalid("头像路径必须为字符串或 null");
+            avatar=node==null || node.isNull()?null:node.textValue();
+            avatars.requireOwned(id,avatar);
+        }
+        accounts.updateProfile(id,nickname,avatar,clock.instant());
+        return SelfProfile.from(accounts.find(id).orElseThrow());
+    }
+    public PublicProfile profile(long id) {
+        current.requireCurrentUser();
+        if(id<=0) throw M01Exception.invalid("用户 ID 不合法");
+        var user=accounts.find(id).orElseThrow(() -> new M01Exception(404,"USER_NOT_FOUND","用户不存在"));
+        var itemAdapter=items.getIfAvailable(); var reviewAdapter=reviews.getIfAvailable();
+        return new PublicProfile(Profile.from(user),itemAdapter==null?ProfileQueries.Section.disconnected():safeSection(itemAdapter.findOnSale(id),false),
+                itemAdapter==null?ProfileQueries.Section.disconnected():safeSection(itemAdapter.findSold(id),false),
+                reviewAdapter==null?ProfileQueries.Section.disconnected():safeSection(reviewAdapter.findReceived(id),true));
+    }
+    /** Explicit scalar allowlist prevents adapters accidentally exposing private records. */
+    ProfileQueries.Section safeSection(ProfileQueries.Section section,boolean review) {
+        if(section==null || !"AVAILABLE".equals(section.status()) || section.items()==null) return ProfileQueries.Section.disconnected();
+        Set<String> allowed=review?Set.of("id","content","rating","createdAt","reviewerNickname"):Set.of("id","title","price","thumbnailUrl","status");
+        var safe=section.items().stream().limit(50).map(item->{
+            JsonNode node=mapper.valueToTree(item); var result=new LinkedHashMap<String,Object>();
+            for(String key:allowed) { JsonNode field=node.path(key); if(field.isValueNode() && !field.isNull()) result.put(key,mapper.convertValue(field,Object.class)); }
+            return result;
+        }).toList();
+        return new ProfileQueries.Section("AVAILABLE",safe);
+    }
+}

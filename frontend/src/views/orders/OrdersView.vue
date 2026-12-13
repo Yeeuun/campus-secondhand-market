@@ -9,7 +9,7 @@ import { ACTION_LABEL } from '../../utils/orderPresentation.js'
 import { orderErrorMessage } from '../../utils/orderErrors.js'
 
 const route = useRoute()
-const demoAllowed = import.meta.env.DEV
+const demoAllowed = false
 const mode = ref(demoAllowed ? 'demo' : 'live')
 async function demoStore() {
   if (!demoAllowed) throw new Error('演示模式仅限开发环境')
@@ -102,7 +102,7 @@ onMounted(loadOrders)
 </script>
 
 <template>
-  <div class="orders-page">
+  <div class="orders-page m04-scope">
     <section class="page-intro">
       <div class="intro-copy"><div class="eyebrow"><span class="eyebrow-line"></span> MY ORDERS / 订单中心</div><h1>我的订单<span class="heading-period">.</span></h1><p>从下单到见面，把每一段闲置旅程安排得明明白白。</p></div>
       <div class="intro-ornament" aria-hidden="true"><span class="ornament-circle"></span><span class="ornament-square"></span><span class="ornament-word">GOOD THINGS<br/>GO AROUND</span></div>

@@ -1,4 +1,5 @@
 export function orderErrorMessage(error) {
+  if (error?.code === 'ACCOUNT_BANNED' || error?.code === 'CSRF_INVALID') return error.message
   switch (error?.status) {
     case 400: return error.message || '订单参数不合法，请检查后重试'
     case 401: return '登录状态已失效，请先登录'

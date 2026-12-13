@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import http from '../src/api/http.js'
+import { http, clearCsrf } from '../src/api/m01/http.js'
 import { listOrders, createOrder, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../src/api/orders.js'
 import { orderErrorMessage } from '../src/utils/orderErrors.js'
 
 const calls = []
 http.defaults.adapter = async config => {
+  if (config.url === '/auth/csrf') return { config, status: 200, headers: {}, data: { code: 'OK', data: { token: 'test-csrf', headerName: 'X-CSRF-TOKEN' } } }
   calls.push(config)
   return { config, status: 200, headers: {}, data: { code: 'OK', message: '操作成功', data: { orderId: 12, status: 'pending_confirm' } } }
 }
@@ -23,6 +24,7 @@ test('six order methods use the actual routes and no identity header', async () 
   assert.deepEqual(calls[0].params, { role: 'buyer', page: 2, pageSize: 20 })
   assert.equal(JSON.parse(calls[1].data).itemId, 8)
   assert.equal(calls.every(call => call.withCredentials === true && !call.headers['X-M04-Test-User']), true)
+  assert.equal(calls.slice(1).every(call => call.headers['X-CSRF-TOKEN'] === 'test-csrf'), true)
 })
 
 test('HTTP failures keep status/code for UI handling', async () => {
@@ -30,6 +32,7 @@ test('HTTP failures keep status/code for UI handling', async () => {
     http.defaults.adapter = async () => Promise.reject({ response: { status, data: { code: 'TEST_CODE', message: 'server message' } } })
     await assert.rejects(listOrders({ role: 'buyer' }), error => error.status === status && error.code === 'TEST_CODE')
   }
+  clearCsrf()
   http.defaults.adapter = async () => Promise.reject(new Error('offline'))
   await assert.rejects(listOrders({ role: 'buyer' }), error => error.status === 0 && error.code === 'NETWORK_ERROR')
   assert.match(orderErrorMessage({ status: 409 }), /刷新/)
