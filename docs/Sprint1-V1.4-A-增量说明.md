@@ -7,7 +7,7 @@
 ## A 已实现
 
 - M01 简介继续支持空值和最多 100 个 Unicode 码点；新增对共享 `ContentRiskPolicy` 的复用。简介命中消息当前已有的硬规则时以 `INVALID_INPUT` 拒绝，正常简介及软提示词不阻断。错误信息不回显检测到的个人联系方式或敏感词。
-- M05 新增 `ConversationEligibilityService` Java 契约。它只查询精确商品/买家/卖家会话及合法参与者，不提供 HTTP 接口、不创建会话、不写消息、不读取 Session；调用者仍须从可信身份服务和真实商品/订单对象取得参数。
+- M05 新增 `ConversationEligibilityService` Java 契约。它只查询精确商品/买家/卖家会话及合法参与者，不创建会话、不写消息、不读取 Session；调用者仍须从可信身份服务和真实商品/订单对象取得参数。后续补充只读 GET `/api/v1/conversations/by-item/{itemId}/me`，供当前买家查询本人资格；HTTP 路由只从 Session 获取身份。
 - M05 既有状态规则保留：已售只禁止首次会话，已有会话仍可普通收发；下架或任一方封禁时普通消息只读，服务端合法 `system_notice` 仍可写；解封且商品未下架后可恢复普通发送。没有永久只读字段或新表。
 
 ## 需由其他模块实现的 V1.4 行为
