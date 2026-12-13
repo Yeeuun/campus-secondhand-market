@@ -15,4 +15,6 @@
 
 规则是原型明确列举的最小初始词集，不代表全部违禁内容或政治敏感词全集。NFKC、大小写、空白／格式字符和常见分隔符归一化只用于检测，原始消息保留；链接检测保留句点，检查http/https、www和常见域名后缀。名单保存在 backend/src/main/resources/m05-moderation.json，由前端构建共享。纯“微信”“QQ”“押金”“先款”黄条并可发送；“微信 abc123”“QQ:12345678”暂按旧规则阻断，是否硬拦完整账号需团队确认。短裸数字可为价格，完整数字QQ账号与型号难区分；当前7–12位纯数字整句暂阻断，误判和绕过风险须团队评审。
 
-需求追踪：ModerationPolicyTest、frontend moderation.test.js 覆盖FR-05-02归一化、各词类、软硬优先和正常交易文本；MessageAcceptance 的 blocked/unread、商品卡／身份、并发、分页、已售／下架／封禁覆盖FR-05-01/02/03/04；IdentityAcceptance覆盖FR-01-06/05-05匿名拒绝与公开隐私和M01授权回归。前端黄条关闭／切换、头像跳转、响应式布局须通过浏览器验收，自动测试不等同实际B/C/D/E联调。
+需求追踪：ModerationPolicyTest、frontend moderation.test.js 覆盖FR-05-02归一化、各词类、软硬优先和正常交易文本；MessageAcceptance 的 blocked/unread、商品卡／身份、并发、分页、已售／下架／封禁覆盖FR-05-01/02/03/04；IdentityAcceptance覆盖FR-01-06/05-05匿名拒绝与公开隐私和M01授权回归。
+
+最终个人验收：用户确认 V1.1 个人验收15/15通过，最后11项消息滚动、历史阅读和黄色提醒交互全部通过，详见 M05 测试记录。个人验收与 H2／真实MySQL 自动化结果分开记录；本机测试商品不代表真实B接入，B/C/D/E联合业务及云部署仍未完成验收。
