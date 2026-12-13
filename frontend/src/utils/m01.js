@@ -33,7 +33,21 @@ export function remainingSeconds(deadline, now = Date.now()) {
 }
 
 export function safeRedirect(value) {
-  return typeof value === 'string' && (/^\/me$/.test(value) || /^\/profiles\/[1-9]\d*$/.test(value) || /^\/messages(?:\?(?:conversation|itemId)=[1-9]\d*)?$/.test(value)) ? value : '/me'
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || value.length > 2048) return '/me'
+  try {
+    const target = new URL(value, 'http://127.0.0.1')
+    if (target.origin !== 'http://127.0.0.1' || target.hash) return '/me'
+    const path = target.pathname
+    if (!/^\/(?:me|messages|orders|items(?:\/(?:publish|[1-9]\d*))?|my\/(?:items|favorites)|profiles\/[1-9]\d*)$/.test(path)) return '/me'
+    const pairs = [...target.searchParams]
+    const positiveId = v => /^[1-9]\d*$/.test(v)
+    if (path === '/messages' && !pairs.every(([k, v]) => ['itemId', 'conversation'].includes(k) && positiveId(v))) return '/me'
+    if (path === '/orders' && !pairs.every(([k, v]) => k === 'itemId' && positiveId(v))) return '/me'
+    if (path === '/items/publish' && !pairs.every(([k, v]) => k === 'id' && positiveId(v))) return '/me'
+    if (/^\/profiles\//.test(path) && !pairs.every(([k, v]) => k === 'fromConversation' && positiveId(v))) return '/me'
+    if (!['/messages', '/orders', '/items', '/items/publish'].includes(path) && !/^\/profiles\//.test(path) && pairs.length) return '/me'
+    return path + target.search
+  } catch { return '/me' }
 }
 
 export function formatDate(value) {

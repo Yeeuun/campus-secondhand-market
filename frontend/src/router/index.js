@@ -4,6 +4,7 @@ import LoginView from '../views/LoginView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import PublicProfileView from '../views/PublicProfileView.vue'
 import MessagesView from '../views/MessagesView.vue'
+import { createAuthGuard } from './authGuard.js'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -18,9 +19,4 @@ export const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
-router.beforeEach(async to => {
-  await restoreSession()
-  if (session.phase === 'error') return true
-  if (to.meta.requiresAuth && !session.user) return { name: 'login', query: { redirect: to.fullPath } }
-  if (to.name === 'login' && session.user) return { name: 'me' }
-})
+router.beforeEach(createAuthGuard(restoreSession, session))

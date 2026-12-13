@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { avatarError, canonicalEmail, emailError, nicknameError, remainingSeconds, safeRedirect } from '../src/utils/m01.js'
 import { clearCsrf, http, onSessionInvalid } from '../src/api/m01/http.js'
+import { createAuthGuard } from '../src/router/authGuard.js'
+import { session, restoreSession, signIn, signOut } from '../src/state/session.js'
 
 test('campus domain uses exact equality and preserves the local part', () => {
   assert.equal(canonicalEmail(' Student@MAIL.SZPU.EDU.CN '), 'Student@mail.szpu.edu.cn')
@@ -36,7 +38,27 @@ test('countdown follows a deadline even after a background tab was throttled', (
 
 test('post-login redirect cannot leave the known internal routes', () => {
   assert.equal(safeRedirect('/profiles/12'), '/profiles/12')
+  for (const path of ['/items', '/items/12', '/items/publish?id=12', '/my/items', '/my/favorites', '/orders?itemId=12', '/messages?conversation=12']) assert.equal(safeRedirect(path), path)
   for (const value of ['//evil.com', 'https://evil.com', '/me?next=evil', '/unknown', undefined]) assert.equal(safeRedirect(value), '/me')
+  for (const value of ['/orders?itemId=bad', '/messages?itemId=0', '/items/%2Fadmin', '/login', '/items\\evil']) assert.equal(safeRedirect(value), '/me')
+})
+
+test('protected navigation waits for Session recovery and routes guests to login', async () => {
+  const state = { phase: 'loading', user: null }
+  let finishRestore
+  let restored = false
+  const guard = createAuthGuard(() => restored ? Promise.resolve() : new Promise(resolve => { finishRestore = () => { restored = true; state.phase = 'ready'; resolve() } }), state)
+  let settled = false
+  const pending = guard({ name: 'items', fullPath: '/items/12', meta: { requiresAuth: true } }).then(value => { settled = true; return value })
+  await Promise.resolve()
+  assert.equal(settled, false)
+  finishRestore()
+  assert.deepEqual(await pending, { name: 'login', query: { redirect: '/items/12' } })
+  state.user = { userId: 7 }
+  assert.equal(await guard({ name: 'items', fullPath: '/items/12', meta: { requiresAuth: true } }), undefined)
+  assert.deepEqual(await guard({ name: 'login', fullPath: '/login', meta: {} }), { name: 'me' })
+  state.user = null
+  assert.deepEqual(await guard({ name: 'orders', fullPath: '/orders', meta: { requiresAuth: true } }), { name: 'login', query: { redirect: '/orders' } })
 })
 
 function response(config, data) { return { config, status: 200, statusText: 'OK', headers: {}, data: { code: 'OK', data } } }
@@ -88,5 +110,39 @@ test('CSRF failure refreshes the token but never automatically replays a write',
     assert.equal(tokens, 2)
     await http.patch('/users/me', {})
     assert.equal(writes, 2)
+  } finally { http.defaults.adapter = original; clearCsrf() }
+})
+
+test('Session restores, signs in, signs out and clears identity on expiry', async () => {
+  clearCsrf()
+  const original = http.defaults.adapter
+  const user = { userId: 42, nickname: 'test-user' }
+  let loggedIn = false
+  let tokenCount = 0
+  http.defaults.adapter = async config => {
+    if (config.url === '/auth/csrf') return response(config, { token: `test-csrf-${++tokenCount}` })
+    if (config.url === '/users/me') {
+      if (!loggedIn) throw failure(config, 401, 'SESSION_EXPIRED')
+      return response(config, user)
+    }
+    if (config.url === '/auth/login') { loggedIn = true; return response(config, {}) }
+    if (config.url === '/auth/logout') { loggedIn = false; return response(config, {}) }
+    throw new Error(`Unexpected request ${config.url}`)
+  }
+  try {
+    await restoreSession(true)
+    assert.equal(session.phase, 'ready')
+    assert.equal(session.user, null)
+    await signIn('synthetic@mail.szpu.edu.cn', '123456')
+    assert.equal(session.user.userId, 42)
+    assert.ok(tokenCount >= 2, 'login refreshes CSRF after Session rotation')
+    await restoreSession(true)
+    assert.equal(session.user.userId, 42, 'refresh restores the server Session')
+    await signOut()
+    assert.equal(session.user, null)
+    await signIn('synthetic@mail.szpu.edu.cn', '123456')
+    loggedIn = false
+    await assert.rejects(http.get('/users/me'), error => error.status === 401)
+    assert.equal(session.user, null, 'expired Session clears the displayed identity')
   } finally { http.defaults.adapter = original; clearCsrf() }
 })
