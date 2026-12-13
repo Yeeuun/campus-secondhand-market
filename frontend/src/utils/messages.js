@@ -3,6 +3,7 @@ export const validMessage = text => Boolean(text.trim()) && textLength(text) <= 
 export const canOpenOrder = thread => Boolean(thread?.buyer && thread.itemStatus === 'on_sale' && !thread.readOnly)
 export const peerProfileRoute = thread => thread?.peer ? `/profiles/${thread.peer.id}?fromConversation=${thread.id}` : null
 export const showRiskBanner = (risk, dismissed) => risk.soft && !dismissed
+export const nearBottom = element => !element || element.scrollHeight - element.clientHeight - element.scrollTop <= 48
 export function mergeMessages(current, incoming) {
   return [...new Map([...current, ...incoming].map(message => [message.id, message])).values()].sort((a, b) => a.id - b.id)
 }
