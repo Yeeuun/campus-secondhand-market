@@ -114,6 +114,17 @@
 
 回滚：`git revert` 本次提交；移除 `AccountStatusPort` 注入即可回到原恢复逻辑。
 
+## 2026-12-13 封禁时下架待交易中的已售商品
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/PendingTradeQueryPort.java` | 新增，`findPendingTradeItemIds(long sellerId)` | C 已在 ABC 提供 `OrderModuleCollaborationService.findPendingTradeItemIds`，B 不读 `trade_order` 表 | C 侧实现该端口（或集成层加适配 Bean）；未实现时只下架在售商品 |
+| `m02item/service/ItemService.java` | `forceOffShelfBySeller` 改为「在售 + 待交易已售」去重合并，逐件重新加锁下架；抽出 `forceOffShelfIfPresent` 供批量场景跳过已处理商品 | V1.4 4.4.4：封禁卖家名下待交易商品须一并下架，但不误伤已完成交易的商品 | 仅 B；返回值改为实际下架件数 |
+
+验证：JDK 17 编译通过。联调用例 TC-P1-02-036/037 待联调库就绪后执行。
+
+回滚：`git revert` 本次提交；移除 `PendingTradeQueryPort` 注入即恢复只下架在售商品的旧行为。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |

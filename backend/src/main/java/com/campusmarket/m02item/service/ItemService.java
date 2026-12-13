@@ -22,8 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -50,6 +52,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<ConversationPort> conversation;
     private final ObjectProvider<ConversationAccessPort> conversationAccess;
     private final ObjectProvider<AccountStatusPort> accountStatus;
+    private final ObjectProvider<PendingTradeQueryPort> pendingTradeQuery;
 
     public ItemService(ItemRepository itemRepository,
                        ItemImageRepository itemImageRepository,
@@ -61,7 +64,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<OrderClosePort> orderClose,
                        ObjectProvider<ConversationPort> conversation,
                        ObjectProvider<ConversationAccessPort> conversationAccess,
-                       ObjectProvider<AccountStatusPort> accountStatus) {
+                       ObjectProvider<AccountStatusPort> accountStatus,
+                       ObjectProvider<PendingTradeQueryPort> pendingTradeQuery) {
         this.itemRepository = itemRepository;
         this.itemImageRepository = itemImageRepository;
         this.categoryQuery = categoryQuery;
@@ -73,6 +77,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.conversation = conversation;
         this.conversationAccess = conversationAccess;
         this.accountStatus = accountStatus;
+        this.pendingTradeQuery = pendingTradeQuery;
     }
 
     // ---------------- M02 发布与三态管理 ----------------
@@ -184,22 +189,45 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     @Transactional
     @Override
     public int forceOffShelfBySeller(Long sellerId, Long adminId, String reason) {
+        // V1.4 4.4.4：在售商品 + 待交易中的已售商品；已完成交易的已售商品不在范围内
+        Set<Long> targets = new LinkedHashSet<>(itemRepository.findOnSaleIdsBySeller(sellerId));
+        PendingTradeQueryPort pendingTrade = pendingTradeQuery.getIfAvailable();
+        if (pendingTrade != null) {
+            try {
+                List<Long> pending = pendingTrade.findPendingTradeItemIds(sellerId);
+                if (pending != null) {
+                    targets.addAll(pending);
+                }
+            } catch (RuntimeException exception) {
+                log.warn("查询待交易商品失败，本次只下架在售商品: sellerId={}", sellerId, exception);
+            }
+        }
         int count = 0;
-        for (Long itemId : itemRepository.findOnSaleIdsBySeller(sellerId)) {
-            doForceOffShelf(itemId, reason);
-            count++;
+        for (Long itemId : targets) {
+            // 每件商品重新加锁校验，避免与订单状态变更并发
+            if (forceOffShelfIfPresent(itemId, reason)) {
+                count++;
+            }
         }
         return count;
     }
 
     private void doForceOffShelf(Long itemId, String reason) {
+        if (!forceOffShelfIfPresent(itemId, reason)) {
+            throw new BizException(ErrorCode.ITEM_NOT_FOUND, "商品不存在");
+        }
+    }
+
+    /** 加锁后强制下架；商品不存在返回 false，供批量场景跳过已被处理的记录。 */
+    private boolean forceOffShelfIfPresent(Long itemId, String reason) {
         Item item = itemRepository.findByIdForUpdate(itemId);
         if (item == null) {
-            throw new BizException(ErrorCode.ITEM_NOT_FOUND, "商品不存在");
+            return false;
         }
         itemRepository.updateStatus(itemId, ItemStatus.OFF_SHELF, ItemStatus.SOURCE_ADMIN,
                 truncate(reason), ItemStatus.AUDIT_REJECTED);
         notifyDownstream(itemId);
+        return true;
     }
 
     // ---------------- M03 检索与详情 ----------------
