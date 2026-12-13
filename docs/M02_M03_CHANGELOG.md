@@ -136,6 +136,26 @@
 
 验证：JDK 17 编译通过。
 
+## 2026-12-13 账号状态校验改为 fail-closed
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemService.java` | 账号状态判定改为三态 `ACTIVE / INACTIVE / UNKNOWN`；`AccountStatusPort` 缺失或抛异常时返回 `UNKNOWN`，商品转 `off_shelf`（`source=seller`，原因「暂时无法校验卖家账号状态，请稍后重新上架」），不再恢复在售 | Codex 发现原实现 fail-open：账号服务不可用时会误把不应上架的商品恢复在售 | 仅 B；正式环境更安全，卖家仍可自行重新上架 |
+| `m02item/service/ItemService.java` | 新增 `standaloneMode`，由 `m02-standalone` profile 判定；该模式下账号查询缺失或异常按有效处理 | 独立测试没有 M01 账号服务，需保留本地验证订单取消流程的能力 | 仅 B |
+
+区分处理：
+
+| 情况 | 结果 |
+|---|---|
+| `isActive` 返回 true | 继续校验商品信息，满足则恢复 `on_sale` |
+| `isActive` 返回 false | 转 `off_shelf`，`source=admin`，原因「卖家账号已停用」，卖家不可自行重上 |
+| Port 缺失 / 抛异常（正式环境） | 转 `off_shelf`，`source=seller`，原因「暂时无法校验卖家账号状态」，卖家可自行重上 |
+| Port 缺失 / 抛异常（`m02-standalone`） | 按 `ACTIVE` 处理，走正常恢复流程 |
+
+验证：JDK 17 编译通过。正式环境失败路径与独立模式降级路径均待联调（TC-P1-02-038/039）。
+
+回滚：`git revert` 本次提交，回到 fail-open 版本。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |

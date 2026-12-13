@@ -53,6 +53,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<ConversationAccessPort> conversationAccess;
     private final ObjectProvider<AccountStatusPort> accountStatus;
     private final ObjectProvider<PendingTradeQueryPort> pendingTradeQuery;
+    /** 独立测试模式：没有 M01 账号服务，允许账号状态查询降级为「有效」。 */
+    private final boolean standaloneMode;
 
     public ItemService(ItemRepository itemRepository,
                        ItemImageRepository itemImageRepository,
@@ -65,7 +67,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<ConversationPort> conversation,
                        ObjectProvider<ConversationAccessPort> conversationAccess,
                        ObjectProvider<AccountStatusPort> accountStatus,
-                       ObjectProvider<PendingTradeQueryPort> pendingTradeQuery) {
+                       ObjectProvider<PendingTradeQueryPort> pendingTradeQuery,
+                       org.springframework.core.env.Environment environment) {
         this.itemRepository = itemRepository;
         this.itemImageRepository = itemImageRepository;
         this.categoryQuery = categoryQuery;
@@ -78,6 +81,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.conversationAccess = conversationAccess;
         this.accountStatus = accountStatus;
         this.pendingTradeQuery = pendingTradeQuery;
+        this.standaloneMode = java.util.Arrays.asList(environment.getActiveProfiles())
+                .contains("m02-standalone");
     }
 
     // ---------------- M02 发布与三态管理 ----------------
@@ -377,8 +382,14 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             return;
         }
         // V1.4 4.4.4：卖家账号失效时不恢复在售；商品信息或图片缺失时转下架，待卖家补充后重新上架
-        if (!isSellerActive(item.sellerId())) {
+        SellerState state = sellerState(item.sellerId());
+        if (state == SellerState.INACTIVE) {
             blockRestore(item, ItemStatus.SOURCE_ADMIN, "卖家账号已停用");
+            return;
+        }
+        if (state == SellerState.UNKNOWN) {
+            // 正式环境 fail-closed：无法确认账号状态时不得恢复在售，但保留卖家自行重新上架的可能
+            blockRestore(item, ItemStatus.SOURCE_SELLER, "暂时无法校验卖家账号状态，请稍后重新上架");
             return;
         }
         if (!isRestorable(item)) {
@@ -390,17 +401,32 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         }
     }
 
-    /** 账号状态查询失败时按有效处理，避免 M01 不可用阻断订单取消后的商品释放。 */
-    private boolean isSellerActive(Long sellerId) {
+    /** 卖家账号状态：确认有效、确认停用、无法确认。 */
+    private enum SellerState { ACTIVE, INACTIVE, UNKNOWN }
+
+    /**
+     * 正式环境 fail-closed：账号服务缺失或异常一律返回 UNKNOWN，不把商品恢复在售。
+     * 独立测试模式（m02-standalone）没有 M01 账号服务，按有效处理以便本地验证订单取消流程。
+     */
+    private SellerState sellerState(Long sellerId) {
         AccountStatusPort port = accountStatus.getIfAvailable();
         if (port == null) {
-            return true;
+            if (standaloneMode) {
+                log.debug("独立模式未提供 AccountStatusPort，按账号有效处理: sellerId={}", sellerId);
+                return SellerState.ACTIVE;
+            }
+            log.error("缺少 AccountStatusPort，无法校验卖家账号状态，暂不恢复在售: sellerId={}", sellerId);
+            return SellerState.UNKNOWN;
         }
         try {
-            return port.isActive(sellerId);
+            return port.isActive(sellerId) ? SellerState.ACTIVE : SellerState.INACTIVE;
         } catch (RuntimeException exception) {
-            log.warn("查询卖家账号状态失败，按账号有效处理: sellerId={}", sellerId, exception);
-            return true;
+            if (standaloneMode) {
+                log.warn("独立模式查询卖家账号状态失败，按账号有效处理: sellerId={}", sellerId, exception);
+                return SellerState.ACTIVE;
+            }
+            log.error("查询卖家账号状态失败，暂不恢复在售: sellerId={}", sellerId, exception);
+            return SellerState.UNKNOWN;
         }
     }
 

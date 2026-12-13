@@ -109,11 +109,13 @@
 | TC-P1-02-035 | 交易快照包含封面 | 调用 `ItemTradePort.lockById` | `ItemSnapshot.coverUrl` 为封面地址（优先 `is_cover=1`），无图时为 `null` | 待联调 |
 | TC-P1-02-036 | 封禁卖家时下架在售与待交易商品 | 卖家有 2 件在售、1 件 `sold` 且有 `pending_trade` 订单、1 件 `sold` 已完成 | 前 3 件转 `off_shelf`（`source=admin`），已完成的 `sold` 保持不变，返回下架件数 3 | 待联调 |
 | TC-P1-02-037 | C 未提供待交易查询时降级 | 不提供 `PendingTradeQueryPort` | 只下架在售商品，已售商品不受影响，不报 500 | 已执行（编译期 + 降级分支代码核对） |
+| TC-P1-02-038 | 账号服务不可用时取消订单（正式环境） | `sold`、`AccountStatusPort` 缺失或抛异常、非 `m02-standalone` | **不恢复在售**；转 `off_shelf`，`source=seller`，原因「暂时无法校验卖家账号状态，请稍后重新上架」；`ERROR` 日志 | 待联调 |
+| TC-P1-02-039 | 独立模式下账号服务缺失 | `sold`、无 `AccountStatusPort`、激活 `m02-standalone` | 按账号有效处理，正常恢复 `on_sale` | 待联调 |
 
 ## 统计与说明
 
 - 已执行 **44 项，全部通过**（M02 24 项、M03 20 项）；待联调 **7 项**。
-- V1.4 新增 **17 项**（TC-P1-02-025~037、TC-P1-03-022~025）：已执行 7 项，待联调 10 项。
+- V1.4 新增 **19 项**（TC-P1-02-025~039、TC-P1-03-022~025）：已执行 7 项，待联调 12 项。
 - 联调库就绪后可直接执行 `scripts/m02_m03_regression.ps1`（参数化 Session Cookie 与 CSRF Token，覆盖发布、校验、编辑、三态、检索、收藏、上传共 24 个断言）。
 - 本轮使用 `m02.dev-auth` 模拟登录态，不代表 A/C/D/E 正式联调结果；上表“待联调”项在对应模块就绪后执行。
 - 非功能项未在本轮覆盖：1000 条商品下列表 95% ≤500ms 的压测、校园网首屏 3 秒、CSRF 与正式 Session 方案，需在共享演示环境补测。
