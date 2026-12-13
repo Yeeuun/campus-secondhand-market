@@ -6,7 +6,7 @@
 
 backend/scripts 下含中文的 ps1 文件必须保持 **UTF-8 with BOM**。Windows PowerShell 5.1 会把无 BOM 的 UTF-8 脚本按系统代码页解码，可能将中文标点误读成语法符号。脚本中的 ::new()、Read-Host -AsSecureString、RandomNumberGenerator.Create/GetBytes、DPAPI 和 Get-Content -Raw 均支持 5.1，不要求 PowerShell 7。兼容性验证脚本见 backend/tests/Test-PowerShellCompatibility.ps1；它在独立目录使用合成数据和替身命令，不连接实际数据库、SMTP 或启动后端，不读取现有凭据。
 
-已在 Windows PowerShell 5.1.26100.9711、PowerShell 7.6.9 实际通过全部 scripts 的语法检查，以及合成 SMTP／MySQL DPAPI 配置导入、HMAC 生成／导入、Mock／SMTP 启动参数及连接测试脚本调用检查。验证不会改变执行策略或安装软件；真实 SMTP 认证及收件仍需使用者配置后确认。
+已在 Windows PowerShell 5.1.26100.9711、PowerShell 7.6.9 实际通过全部 scripts 的语法检查，以及合成 SMTP／MySQL DPAPI 配置导入、HMAC 生成／导入、Mock／SMTP 启动参数及连接测试脚本调用检查。验证不会改变执行策略或安装软件；真实 SMTP 认证、实际收件及验证码登录已由用户亲自确认；组员仍需自行配置自己的发件账号，不能复用个人凭据。
 
 配置完成后可执行 `./backend/scripts/Test-M01SmtpConnection.ps1`：仅检查 SSL/TLS 连接与身份认证，不发送邮件。启动真实 MySQL＋SMTP：`./backend/scripts/Start-M01Dev.ps1 -MailMode Smtp`；独立 Mock：同一命令使用 `-MailMode Mock`（默认）。切换前先停止原 8080 后端，保留前端。SMTP 开启时必须关闭 Mock，同时开启会拒绝启动；SMTP 失败只返回 503 MAIL_UNAVAILABLE，不降级。
 
@@ -66,3 +66,7 @@ GET /api/v1/auth/csrf → 保留 Cookie 并携带 X-CSRF-TOKEN → 发码 → �
 Postman：docs/m01/CampusMarket-M01.postman_collection.json，按编号执行。上传选择 JPEG/PNG，再以返回 url 更新头像；头像暂定 2 MiB。其他模块注入 CurrentUserService，E 调用 AccountStatusService.setBanned，B/D 实现 ProfileQueries，具体签名见模块协作文档。
 
 在 backend 下执行 `mvn test` 或 `mvn verify`，release=17。自动化使用可控 Clock、H2、MockMvc 和真实 Tomcat HTTP；实际 MySQL 验证状态见测试记录。
+
+## 最终交付边界
+
+组员独立运行与 Linux 受保护配置方式见仓库根 README.md。SMTP 实际收件验收见 docs/m01/M01-测试记录.md；B/D 查询只有预留接口和未接入提示，E 跨模块联合处置未联调，上传当前仅支持 avatar。具体 Java 调用及当前前端展示限制见 docs/m01/M01-模块协作说明.md，不能把接口预留当作跨模块验收通过。
