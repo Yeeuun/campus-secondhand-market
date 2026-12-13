@@ -20,7 +20,7 @@ public class AccountStatusService {
     /** E calls this inside its orchestration transaction; authorization is rechecked here. */
     @Transactional
     public void setBanned(long targetUserId, boolean banned) {
-        if (!"admin".equals(current.requireCurrentUser().role())) throw new M01Exception(403,"FORBIDDEN","需要管理员权限");
+        current.requireAdmin();
         if (!accounts.updateStatus(targetUserId,banned?"banned":"active",clock.instant())) {
             throw new M01Exception(404,"USER_NOT_FOUND","用户不存在");
         }

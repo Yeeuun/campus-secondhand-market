@@ -26,10 +26,10 @@ Cookie：`JSESSIONID`，HttpOnly，SameSite=Lax，30 分钟无操作超时。HTT
 本人资料示例（登录／GET me／PATCH me）：
 
 ```json
-{"code":"OK","message":"操作成功","data":{"userId":1,"nickname":"校园同学","avatarUrl":null,"registeredAt":"2026-12-12T12:00:00Z"}}
+{"code":"OK","message":"操作成功","data":{"userId":1,"nickname":"校园同学","avatarUrl":null,"registeredAt":"2026-12-12T12:00:00Z","role":"user","status":"active"}}
 ```
 
-本人和公开资料均不返回邮箱、role、status；当前需求不需要这些扩展。后续权限 UI 若需要角色，应另行确认本人接口扩展，服务端始终独立鉴权。
+本人资料新增 role（user/admin）和 status（active/banned），登录、GET me、PATCH me 返回相同本人 DTO；本人邮箱不返回。封禁账户被拒绝访问，因此正常成功响应的 status 为 active。公开资料不返回邮箱、role、status。前端角色只用于展示，管理员权限必须由服务端逐次读取数据库校验。
 
 PATCH 示例：`{"nickname":"新昵称","avatarUrl":"/uploads/avatars/1/服务端生成的文件名.png"}`。nickname 去除两端空白后 1–64 个 Unicode 字符，禁止控制字符。avatarUrl 只能引用本人已上传文件；null 清除头像。拒绝 email、role、status、userId 以及其他未知字段；不允许将任意外链设为头像。
 

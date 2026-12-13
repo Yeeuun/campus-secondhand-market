@@ -142,7 +142,8 @@ class M01IntegrationTest {
         mvc.perform(post("/api/v1/auth/code").session(session).header("X-CSRF-TOKEN",token).contentType("application/json").content("{\"email\":\""+email+"\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.code").doesNotExist());
         mvc.perform(post("/api/v1/auth/login").session(session).header("X-CSRF-TOKEN",token).contentType("application/json").content(loginJson()))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.role").value("user"))
+                .andExpect(jsonPath("$.data.status").value("active"));
         assertThat(session.getId()).isNotEqualTo(oldId);
         mvc.perform(get("/api/v1/users/me").session(session)).andExpect(status().isOk());
         mvc.perform(post("/api/v1/auth/logout").session(session).header("X-CSRF-TOKEN",token)).andExpect(status().isForbidden());

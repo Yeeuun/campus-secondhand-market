@@ -1,14 +1,13 @@
 package com.campusmarket.m01auth.controller;
 
 import com.campusmarket.common.ApiResponse;
-import com.campusmarket.m01auth.dto.Profile;
+import com.campusmarket.m01auth.dto.SelfProfile;
 import com.campusmarket.m01auth.service.*;
 import jakarta.servlet.http.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
@@ -39,19 +38,19 @@ public class AuthController {
         sourceLimiter.acquire(httpRequest.getRemoteAddr());
         auth.sendCode(request.email()); return ApiResponse.ok(Map.of("expiresIn",600,"retryAfter",60));
     }
-    @PostMapping("/login") public ApiResponse<Profile> login(@Valid @RequestBody LoginRequest body,HttpServletRequest request,HttpServletResponse response) {
+    @PostMapping("/login") public ApiResponse<SelfProfile> login(@Valid @RequestBody LoginRequest body,HttpServletRequest request,HttpServletResponse response) {
         var account=auth.login(body.email(),body.code());
         var authentication=UsernamePasswordAuthenticationToken.authenticated(new CurrentUserService.Principal(account.id()),null,
-                List.of(new SimpleGrantedAuthority("ROLE_"+account.role().toUpperCase(Locale.ROOT))));
+                List.of());
         String oldId=request.getSession().getId();
         strategy.onAuthentication(authentication,request,response);
         registry.removeSessionInformation(oldId);
         // A ban racing with login cannot leave a usable authenticated context.
-        current.requireActive(account.id());
+        account=current.requireActive(account.id());
         var context=SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication); SecurityContextHolder.setContext(context);
         contexts.saveContext(context,request,response);
-        return ApiResponse.ok(Profile.from(account));
+        return ApiResponse.ok(SelfProfile.from(account));
     }
     @PostMapping("/logout") public ApiResponse<Void> logout(HttpServletRequest request,HttpServletResponse response) {
         current.requireCurrentUser();

@@ -1,6 +1,7 @@
 package com.campusmarket.m01auth.service;
 
 import com.campusmarket.m01auth.dto.Profile;
+import com.campusmarket.m01auth.dto.SelfProfile;
 import com.campusmarket.m01auth.repository.AccountRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
@@ -22,9 +23,9 @@ public class ProfileService {
             ObjectProvider<ProfileQueries.Items> items,ObjectProvider<ProfileQueries.Reviews> reviews) {
         this.accounts=accounts; this.current=current; this.avatars=avatars; this.clock=clock; this.items=items; this.reviews=reviews;
     }
-    public Profile me() { return Profile.from(current.requireCurrentUser()); }
+    public SelfProfile me() { return SelfProfile.from(current.requireCurrentUser()); }
     @Transactional
-    public Profile patch(Map<String,JsonNode> fields) {
+    public SelfProfile patch(Map<String,JsonNode> fields) {
         if(fields==null || fields.isEmpty() || !Set.of("nickname","avatarUrl").containsAll(fields.keySet())) {
             throw M01Exception.invalid("仅允许修改 nickname 和 avatarUrl，且至少提供一项");
         }
@@ -47,7 +48,7 @@ public class ProfileService {
             avatars.requireOwned(id,avatar);
         }
         accounts.updateProfile(id,nickname,avatar,clock.instant());
-        return Profile.from(accounts.find(id).orElseThrow());
+        return SelfProfile.from(accounts.find(id).orElseThrow());
     }
     public PublicProfile profile(long id) {
         current.requireCurrentUser();
