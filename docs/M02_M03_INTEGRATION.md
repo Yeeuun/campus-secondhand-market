@@ -90,6 +90,21 @@ ConversationAccessPort conversationAccessPort(ConversationEligibilityService eli
 
 前端「确认下单」入口由 A 的 `GET /api/v1/conversations/by-item/{itemId}/me` 决定，返回 `{itemId, hasConversation, canOrder}`；B 的详情页只用 `canOrder` 控制按钮可用性，不自行拼接商品状态。
 
+## 并发与锁顺序约定
+
+团队统一顺序：**商品 `item` → 订单 `trade_order` → 用户 `user` → 会话 `conversation` → 消息 `message`**，多行锁按 **ID 升序** 获取。
+
+B 侧的执行情况：
+
+| 场景 | 取锁方式 | 是否满足约定 |
+|---|---|---|
+| 编辑、上下架、审核 | `SELECT ... FROM item WHERE id = ? FOR UPDATE` | 单行，满足 |
+| 交易锁商品 `lockById` | 同上，由 C 在同一事务内复核状态 | 单行，满足 |
+| 封禁批量下架 `forceOffShelfBySeller` | 先汇总「在售 + 待交易已售」商品 ID，**用 `TreeSet` 升序**，再逐件 `FOR UPDATE` | 多行按 ID 升序，满足 |
+| 取消订单恢复 `restoreOnSaleIfSold` | 不加锁读状态后条件更新，由 C 的事务与行锁保证一致性 | 与 C 既有顺序一致 |
+
+未覆盖的部分：封禁涉及批量商品、订单与用户锁，最终处置流程需 B/C/E 一起核对事务边界后再定，本轮不单方面调整既有锁策略，并发死锁验证放到正式联调。
+
 ## 数据库与配置
 
 - 迁移：`database/migrations/drafts/V006__m02_m03_item.sql`。放在 `drafts/` 是因为团队约定未定版迁移先入草稿区；`V001/V002` 已被 M01/M05 占用，A 的 `V003=m01_bio`、`V004=m05_system_notice`、`V005=m01_m05_timestamps` 也已占用，故顺延取 `V006`，编号待全组统一后再定版。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，不建物理外键（`seller_id`、`category_id` 为逻辑引用）。回滚：`DROP TABLE favorite; DROP TABLE item_image; DROP TABLE item;`。

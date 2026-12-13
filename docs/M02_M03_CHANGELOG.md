@@ -125,6 +125,17 @@
 
 回滚：`git revert` 本次提交；移除 `PendingTradeQueryPort` 注入即恢复只下架在售商品的旧行为。
 
+## 2026-12-13 批量下架改为按商品 ID 升序加锁
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/repository/ItemRepository.java` | `findOnSaleIdsBySeller` 增加 `ORDER BY id ASC` | 与团队「多行锁按 ID 升序获取」约定一致 | 仅 B |
+| `m02item/service/ItemService.java` | 封禁下架的 ID 集合由 `LinkedHashSet` 改为 `TreeSet`，SQL 与内存双重保证升序 | 同上，避免批量锁顺序不确定带来死锁风险 | 仅 B |
+
+锁顺序约定（商品 → 订单 → 用户 → 会话 → 消息）已记录在 `INTEGRATION.md` 的「并发与锁顺序约定」。封禁的完整事务边界仍待 B/C/E 一起核对，本轮不改动既有锁策略。
+
+验证：JDK 17 编译通过。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |

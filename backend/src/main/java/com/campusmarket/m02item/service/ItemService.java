@@ -22,10 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -189,8 +189,9 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     @Transactional
     @Override
     public int forceOffShelfBySeller(Long sellerId, Long adminId, String reason) {
+        // 锁顺序约定：商品 → 订单 → 用户 → 会话 → 消息，多行锁按 ID 升序获取。
         // V1.4 4.4.4：在售商品 + 待交易中的已售商品；已完成交易的已售商品不在范围内
-        Set<Long> targets = new LinkedHashSet<>(itemRepository.findOnSaleIdsBySeller(sellerId));
+        Set<Long> targets = new TreeSet<>(itemRepository.findOnSaleIdsBySeller(sellerId));
         PendingTradeQueryPort pendingTrade = pendingTradeQuery.getIfAvailable();
         if (pendingTrade != null) {
             try {
