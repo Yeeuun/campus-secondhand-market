@@ -41,6 +41,8 @@ public final class OrderSnapshotCheck {
             check(jdbc.queryForObject("SELECT COUNT(*) FROM item WHERE id=?", Long.class, ITEM) == 0, "reserved item available");
             check(jdbc.queryForObject("SELECT COUNT(*) FROM trade_order WHERE item_id=?", Long.class, ITEM) == 0, "no existing test orders");
             jdbc.update("INSERT INTO item(id,seller_id,status,title,price,cover) VALUES (?,1,'on_sale','原书',12.50,'/old.jpg')", ITEM);
+            OrderHttpCheck.CONVERSATIONS.add(new OrderHttpCheck.Conversation(ITEM, 2, 1));
+            OrderHttpCheck.CONVERSATIONS.add(new OrderHttpCheck.Conversation(ITEM, 3, 1));
             body = "{\"itemId\":" + ITEM + ",\"appointTime\":\"" + LocalDateTime.now().plusDays(2).withNano(0) + "\",\"appointPlace\":\"图书馆\",\"itemPriceSnapshot\":0.01}";
             try {
                 Response failure = call("POST", "/api/v1/orders", 2, true);
@@ -96,6 +98,7 @@ public final class OrderSnapshotCheck {
                 check("原书".equals(jdbc.queryForObject("SELECT item_title_snapshot FROM trade_order WHERE id=?", String.class, first)), "terminal state preserves snapshot");
                 System.out.println("PASS: " + checks + " snapshot and duplicate HTTP/MySQL checks");
             } finally {
+                OrderHttpCheck.CONVERSATIONS.clear();
                 jdbc.update("DELETE FROM trade_order WHERE item_id=?", ITEM);
                 jdbc.update("DELETE FROM item WHERE id=?", ITEM);
             }

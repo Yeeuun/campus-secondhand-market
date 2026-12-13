@@ -10,6 +10,11 @@ public final class OrderBrowserServer {
         if (url == null || !url.matches("jdbc:mysql://127\\.0\\.0\\.1:3306/campus_market_m04_dev(?:\\?.*)?")) {
             throw new IllegalArgumentException("Use only local campus_market_m04_dev");
         }
+        for (long item = 301; item <= 305; item++) {
+            for (long buyer : new long[]{2, 3}) {
+                OrderHttpCheck.CONVERSATIONS.add(new OrderHttpCheck.Conversation(item, buyer, 1));
+            }
+        }
         ConfigurableApplicationContext context = new SpringApplicationBuilder(
                 CampusMarketApplication.class, OrderHttpCheck.MockDependencies.class)
                 .properties("spring.datasource.url=" + url,

@@ -189,6 +189,7 @@ public final class OrderLifecycleCheck {
     }
 
     private static long create(long item, long buyer) throws Exception {
+        OrderHttpCheck.CONVERSATIONS.add(new OrderHttpCheck.Conversation(item, buyer, 1));
         String body="{\"itemId\":"+item+",\"appointTime\":\""+future
                 +"\",\"appointPlace\":\"图书馆门口\"}";
         Response response=request("POST","/api/v1/orders",buyer,body,false);

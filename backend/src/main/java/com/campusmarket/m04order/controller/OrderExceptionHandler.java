@@ -53,6 +53,11 @@ public class OrderExceptionHandler {
         return response(HttpStatus.CONFLICT, "ORDER_DUPLICATE_PENDING", "该商品已有待确认申请");
     }
 
+    @ExceptionHandler(OrderApplicationService.ConversationRequiredException.class)
+    public ResponseEntity<ApiResponse<Void>> conversationRequired() {
+        return response(HttpStatus.CONFLICT, "ORDER_CONVERSATION_REQUIRED", "请先点击咨询卖家，沟通约定时间地点后再下单。");
+    }
+
     @ExceptionHandler(OrderApplicationService.OrderConflictException.class)
     public ResponseEntity<ApiResponse<Void>> conflict() {
         return response(HttpStatus.CONFLICT, "ORDER_STATE_CONFLICT", "商品状态已变化，请刷新后重试");
