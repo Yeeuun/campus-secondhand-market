@@ -30,7 +30,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { uploadImage } from '../api/item'
+import { uploadImage } from '../../api/m02/index.js'
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },

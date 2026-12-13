@@ -112,9 +112,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getItem, addFavorite, removeFavorite, changeItemStatus } from '../api/item'
-import http from '../api/http'
-import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../utils/dict'
+import { getItem, addFavorite, removeFavorite, changeItemStatus } from '../../api/m02/index.js'
+import { getMe } from '../../api/m01/index.js'
+import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -131,7 +131,8 @@ const activeImage = computed(() => {
 })
 const statusText = computed(() => STATUS_TEXT[item.value.status] || item.value.status)
 const statusClass = computed(() => STATUS_CLASS[item.value.status] || '')
-const isOwner = computed(() => me.value && item.value && me.value.userId === item.value.sellerId)
+const myId = computed(() => (me.value && (me.value.userId ?? me.value.id)) || null)
+const isOwner = computed(() => !!myId.value && !!item.value && myId.value === item.value.sellerId)
 const sellerName = computed(() => {
   if (!item.value) return ''
   return (item.value.seller && item.value.seller.nickname) || ('用户 ' + item.value.sellerId)
@@ -197,7 +198,7 @@ async function offShelf() {
 onMounted(async () => {
   load()
   try {
-    me.value = await http.get('/users/me')
+    me.value = await getMe({ silent: true })
   } catch (e) {
     me.value = null
   }

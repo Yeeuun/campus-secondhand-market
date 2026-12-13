@@ -90,9 +90,9 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import ItemCard from '../components/ItemCard.vue'
-import { listItems, listCategories } from '../api/item'
-import { CONDITION_OPTIONS } from '../utils/dict'
+import ItemCard from '../../components/items/ItemCard.vue'
+import { listItems, listCategories } from '../../api/m02/index.js'
+import { CONDITION_OPTIONS } from '../../utils/items.js'
 
 const router = useRouter()
 const items = ref([])

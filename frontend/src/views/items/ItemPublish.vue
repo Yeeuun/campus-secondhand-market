@@ -96,9 +96,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import ImageUploader from '../components/ImageUploader.vue'
-import { getItem, publishItem, updateItem, listCategories } from '../api/item'
-import { CONDITION_OPTIONS } from '../utils/dict'
+import ImageUploader from '../../components/items/ImageUploader.vue'
+import { getItem, publishItem, updateItem, listCategories } from '../../api/m02/index.js'
+import { CONDITION_OPTIONS } from '../../utils/items.js'
 
 const route = useRoute()
 const router = useRouter()

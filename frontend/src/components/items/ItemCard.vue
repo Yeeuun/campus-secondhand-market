@@ -39,7 +39,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../utils/dict'
+import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
 
 const props = defineProps({
   item: { type: Object, required: true },

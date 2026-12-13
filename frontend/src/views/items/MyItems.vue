@@ -58,8 +58,8 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { listMyItems, changeItemStatus } from '../api/item'
-import { STATUS_TEXT, STATUS_CLASS } from '../utils/dict'
+import { listMyItems, changeItemStatus } from '../../api/m02/index.js'
+import { STATUS_TEXT, STATUS_CLASS } from '../../utils/items.js'
 
 const router = useRouter()
 const tabs = [
