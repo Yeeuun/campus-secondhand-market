@@ -88,6 +88,14 @@ public class TradeOrderRepository {
                 com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), itemId,
                 acceptedOrderId, com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
     }
+    /** B must lock the item first and call this in its withdrawal transaction. */
+    public int closePendingForItem(long itemId) {
+        return jdbc.update(TradeOrderJdbcSchema.CLOSE_PENDING_FOR_ITEM,
+                com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
+                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), itemId,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+    }
+
     public boolean cancel(long orderId, com.campusmarket.m04order.entity.OrderStatus expected,
                           com.campusmarket.m04order.entity.CancelBy source) {
         return jdbc.update(TradeOrderJdbcSchema.CANCEL,

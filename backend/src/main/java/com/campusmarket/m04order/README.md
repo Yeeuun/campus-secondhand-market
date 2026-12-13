@@ -49,10 +49,34 @@
 
 2026-12-13 在独立 MySQL 库、测试专用 A/B 适配器下通过 48 项取消/确认 HTTP 检查，含并发及故障回滚。正式 Session 与 B 的商品恢复实现仍待联调；管理员取消尚未实现。72 小时任务的本地实现与验证见下节。
 
-## 72 小时自动完成（本地开发，尚未提交）
+## 72 小时自动完成（本地已提交，待正式联调）
 
 单实例调度器 `OrderAutoCompletionScheduler` 仅在 `m04.order.enabled=true` 时加载；默认每 60 秒唤醒、每批 100 条，分别可用 `m04.order.auto-complete.interval-ms`、`batch-size` 调整，首次延迟可用 `initial-delay-ms` 调整。查询只取 `pending_trade` 且 `appoint_time <= 服务端当前时间 - 72 小时`，利用 `(status, appoint_time, id)` 索引并按 `(appoint_time, id)` 游标分页。单条失败会记录原因并继续后续候选，下轮从头扫描以重试失败项。
 
 `OrderAutoCompletionService.completeIfDue` 是独立 Spring Bean 的 `@Transactional` 方法；调度器经 Bean 代理逐笔调用，避免同类自调用使事务失效。每笔操作先锁商品、再锁订单，并复核状态与到期时间；条件更新只写 `status=completed` 和 `completed_at`，保留原买卖双方确认时间，不伪造确认。完成、取消、拒绝、待确认记录不会被补完成。任务记录名称、起止时间、扫描数、完成数、失败数及逐笔失败原因。该实现只处理订单，不实现 D 模块的七天默认评价。
 
 2026-12-13 在独立 MySQL 库通过 16 项固定时间直接调用与真实调度器检查：72 小时边界、批量、失败重试、重复扫描、与人工确认/取消并发，以及重启补扫。直接调用的场景使用显式测试时间；另一次重新启动的应用由真正的 `@Scheduled` 线程触发补扫。正式 A/B 服务仍未接入，测试适配器只存在于 `database/local-test/m04/`。
+
+
+## 一期接口与跨模块协作清单（本地开发，协作能力尚未提交）
+
+| 用户 REST 接口 | 作用 | 当前边界 |
+| --- | --- | --- |
+| `POST /api/v1/orders` | 当前登录买家申请商品，返回订单 ID 和 `pending_confirm` | 请求只含 `itemId`、`appointTime`、`appointPlace`；身份从 A 的可信 Session 获取 |
+| `GET /api/v1/orders?role=buyer|seller&page=1&pageSize=20` | 本人买家或卖家订单分页，返回 `items`、`total` | `pageSize` 上限 100；参数和返回字段待前端确认 |
+| `PUT /api/v1/orders/{id}/accept` | 卖家接单，商品转已售并系统关闭其他申请 | B 须在同一数据源事务内更新商品 |
+| `PUT /api/v1/orders/{id}/reject` | 卖家拒绝本申请 | 不改变商品与其他申请 |
+| `PUT /api/v1/orders/{id}/cancel` | 参与者取消申请或待交易订单 | 待交易商品恢复须经 B；已下架不恢复 |
+| `PUT /api/v1/orders/{id}/complete` | 买卖双方分别确认，双确认后完成 | 重复确认暂按幂等 200，待团队确认 |
+
+所有接口使用统一 `ApiResponse`。订单端口默认关闭并返回 503；正式启用须先提供 A 的 Session/账号状态适配器、B 的商品锁与状态适配器，并确认正式 `user`/`item`/`trade_order` 迁移、列名、ID 策略和统一事务管理器。测试请求头与模拟商品实现仅位于 `database/local-test/m04/`，不用于正式运行。
+
+定时任务 `OrderAutoCompletionScheduler` 默认 60 秒扫描、每批 100 笔，仅自动完成预约时间已过 72 小时的 `pending_trade`；它不伪造双方确认时间，也不触发 D 的评价任务。16 项 MySQL 检查中，固定时间边界、重试、并发由直接调用 `runOnce` 验证；重启补扫由真实 `@Scheduled` 线程验证。
+
+**B 下架协作（内部 Service，调用契约待 B 确认）：** B 是事务所有者，先在同一 MySQL 数据源中锁定商品行，完成商品 `off_shelf` 更新，然后在事务提交前调用 `OrderModuleCollaborationService.closePendingForOffShelf(itemId)`。M04 仅将该商品的 `pending_confirm` 批量改为 `cancelled/system`，返回受影响行数；待交易及终态不变。方法要求活动的可写事务，但无法在 M04 单独证明调用方已经持有商品锁，正式 B 适配时必须遵守前置条件。M04 不回调 B，避免循环调用；任一写入失败由 B 的事务整体回滚。
+
+**D 订单事实（内部 Service，调用契约待 D 确认）：** `findOrderFact(orderId)` 返回可选的订单 ID、状态、买卖双方 ID 与 `completedAt`。D 据此自行判断评价资格与七天规则；M04 不实现评价或消息逻辑。当前协作 Bean 随 `m04.order.enabled=true` 加载，正式联调需确认 D 的启用时序与调用约定。
+
+**E 管理员介入（未实现，待团队冻结）：** 需确认 C 提供的内部方法及 E 的调用方式、管理员角色验证责任、`cancel_by=admin` 的适用订单状态、待交易商品为 `sold/off_shelf` 时的恢复规则、取消原因字段与审计归属，以及与 B 同数据源事务和商品先锁的边界。在这些规则确定前不新增管理员 HTTP 入口。
+
+2026-12-13 在独立 MySQL 库通过 15 项 B/D 协作检查：下架仅关闭两笔待确认申请、保留待交易及终态、记录 `system` 来源、同事务回滚、重复调用、订单事实字段和不存在记录。该验证使用本地模拟依赖，不代表真实 B/D 联调。当前仓库尚无前端工程；前端可先按上述六个路由准备调用层，字段与错误码应待团队确认。

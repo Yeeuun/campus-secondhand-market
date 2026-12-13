@@ -83,3 +83,18 @@ New-Item -ItemType Directory -Force backend/target/m04-auto-check | Out-Null
 ```
 
 2026-12-13 实测 16 项通过。直接调用覆盖固定 72 小时边界、每批 2 条、单条失败后继续、下一轮重试、重复扫描和并发；真正的 `@Scheduled` 线程在重启后处理了遗留到期单。默认门禁关闭的启动复核也通过：健康检查 200、订单 GET 503。此验证不代表正式 A/B 或 D 模块联调。
+
+
+## B/D 内部协作验证
+
+`OrderCollaborationCheck.java` 仅在独立库运行。它创建一个测试商品及六笔订单，由测试程序模拟 B 在同一事务中先锁商品、下架，再调用 M04 内部方法；同时检查回滚、系统取消来源、终态保护和 D 订单事实查询。结束时只清理自身创建的记录。运行前需将 `DB_URL` 指向 `campus_market_m04_dev`，并通过本机环境提供 `DB_USERNAME`、`DB_PASSWORD`，不要将密码写入仓库。
+
+```powershell
+$cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
+$all = "backend/target/classes;$cp"
+New-Item -ItemType Directory -Force backend/target/m04-collaboration-check | Out-Null
+& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-collaboration-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderCollaborationCheck.java
+& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-collaboration-check;$all" OrderCollaborationCheck
+```
+
+2026-12-13 实测 15 项通过。这里的 B 商品操作是本地测试程序，不是正式 B Service 联调。
