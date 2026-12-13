@@ -116,7 +116,7 @@ onUnmounted(() => clearInterval(timer))
           <AppIcon v-if="!submitting && !initializing" name="arrow" :size="18" />
         </button>
         <button v-if="!ready && !initializing" class="retry-button" type="button" @click="initialize">重试安全验证</button>
-        <p class="signup-note">首次验证将自动创建账号<br />一个账号，同时拥有买家与卖家身份</p>
+        <p class="signup-note">首次验证将自动创建账号</p>
         <DevMailboxHelp v-if="DevMailboxHelp" />
       </form>
     </section>
@@ -139,8 +139,8 @@ onUnmounted(() => clearInterval(timer))
 .login-form { display: flex; flex-direction: column; gap: 21px; padding: 30px; }
 .field label { display: block; font-size: 13px; color: #334155; font-weight: 600; margin-bottom: 9px; }
 .email-input { position: relative; }
-.email-input svg { position: absolute; left: 14px; top: 15px; color: #718198; }
-.email-input input { padding-left: 42px; }
+.email-input svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #718198; }
+.email-input input.m01-input { padding-left: 44px; line-height: 1.5; }
 .helper { color: #64748b; font-size: 11px; line-height: 1.6; margin: 8px 0 0; }
 .field-error { font-size: 12px; margin: 7px 0 0; color: #b42335; line-height: 1.5; }
 .code-row { display: flex; gap: 10px; }

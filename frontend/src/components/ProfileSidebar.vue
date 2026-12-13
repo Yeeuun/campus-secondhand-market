@@ -24,7 +24,6 @@ async function logout() {
       <h2>{{ session.user.nickname }}</h2>
       <p v-if="session.user.email">{{ session.user.email }}</p>
       <p v-else>校园邮箱认证用户</p>
-      <span class="role-note"><AppIcon name="shield" :size="13" /> 一个账号，买卖皆可</span>
     </div>
     <nav class="menu" aria-label="资料菜单">
       <RouterLink to="/me"><AppIcon name="user" :size="18" /> 个人资料 <span class="menu-arrow">›</span></RouterLink>
@@ -42,7 +41,6 @@ async function logout() {
 .identity { background: linear-gradient(130deg,#4f46e5,#2563eb 65%,#0aa6d1); color: white; padding: 28px 24px 22px; }
 .identity h2 { font-size: 17px; margin: 15px 0 5px; line-height: 1.6; overflow-wrap: anywhere; }
 .identity p { color: #e0edff; font-size: 11px; margin: 0 0 20px; overflow-wrap: anywhere; }
-.role-note { display: flex; align-items: center; gap: 6px; color: #f2f7ff; background: #ffffff1a; border-radius: 10px; padding: 9px 10px; font-size: 11px; }
 .menu { display: flex; flex-direction: column; gap: 5px; padding: 16px 12px; }
 .menu a { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #53627b; font-size: 13px; padding: 13px 14px; border-radius: 12px; transition: background .18s; }
 .menu a:hover { background: #f5f7fd; }
@@ -52,5 +50,5 @@ async function logout() {
 .logout-button { border: 0; border-top: 1px solid #edf0f5; padding: 17px 0 0; margin-top: 4px; display: flex; align-items: center; gap: 8px; color: #64748b; background: white; font-size: 12px; width: 100%; }
 .logout-button:hover { color: #4338ca; }
 .logout-button:disabled { opacity: .6; }
-@media (max-width: 760px) { .identity { padding: 22px; } .identity h2 { display: inline; margin-left: 13px; vertical-align: middle; } .identity p { margin-top: 12px; margin-bottom: 14px; } .role-note { display: inline-flex; } .menu { flex-direction: row; padding: 12px; } .menu a { flex: 1; justify-content: center; padding: 12px 8px; font-size: 12px; } .menu-arrow { display: none; } .sidebar-bottom { padding-bottom: 16px; } .logout-button { justify-content: center; padding-top: 13px; } }
+@media (max-width: 760px) { .identity { padding: 22px; } .identity h2 { display: inline; margin-left: 13px; vertical-align: middle; } .identity p { margin-top: 12px; margin-bottom: 14px; } .menu { flex-direction: row; padding: 12px; } .menu a { flex: 1; justify-content: center; padding: 12px 8px; font-size: 12px; } .menu-arrow { display: none; } .sidebar-bottom { padding-bottom: 16px; } .logout-button { justify-content: center; padding-top: 13px; } }
 </style>
