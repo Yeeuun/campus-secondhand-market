@@ -17,7 +17,7 @@
 - `OrderStatus`、`CancelBy` 保留设计规定的五种订单状态与四种取消来源字符串值；尚未加入持久化注解。
 - `OrderStateRules` 校验接单、拒绝、取消、完成、系统关闭待确认订单的合法状态边；终态不能重新进入交易流程，拒绝与取消保持区分。
 - `OrderAppointmentRules` 在创建与接单时分别校验预约时间严格晚于传入的当前时间；创建时要求地点非空白且不超过 100 字符。
-- `OrderParticipantRules` 限制订单查看、普通取消和完成确认由买卖双方执行，接单与拒绝仅由卖家执行；缺失身份和无关用户分别报错。管理员专用取消暂未实现。
+- `OrderParticipantRules` 限制订单查看、普通取消和完成确认由买卖双方执行，接单与拒绝仅由卖家执行；缺失身份和无关用户分别报错。管理员取消仅提供给 E 调用的内部 Service，不开放用户接口。
 
 规则不代替 Session 身份获取、商品状态、双方确认时间、数据库事务等业务校验。参数错误、缺失身份、越权和状态冲突的异常，待 HTTP 层分别映射到 400、401、403、409。
 
@@ -29,7 +29,7 @@
 
 `POST /api/v1/orders` 创建 `pending_confirm` 申请；`GET /api/v1/orders` 按当前用户的 buyer/seller 身份分页查询。M04 只维护 `trade_order`，通过 `OrderIdentityPort` 获取可信身份和账号状态，通过 `OrderItemPort` 在同一数据源事务中锁定商品并复核状态；正式实现须由 A/B 模块提供。当前没有 A/B 正式实现。
 
-订单 Service 和 Controller 由 M04 专属 `m04.order.enabled=true` 条件开关加载。默认关闭时，整个后端可正常启动，订单 GET/POST 仅返回 503 `ORDER_UNAVAILABLE`，不执行任何订单操作；显式开启时仍必须提供 A/B 接口实现，否则启动失败。此开关不提供身份绕过能力。M04 专属异常映射处理 400/401/403/409；商品不存在 404 `ITEM_NOT_FOUND`、自购 403 `SELF_PURCHASE_FORBIDDEN` 暂待团队确认。
+订单 Service 和 Controller 由 M04 专属 `m04.order.enabled=true` 条件开关加载。默认关闭时，整个后端可正常启动，订单 GET/POST 仅返回 503 `ORDER_UNAVAILABLE`，不执行任何订单操作；显式开启时必须提供 A/B 接口和正式 `OrderNoticePort` 适配器，否则启动失败。此开关不提供身份绕过能力。M04 专属异常映射处理 400/401/403/409；商品不存在 404 `ITEM_NOT_FOUND`、自购 403 `SELF_PURCHASE_FORBIDDEN` 暂待团队确认。
 
 本地 `database/local-test/m04/` 的模拟 `user/item` 表、`X-M04-Test-User` 请求头和模拟适配器只用于隔离测试，均不在正式后端运行代码或正式 migrations 中。真实 MySQL 的仓储读写检查 17 项通过；使用模拟 A/B 依赖的 HTTP/MySQL 检查 26 项通过，含商品下架与下单争锁分支。两项检查后订单表为 0 行、模拟商品保持 `on_sale`。这**不是**正式 Session 登录或真实商品服务联调。
 
@@ -43,7 +43,9 @@
 
 ## 普通取消与双方确认
 
-`PUT /api/v1/orders/{id}/cancel` 仅供买卖参与者使用。待确认申请只改本单为 `cancelled` 并记录 `buyer/seller` 来源；待交易订单取消时，如果商品仍为 `sold`，经 B 的 `restoreOnSaleIfSold` 在同事务中恢复 `on_sale`，若为 `off_shelf` 则保持下架。此前 `cancelled/system` 的其他申请不会重新打开。
+`PUT /api/v1/orders/{id}/cancel` 仅供买卖参与者使用。待确认申请只改本单为 `cancelled` 并记录 `buyer/seller` 来源、服务端固定原因及北京时间 `cancelled_at`；待交易订单取消时，如果商品仍为 `sold`，经 B 的 `restoreOnSaleIfSold` 在同事务中恢复 `on_sale`，若为 `off_shelf` 则保持下架。此前 `cancelled/system` 的其他申请不会重新打开。
+
+`OrderModuleCollaborationService.cancelByAdmin(orderId, reason)` 是供 E 调用的内部业务能力，仅允许 `pending_confirm` 和 `pending_trade`，不提供用户 REST 路由。待确认取消不改商品；待交易且商品为 `sold` 时要求 B/A 适配器实现 `OrderItemPort.handleAdminCancellation`，在同事务内校验商品违规状态和卖家账号状态，只能明确恢复 `on_sale` 或保持不可售。默认实现失败关闭，避免缺少正式契约时误恢复。E 必须先校验管理员身份并记录审计归属；具体校验人与审计字段待团队确认。状态更新成功后会在订单事务内同步向双方发送 `ADMIN_CANCELLED` 通知。
 
 `PUT /api/v1/orders/{id}/complete` 只处理待交易订单。确认时间仅在本人字段为空时写入；双边时间存在后才条件更新为 `completed` 并记录 `completed_at`。重复确认不覆盖首次时间；当前暂按幂等 200 返回订单现状，具体响应语义待团队确认。取消与确认沿用先锁商品、后锁订单的顺序，保证并发操作串行检查；商品恢复失败会触发整个事务回滚。
 
@@ -53,7 +55,7 @@
 
 单实例调度器 `OrderAutoCompletionScheduler` 仅在 `m04.order.enabled=true` 时加载；默认每 60 秒唤醒、每批 100 条，分别可用 `m04.order.auto-complete.interval-ms`、`batch-size` 调整，首次延迟可用 `initial-delay-ms` 调整。查询只取 `pending_trade` 且 `appoint_time <= 服务端当前时间 - 72 小时`，利用 `(status, appoint_time, id)` 索引并按 `(appoint_time, id)` 游标分页。单条失败会记录原因并继续后续候选，下轮从头扫描以重试失败项。
 
-`OrderAutoCompletionService.completeIfDue` 是独立 Spring Bean 的 `@Transactional` 方法；调度器经 Bean 代理逐笔调用，避免同类自调用使事务失效。每笔操作先锁商品、再锁订单，并复核状态与到期时间；条件更新只写 `status=completed` 和 `completed_at`，保留原买卖双方确认时间，不伪造确认。完成、取消、拒绝、待确认记录不会被补完成。任务记录名称、起止时间、扫描数、完成数、失败数及逐笔失败原因。该实现只处理订单，不实现 D 模块的七天默认评价。
+`OrderAutoCompletionService.completeIfDue` 是独立 Spring Bean 的 `@Transactional` 方法；调度器经 Bean 代理逐笔调用，避免同类自调用使事务失效。每笔操作先锁商品、再锁订单，并复核状态与到期时间；条件更新只写 `status=completed` 和 `completed_at`，保留原买卖双方确认时间，不伪造确认。仅在条件更新成功后在同事务内向双方同步发送 `ORDER_AUTO_COMPLETED`；失败或重复扫描不通知。完成、取消、拒绝、待确认记录不会被补完成。任务记录名称、起止时间、扫描数、完成数、失败数及逐笔失败原因。该实现只处理订单，不实现 D 模块的七天默认评价。
 
 2026-12-13 在独立 MySQL 库通过 16 项固定时间直接调用与真实调度器检查：72 小时边界、批量、失败重试、重复扫描、与人工确认/取消并发，以及重启补扫。直接调用的场景使用显式测试时间；另一次重新启动的应用由真正的 `@Scheduled` 线程触发补扫。正式 A/B 服务仍未接入，测试适配器只存在于 `database/local-test/m04/`。
 
@@ -64,6 +66,7 @@
 | --- | --- | --- |
 | `POST /api/v1/orders` | 当前登录买家申请商品，返回订单 ID 和 `pending_confirm` | 请求只含 `itemId`、`appointTime`、`appointPlace`；身份从 A 的可信 Session 获取 |
 | `GET /api/v1/orders?role=buyer|seller&page=1&pageSize=20` | 本人买家或卖家订单分页，返回 `items`、`total` | `pageSize` 上限 100；参数和返回字段待前端确认 |
+| `GET /api/v1/orders/{id}` | 买卖双方读取订单详情 | 包含真实取消来源、原因、时间；历史空值仍为空 |
 | `PUT /api/v1/orders/{id}/accept` | 卖家接单，商品转已售并系统关闭其他申请 | B 须在同一数据源事务内更新商品 |
 | `PUT /api/v1/orders/{id}/reject` | 卖家拒绝本申请 | 不改变商品与其他申请 |
 | `PUT /api/v1/orders/{id}/cancel` | 参与者取消申请或待交易订单 | 待交易商品恢复须经 B；已下架不恢复 |
@@ -77,7 +80,7 @@
 
 **D 订单事实（内部 Service，调用契约待 D 确认）：** `findOrderFact(orderId)` 返回可选的订单 ID、状态、买卖双方 ID 与 `completedAt`。D 据此自行判断评价资格与七天规则；M04 不实现评价或消息逻辑。当前协作 Bean 随 `m04.order.enabled=true` 加载，正式联调需确认 D 的启用时序与调用约定。
 
-**E 管理员介入（未实现，待团队冻结）：** 需确认 C 提供的内部方法及 E 的调用方式、管理员角色验证责任、`cancel_by=admin` 的适用订单状态、待交易商品为 `sold/off_shelf` 时的恢复规则、取消原因字段与审计归属，以及与 B 同数据源事务和商品先锁的边界。在这些规则确定前不新增管理员 HTTP 入口。
+**E 管理员介入（内部业务核心已提供，正式契约待冻结）：** `OrderModuleCollaborationService.cancelByAdmin(orderId, reason)` 仅在 M04 启用后加载，需由 E 在可信管理员权限校验后调用；它不接受管理员 ID，也不开放 REST。只允许 `pending_confirm`、`pending_trade`，原因限 1–200 字符，写入 `cancel_by=admin` 及取消元数据。E 负责管理员认证和审计归属，调用时序、审计字段和失败响应待确认。待交易商品恢复通过 `OrderItemPort.handleAdminCancellation` 由 B/A 组合适配器核验违规处置、卖家账号状态和商品状态；当前默认失败关闭，正式接口与 A/B 事务约定完成前不能恢复在售。管理员取消后同步发送 `ADMIN_CANCELLED`；封禁批量处理仍未实现。
 
 2026-12-13 在独立 MySQL 库通过 15 项 B/D 协作检查：下架仅关闭两笔待确认申请、保留待交易及终态、记录 `system` 来源、同事务回滚、重复调用、订单事实字段和不存在记录。该验证使用本地模拟依赖，不代表真实 B/D 联调。Vue 前端已在 `frontend/`，正式展示字段和错误码仍待团队确认。
 

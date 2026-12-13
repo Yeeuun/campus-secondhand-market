@@ -1,5 +1,6 @@
 import com.campusmarket.CampusMarketApplication;
 import com.campusmarket.m04order.service.OrderApplicationService;
+import com.campusmarket.m04order.service.OrderNoticePort;
 import com.campusmarket.m04order.service.OrderIdentityPort;
 import com.campusmarket.m04order.service.OrderItemPort;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -13,6 +14,8 @@ import java.sql.DriverManager;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.context.WebServerApplicationContext;
@@ -61,10 +64,9 @@ public final class OrderHttpCheck {
             expect(second, 201, "OK");
             CREATED.add(second.json.path("data").path("orderId").asLong());
             Response third = call("POST", "/api/v1/orders", 2L, body, false);
-            expect(third, 201, "OK");
-            CREATED.add(third.json.path("data").path("orderId").asLong());
-            check(jdbc.queryForObject("SELECT COUNT(*) FROM trade_order WHERE item_id=100 AND id IN (?,?,?)",
-                    Long.class, CREATED.get(0), CREATED.get(1), CREATED.get(2)) == 3L,
+            expect(third, 409, "ORDER_DUPLICATE_PENDING");
+            check(jdbc.queryForObject("SELECT COUNT(*) FROM trade_order WHERE item_id=100 AND id IN (?,?)",
+                    Long.class, CREATED.get(0), CREATED.get(1)) == 2L,
                     "multiple pending requests");
             check("on_sale".equals(jdbc.queryForObject("SELECT status FROM item WHERE id=100", String.class)),
                     "item remains on sale");
@@ -76,19 +78,19 @@ public final class OrderHttpCheck {
             expect(call("POST", "/api/v1/orders", 2L, body.replace("100", "999"), false), 404, "ITEM_NOT_FOUND");
             Response buyer = call("GET", "/api/v1/orders?role=buyer&page=1&pageSize=1", 2L, null, false);
             expect(buyer, 200, "OK");
-            check(buyer.json.path("data").path("total").asLong() == 2, "buyer total");
+            check(buyer.json.path("data").path("total").asLong() == 1, "buyer total");
             check(buyer.json.path("data").path("items").size() == 1, "buyer page size");
             check(buyer.json.path("data").path("items").get(0).path("buyerId").asLong() == 2,
                     "buyer isolation");
             Response buyerPage2 = call("GET", "/api/v1/orders?role=buyer&page=2&pageSize=1", 2L, null, false);
-            check(buyerPage2.json.path("data").path("items").get(0).path("orderId").asLong() == firstId,
+            check(buyerPage2.json.path("data").path("items").isEmpty(),
                     "stable buyer order");
             Response otherBuyer = call("GET", "/api/v1/orders?role=buyer&page=1&pageSize=10", 3L, null, false);
             check(otherBuyer.json.path("data").path("total").asLong() == 1
                     && otherBuyer.json.path("data").path("items").get(0).path("buyerId").asLong() == 3,
                     "other buyer isolation");
             Response seller = call("GET", "/api/v1/orders?role=seller&page=1&pageSize=10", 1L, null, false);
-            check(seller.json.path("data").path("total").asLong() == 3, "seller total");
+            check(seller.json.path("data").path("total").asLong() == 2, "seller total");
             expect(call("GET", "/api/v1/orders?role=seller&page=1&pageSize=10", 2L, null, false), 200, "OK");
             expect(call("GET", "/api/v1/orders?role=buyer", null, null, false), 401, "SESSION_EXPIRED");
             expect(call("GET", "/api/v1/orders?role=other", 2L, null, false), 400, "INVALID_INPUT");
@@ -109,7 +111,7 @@ public final class OrderHttpCheck {
                 }
                 lock.commit();
                 expect(pending.get(), 409, "ORDER_STATE_CONFLICT");
-                check(jdbc.queryForObject("SELECT COUNT(*) FROM trade_order WHERE item_id=100", Long.class) == 3L,
+                check(jdbc.queryForObject("SELECT COUNT(*) FROM trade_order WHERE item_id=100", Long.class) == 2L,
                         "withdrawal race creates no order");
             }
             expect(call("POST", "/api/v1/orders", 2L, body, false), 409, "ORDER_STATE_CONFLICT");
@@ -158,11 +160,27 @@ public final class OrderHttpCheck {
 
     public static final java.util.concurrent.atomic.AtomicLong FAIL_LOCK_ONCE_ITEM_ID =
             new java.util.concurrent.atomic.AtomicLong(-1);
+    public static final Set<Long> ADMIN_RESTORE_BLOCKED_SELLERS = ConcurrentHashMap.newKeySet();
+    public static final Set<Long> ADMIN_RESTORE_BLOCKED_ITEMS = ConcurrentHashMap.newKeySet();
     public static final java.util.concurrent.ConcurrentMap<String, Long> CONNECTION_IDS =
             new java.util.concurrent.ConcurrentHashMap<>();
 
     @Configuration(proxyBeanMethods = false)
     public static class MockDependencies {
+        @Bean OrderNoticePort orderNoticePort(JdbcTemplate jdbc) {
+            return command -> {
+                var attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+                jdbc.update("INSERT INTO m04_test_order_notice(order_id,item_id,buyer_id,seller_id,recipient_id,event_type) VALUES (?,?,?,?,?,?)",
+                        command.orderId(), command.itemId(), command.buyerId(), command.sellerId(),
+                        command.recipientId(), command.eventType().name());
+                if (attributes != null && "true".equals(
+                        attributes.getRequest().getHeader("X-M04-Test-Fail-Notice"))) {
+                    throw new IllegalStateException("Injected test notice failure after transactional write");
+                }
+                return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+            };
+        }
+
         @Bean OrderIdentityPort orderIdentityPort(JdbcTemplate jdbc) {
             return new OrderIdentityPort() {
                 @Override public Long currentUserId() {
@@ -191,9 +209,10 @@ public final class OrderHttpCheck {
                     if (tag != null) {
                         CONNECTION_IDS.put(tag, jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class));
                     }
-                    LockedItem locked = jdbc.query("SELECT id, seller_id, status FROM item WHERE id=? FOR UPDATE",
+                    boolean invalidSnapshot = attributes != null && "true".equals(attributes.getRequest().getHeader("X-M04-Test-Invalid-Snapshot"));
+                    LockedItem locked = jdbc.query("SELECT id, seller_id, status, title, price, cover FROM item WHERE id=? FOR UPDATE",
                             (rs, row) -> new LockedItem(rs.getLong("id"),
-                                    rs.getLong("seller_id"), rs.getString("status")), itemId)
+                                    rs.getLong("seller_id"), rs.getString("status"), rs.getString("title"), invalidSnapshot ? null : rs.getBigDecimal("price"), rs.getString("cover")), itemId)
                             .stream().findFirst().orElse(null);
                     if (tag != null) try { Thread.sleep(200); }
                     catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
@@ -216,6 +235,20 @@ public final class OrderHttpCheck {
                     if ("true".equals(request.getHeader("X-M04-Test-Fail-After-Sell"))) {
                         throw new IllegalStateException("Injected test failure after item update");
                     }
+                }
+                @Override public AdminCancellationItemDisposition handleAdminCancellation(LockedItem item) {
+                    if (!"sold".equals(item.status())) {
+                        throw new OrderApplicationService.OrderConflictException("Item is not sold");
+                    }
+                    if (ADMIN_RESTORE_BLOCKED_SELLERS.contains(item.sellerId())
+                            || ADMIN_RESTORE_BLOCKED_ITEMS.contains(item.itemId())) {
+                        return AdminCancellationItemDisposition.KEPT_UNAVAILABLE;
+                    }
+                    if (jdbc.update("UPDATE item SET status='on_sale' WHERE id=? AND seller_id=? AND status='sold'",
+                            item.itemId(), item.sellerId()) != 1) {
+                        throw new OrderApplicationService.OrderConflictException("Item status changed");
+                    }
+                    return AdminCancellationItemDisposition.RESTORED_ON_SALE;
                 }
             };
         }

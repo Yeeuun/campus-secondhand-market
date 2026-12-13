@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue'
-import { ACTION_LABEL, ORDER_STATUS, availableActions, formatDateTime } from '../../utils/orderPresentation.js'
+import OrderCover from './OrderCover.vue'
+import { ACTION_LABEL, ORDER_STATUS, appointmentExpired, availableActions, formatDateTime } from '../../utils/orderPresentation.js'
 
 const props = defineProps({ order: { type: Object, required: true }, role: { type: String, required: true }, busy: Boolean })
-const emit = defineEmits(['operate'])
+const emit = defineEmits(['operate', 'detail'])
 const actions = computed(() => availableActions(props.order, props.role))
 const status = computed(() => ORDER_STATUS[props.order.status] || { label: props.order.status, tone: 'muted' })
 const ownConfirmed = computed(() => props.role === 'buyer' ? !!props.order.buyerConfirmedAt : !!props.order.sellerConfirmedAt)
@@ -16,9 +17,10 @@ const ownConfirmed = computed(() => props.role === 'buyer' ? !!props.order.buyer
       <span class="status-pill" :class="`tone-${status.tone}`">{{ status.label }}</span>
     </div>
     <div class="order-card-body">
-      <div class="item-art" aria-hidden="true"><span class="art-ring"></span><span class="art-line"></span><span class="art-line short"></span></div>
+      <OrderCover :src="order.itemCoverSnapshot" :title="order.itemTitleSnapshot" />
       <div class="order-main">
-        <div class="item-title-row"><h3>商品 #{{ order.itemId }}</h3><span class="item-caption">商品详情待 B 模块接入</span></div>
+        <div class="item-title-row"><h3>{{ order.itemTitleSnapshot }}</h3><span class="item-caption">¥{{ Number(order.itemPriceSnapshot).toFixed(2) }}</span></div>
+        <p v-if="appointmentExpired(order)" class="detail-warning">预约时间已过，不能接单</p>
         <div class="order-meta"><span class="meta-icon" aria-hidden="true">◷</span><span>预约时间</span><strong>{{ formatDateTime(order.appointTime) }}</strong></div>
         <div class="order-meta"><span class="meta-icon" aria-hidden="true">⌖</span><span>交易地点</span><strong>{{ order.appointPlace }}</strong></div>
         <div v-if="order.status === 'pending_trade' || order.status === 'completed'" class="confirm-row">
@@ -32,6 +34,7 @@ const ownConfirmed = computed(() => props.role === 'buyer' ? !!props.order.buyer
     <div class="order-card-bottom">
       <div class="counterparty">{{ role === 'buyer' ? '卖家' : '买家' }}编号 {{ role === 'buyer' ? order.sellerId : order.buyerId }} <span>· 资料待 A 模块接入</span></div>
       <div class="order-actions">
+        <button type="button" class="action-btn" @click="emit('detail', order.orderId)">查看详情</button>
         <span v-if="actions.length === 0" class="closed-note">此订单暂无可用操作</span>
         <button v-for="action in actions" :key="action" type="button" class="action-btn" :class="{ primary: action === 'accept' || action === 'complete' }" :disabled="busy" @click="emit('operate', { order, action })">{{ busy ? '处理中…' : ACTION_LABEL[action] }}</button>
       </div>

@@ -28,13 +28,19 @@ public final class RepositoryJdbcCheck {
                 TradeOrderRepository repository = new TradeOrderRepository(jdbc);
                 LocalDateTime future = LocalDateTime.of(2027, 1, 1, 12, 0);
                 long first = repository.insert(order(2L, OrderStatus.PENDING_CONFIRM, null, null, future));
-                long second = repository.insert(order(2L, OrderStatus.CANCELLED, CancelBy.SYSTEM,
-                        LocalDateTime.of(2026, 12, 12, 12, 0), future));
+                TradeOrder cancelled = order(2L, OrderStatus.CANCELLED, CancelBy.SYSTEM,
+                        LocalDateTime.of(2026, 12, 12, 12, 0), future);
+                cancelled.setCancelReason("商品已下架");
+                cancelled.setCancelledAt(LocalDateTime.of(2026, 12, 12, 12, 30));
+                long second = repository.insert(cancelled);
                 long third = repository.insert(order(3L, OrderStatus.PENDING_TRADE, null, null, future));
                 check(first > 0 && second > first && third > second, "generated IDs");
                 TradeOrder loaded = repository.findById(second).orElseThrow();
                 check(loaded.getStatus() == OrderStatus.CANCELLED && loaded.getCancelBy() == CancelBy.SYSTEM,
                         "enum values");
+                check("商品已下架".equals(loaded.getCancelReason())
+                        && loaded.getCancelledAt().equals(LocalDateTime.of(2026, 12, 12, 12, 30)),
+                        "cancellation reason and time mapping");
                 check(loaded.getBuyerId() == 2L && loaded.getSellerId() == 1L && loaded.getItemId() == 100L,
                         "ID fields");
                 check(loaded.getBuyerConfirmedAt().equals(LocalDateTime.of(2026, 12, 12, 12, 0))
@@ -64,6 +70,7 @@ public final class RepositoryJdbcCheck {
     private static TradeOrder order(long buyer, OrderStatus status, CancelBy source,
                                     LocalDateTime buyerConfirmedAt, LocalDateTime appointment) {
         TradeOrder order = new TradeOrder();
+        order.setItemTitleSnapshot("测试商品"); order.setItemPriceSnapshot(new java.math.BigDecimal("12.50")); order.setItemCoverSnapshot("/uploads/test.jpg");
         order.setItemId(100L);
         order.setBuyerId(buyer);
         order.setSellerId(1L);

@@ -45,9 +45,10 @@ public final class OrderDecisionCheck {
             String future = LocalDateTime.now().plusDays(2).withNano(0).toString();
             long rejected = create(2, future);
             long accepted = create(3, future);
-            long autoCancelled = create(2, future);
             expect(call("PUT", rejected, "reject", 2, false), 403, "FORBIDDEN");
             expect(call("PUT", rejected, "reject", 1, false), 200, "OK");
+            check(noticeCount(jdbc,rejected,"ORDER_REJECTED",2)==1,"reject notice goes to buyer");
+            long autoCancelled = create(2, future);
             check(status(jdbc, rejected).equals("rejected"), "rejected state");
             check(status(jdbc, accepted).equals("pending_confirm"), "reject leaves other request");
             check(itemStatus(jdbc).equals("on_sale"), "reject leaves item on sale");
@@ -59,6 +60,9 @@ public final class OrderDecisionCheck {
             check(status(jdbc, autoCancelled).equals("cancelled")
                     && "system".equals(jdbc.queryForObject("SELECT cancel_by FROM trade_order WHERE id=?",
                     String.class, autoCancelled)), "other pending request cancelled by system");
+            check(noticeCount(jdbc,accepted,"ORDER_ACCEPTED",3)==1
+                    && noticeCount(jdbc,autoCancelled,"OTHER_REQUEST_CLOSED",2)==1,
+                    "accepted and system-closed buyer notices");
             check(status(jdbc, rejected).equals("rejected"), "rejected request unchanged");
             expect(call("PUT", accepted, "accept", 1, false), 409, "ORDER_STATE_CONFLICT");
             expect(call("PUT", autoCancelled, "accept", 1, false), 409, "ORDER_STATE_CONFLICT");
@@ -67,6 +71,7 @@ public final class OrderDecisionCheck {
             expect(call("PUT", expired, "accept", 1, false), 409, "ORDER_STATE_CONFLICT");
             check(status(jdbc, expired).equals("pending_confirm") && itemStatus(jdbc).equals("on_sale"),
                     "expired appointment changes nothing");
+            expect(call("PUT", expired, "reject", 1, false), 200, "OK");
             long candidateA = create(2, future);
             long candidateB = create(3, future);
             CompletableFuture<Response> a = CompletableFuture.supplyAsync(() -> uncheckedCall(candidateA, "a"));
@@ -82,6 +87,13 @@ public final class OrderDecisionCheck {
                     || (status(jdbc, candidateB).equals("pending_trade") && status(jdbc, candidateA).equals("cancelled")),
                     "concurrent order states");
             check(itemStatus(jdbc).equals("sold"), "concurrent item state");
+            long winning= status(jdbc,candidateA).equals("pending_trade") ? candidateA : candidateB;
+            long losing= winning==candidateA ? candidateB : candidateA;
+            long winningBuyer= winning==candidateA ? 2 : 3;
+            long losingBuyer= losing==candidateA ? 2 : 3;
+            check(noticeCount(jdbc,winning,"ORDER_ACCEPTED",winningBuyer)==1
+                    && noticeCount(jdbc,losing,"OTHER_REQUEST_CLOSED",losingBuyer)==1,
+                    "concurrent acceptance notifies only effective transitions");
             jdbc.update("UPDATE item SET status='on_sale' WHERE id=100");
             long rollbackA = create(2, future);
             long rollbackB = create(3, future);
@@ -112,6 +124,7 @@ public final class OrderDecisionCheck {
 
     private static long directPending(TradeOrderRepository repository, LocalDateTime appointment) {
         TradeOrder order = new TradeOrder();
+        order.setItemTitleSnapshot("测试商品"); order.setItemPriceSnapshot(new java.math.BigDecimal("12.50")); order.setItemCoverSnapshot("/uploads/test.jpg");
         order.setItemId(100L); order.setBuyerId(2L); order.setSellerId(1L);
         order.setStatus(OrderStatus.PENDING_CONFIRM); order.setAppointTime(appointment);
         order.setAppointPlace("图书馆门口");
@@ -156,6 +169,10 @@ public final class OrderDecisionCheck {
     }
     private static String itemStatus(JdbcTemplate jdbc) {
         return jdbc.queryForObject("SELECT status FROM item WHERE id=100", String.class);
+    }
+    private static long noticeCount(JdbcTemplate jdbc,long order,String event,long recipient) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM m04_test_order_notice WHERE order_id=? AND event_type=? AND recipient_id=?",
+                Long.class,order,event,recipient);
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name); checks++;

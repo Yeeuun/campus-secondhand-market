@@ -31,20 +31,25 @@ public class TradeOrderRepository {
             PreparedStatement statement = connection.prepareStatement(
                     TradeOrderJdbcSchema.INSERT, Statement.RETURN_GENERATED_KEYS);
             statement.setLong(1, order.getItemId());
-            statement.setLong(2, order.getBuyerId());
-            statement.setLong(3, order.getSellerId());
-            statement.setString(4, order.getStatus().getValue());
-            setTime(statement, 5, order.getAppointTime());
-            statement.setString(6, order.getAppointPlace());
-            setTime(statement, 7, order.getAgreedAt());
-            setTime(statement, 8, order.getBuyerConfirmedAt());
-            setTime(statement, 9, order.getSellerConfirmedAt());
-            setTime(statement, 10, order.getCompletedAt());
+            statement.setString(2, order.getItemTitleSnapshot());
+            statement.setBigDecimal(3, order.getItemPriceSnapshot());
+            statement.setString(4, order.getItemCoverSnapshot());
+            statement.setLong(5, order.getBuyerId());
+            statement.setLong(6, order.getSellerId());
+            statement.setString(7, order.getStatus().getValue());
+            setTime(statement, 8, order.getAppointTime());
+            statement.setString(9, order.getAppointPlace());
+            setTime(statement, 10, order.getAgreedAt());
+            setTime(statement, 11, order.getBuyerConfirmedAt());
+            setTime(statement, 12, order.getSellerConfirmedAt());
+            setTime(statement, 13, order.getCompletedAt());
             if (order.getCancelBy() == null) {
-                statement.setNull(11, java.sql.Types.VARCHAR);
+                statement.setNull(14, java.sql.Types.VARCHAR);
             } else {
-                statement.setString(11, order.getCancelBy().getValue());
+                statement.setString(14, order.getCancelBy().getValue());
             }
+            statement.setString(15, order.getCancelReason());
+            setTime(statement, 16, order.getCancelledAt());
             return statement;
         }, keyHolder);
         Number key = keyHolder.getKey();
@@ -52,6 +57,11 @@ public class TradeOrderRepository {
             throw new IllegalStateException("Insert did not return an order ID");
         }
         return key.longValue();
+    }
+
+    public boolean hasPendingForUpdate(long itemId, long buyerId) {
+        return !jdbc.query(TradeOrderJdbcSchema.FIND_PENDING_FOR_UPDATE, (rs, row) -> rs.getLong(1),
+                itemId, buyerId, "pending_confirm").isEmpty();
     }
 
     public Optional<TradeOrder> findById(long id) {
@@ -82,25 +92,46 @@ public class TradeOrderRepository {
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue()) == 1;
     }
 
-    public int closeOtherPending(long itemId, long acceptedOrderId) {
-        return jdbc.update(TradeOrderJdbcSchema.CLOSE_OTHER_PENDING,
-                com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
-                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), itemId,
-                acceptedOrderId, com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+    public List<TradeOrder> closeOtherPending(long itemId, long acceptedOrderId, String reason, LocalDateTime cancelledAt) {
+        List<TradeOrder> candidates = jdbc.query(TradeOrderJdbcSchema.FIND_OTHER_PENDING_FOR_ITEM_UPDATE,
+                rowMapper, itemId, acceptedOrderId,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+        return closePendingCandidates(candidates, reason, cancelledAt);
     }
     /** B must lock the item first and call this in its withdrawal transaction. */
-    public int closePendingForItem(long itemId) {
-        return jdbc.update(TradeOrderJdbcSchema.CLOSE_PENDING_FOR_ITEM,
-                com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
-                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), itemId,
+    public List<TradeOrder> closePendingForItem(long itemId, String reason, LocalDateTime cancelledAt) {
+        List<TradeOrder> candidates = jdbc.query(TradeOrderJdbcSchema.FIND_PENDING_FOR_ITEM_UPDATE,
+                rowMapper, itemId,
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+        return closePendingCandidates(candidates, reason, cancelledAt);
+    }
+
+    private List<TradeOrder> closePendingCandidates(List<TradeOrder> candidates, String reason,
+                                                    LocalDateTime cancelledAt) {
+        var closed = new java.util.ArrayList<TradeOrder>();
+        for (TradeOrder order : candidates) {
+            int changed = jdbc.update(TradeOrderJdbcSchema.CANCEL,
+                    com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
+                    com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), reason,
+                    Timestamp.valueOf(cancelledAt), order.getId(),
+                    com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+            if (changed == 1) {
+                order.setStatus(com.campusmarket.m04order.entity.OrderStatus.CANCELLED);
+                order.setCancelBy(com.campusmarket.m04order.entity.CancelBy.SYSTEM);
+                order.setCancelReason(reason);
+                order.setCancelledAt(cancelledAt);
+                closed.add(order);
+            }
+        }
+        return List.copyOf(closed);
     }
 
     public boolean cancel(long orderId, com.campusmarket.m04order.entity.OrderStatus expected,
-                          com.campusmarket.m04order.entity.CancelBy source) {
+                          com.campusmarket.m04order.entity.CancelBy source, String reason,
+                          LocalDateTime cancelledAt) {
         return jdbc.update(TradeOrderJdbcSchema.CANCEL,
                 com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
-                source.getValue(), orderId, expected.getValue()) == 1;
+                source.getValue(), reason, Timestamp.valueOf(cancelledAt), orderId, expected.getValue()) == 1;
     }
 
     public boolean confirmBuyer(long orderId, LocalDateTime confirmedAt) {

@@ -52,36 +52,62 @@ public final class OrderLifecycleCheck {
             future = LocalDateTime.now().plusDays(2).withNano(0).toString();
 
             long pendingBuyer = create(101, 2), pendingOther = create(101, 3);
+            check(noticeCount(jdbc, pendingBuyer, "ORDER_CREATED", 1) == 1,
+                    "created notice goes to seller once");
             expect(act(pendingBuyer, "cancel", 3, false), 403, "FORBIDDEN");
             expect(act(pendingBuyer, "cancel", 2, false), 200, "OK");
+            check(noticeCount(jdbc, pendingBuyer, "BUYER_CANCELLED", 1) == 1,
+                    "buyer cancellation notice goes to seller");
             check(state(jdbc,pendingBuyer).equals("cancelled") && source(jdbc,pendingBuyer).equals("buyer"),
                     "buyer cancels pending request");
+            TradeOrder buyerCancelled = repository.findById(pendingBuyer).orElseThrow();
+            check("买家取消待确认申请".equals(buyerCancelled.getCancelReason())
+                    && buyerCancelled.getCancelledAt() != null, "buyer cancel reason and business time persisted");
             check(state(jdbc,pendingOther).equals("pending_confirm") && itemState(jdbc,101).equals("on_sale"),
                     "pending cancellation leaves other request and item");
             expect(act(pendingOther, "cancel", 1, false), 200, "OK");
-            check(source(jdbc,pendingOther).equals("seller"), "seller cancellation source");
+            check(noticeCount(jdbc, pendingOther, "SELLER_CANCELLED", 3) == 1,
+                    "seller cancellation notice goes to buyer");
+            TradeOrder sellerCancelled = repository.findById(pendingOther).orElseThrow();
+            check(source(jdbc,pendingOther).equals("seller")
+                    && "卖家取消待确认申请".equals(sellerCancelled.getCancelReason())
+                    && sellerCancelled.getCancelledAt() != null, "seller cancellation metadata");
             expect(act(pendingBuyer, "cancel", 2, false), 409, "ORDER_STATE_CONFLICT");
+            check(repository.findById(pendingBuyer).orElseThrow().getCancelledAt()
+                    .equals(buyerCancelled.getCancelledAt()), "repeated cancellation preserves first time");
 
             long trade = create(102, 2), systemClosed = create(102, 3);
             expect(act(trade, "accept", 1, false), 200, "OK");
-            check(state(jdbc,systemClosed).equals("cancelled") && source(jdbc,systemClosed).equals("system"),
-                    "accepted trade closes other request");
+            TradeOrder systemCancelled = repository.findById(systemClosed).orElseThrow();
+            check(noticeCount(jdbc, trade, "ORDER_ACCEPTED", 2) == 1
+                    && noticeCount(jdbc, systemClosed, "OTHER_REQUEST_CLOSED", 3) == 1,
+                    "accept and actual other-order closure notices");
+            check(state(jdbc,systemClosed).equals("cancelled") && source(jdbc,systemClosed).equals("system")
+                    && "同商品的其他申请已成交".equals(systemCancelled.getCancelReason())
+                    && systemCancelled.getCancelledAt() != null, "accepted trade closes other request with reason/time");
             expect(act(trade, "cancel", 2, false), 200, "OK");
+            TradeOrder tradeCancelled = repository.findById(trade).orElseThrow();
             check(itemState(jdbc,102).equals("on_sale") && state(jdbc,trade).equals("cancelled")
-                    && source(jdbc,trade).equals("buyer"), "trade cancellation restores sold item");
+                    && source(jdbc,trade).equals("buyer")
+                    && "买家取消线下交易".equals(tradeCancelled.getCancelReason())
+                    && tradeCancelled.getCancelledAt() != null, "trade cancellation restores item and persists metadata");
             check(state(jdbc,systemClosed).equals("cancelled"), "system-closed request remains closed");
 
             long offShelf = create(103, 3);
             expect(act(offShelf, "accept", 1, false), 200, "OK");
             jdbc.update("UPDATE item SET status='off_shelf' WHERE id=103");
             expect(act(offShelf, "cancel", 1, false), 200, "OK");
-            check(itemState(jdbc,103).equals("off_shelf") && source(jdbc,offShelf).equals("seller"),
-                    "seller cancellation preserves forced withdrawal");
+            TradeOrder offShelfCancelled = repository.findById(offShelf).orElseThrow();
+            check(itemState(jdbc,103).equals("off_shelf") && source(jdbc,offShelf).equals("seller")
+                    && "卖家取消线下交易".equals(offShelfCancelled.getCancelReason())
+                    && offShelfCancelled.getCancelledAt() != null, "seller cancel preserves withdrawal and metadata");
 
             long confirm = create(104, 2);
             expect(act(confirm, "accept", 1, false), 200, "OK");
             expect(act(confirm, "complete", 3, false), 403, "FORBIDDEN");
             expect(act(confirm, "complete", 2, false), 200, "OK");
+            check(noticeCount(jdbc, confirm, "ORDER_PARTY_CONFIRMED", 1) == 1,
+                    "first confirmation notifies only other party");
             TradeOrder firstConfirmation = repository.findById(confirm).orElseThrow();
             check(firstConfirmation.getStatus().getValue().equals("pending_trade")
                     && firstConfirmation.getBuyerConfirmedAt() != null
@@ -89,11 +115,19 @@ public final class OrderLifecycleCheck {
             expect(act(confirm, "complete", 2, false), 200, "OK");
             check(repository.findById(confirm).orElseThrow().getBuyerConfirmedAt()
                     .equals(firstConfirmation.getBuyerConfirmedAt()), "repeat buyer confirmation keeps first time");
+            check(noticeCount(jdbc, confirm, "ORDER_PARTY_CONFIRMED", 1) == 1,
+                    "repeat confirmation emits no notice");
             expect(act(confirm, "complete", 1, false), 200, "OK");
+            check(noticeCount(jdbc, confirm, "ORDER_COMPLETED", 1) == 1
+                    && noticeCount(jdbc, confirm, "ORDER_COMPLETED", 2) == 1
+                    && noticeCount(jdbc, confirm, "ORDER_PARTY_CONFIRMED", 2) == 0,
+                    "second confirmation emits completed notices only");
             TradeOrder completed = repository.findById(confirm).orElseThrow();
             check(completed.getStatus().getValue().equals("completed")
                     && completed.getSellerConfirmedAt() != null && completed.getCompletedAt() != null,
                     "both confirmations complete order");
+            check(completed.getCancelBy() == null && completed.getCancelReason() == null
+                    && completed.getCancelledAt() == null, "completed order has no cancellation fields");
             expect(act(confirm, "complete", 1, false), 200, "OK");
             TradeOrder repeated = repository.findById(confirm).orElseThrow();
             check(repeated.getSellerConfirmedAt().equals(completed.getSellerConfirmedAt())
@@ -112,6 +146,10 @@ public final class OrderLifecycleCheck {
                     && simultaneousResult.getSellerConfirmedAt() != null
                     && simultaneousResult.getCompletedAt() != null,
                     "parallel confirmations complete once");
+            check(noticeCount(jdbc, simultaneous, "ORDER_COMPLETED", 1) == 1
+                    && noticeCount(jdbc, simultaneous, "ORDER_COMPLETED", 2) == 1
+                    && noticeTotal(jdbc, simultaneous, "ORDER_PARTY_CONFIRMED") == 1,
+                    "parallel completion emits one first-confirmation and two completion notices");
 
             long racing = create(106, 2);
             expect(act(racing, "accept", 1, false), 200, "OK");
@@ -130,7 +168,15 @@ public final class OrderLifecycleCheck {
             expect(act(rollback, "accept", 1, false), 200, "OK");
             expect(act(rollback, "cancel", 2, true), 500, "INTERNAL_ERROR");
             check(state(jdbc,rollback).equals("pending_trade") && itemState(jdbc,107).equals("sold")
-                    && source(jdbc,rollback) == null, "item restoration failure rolls back order and item");
+                    && source(jdbc,rollback) == null
+                    && repository.findById(rollback).orElseThrow().getCancelReason() == null
+                    && repository.findById(rollback).orElseThrow().getCancelledAt() == null,
+                    "item restoration failure rolls back order and item");
+            HttpResponse<String> noticeFailure = requestNoticeFailure(rollback, 2);
+            expect(new Response(noticeFailure.statusCode(), JSON.readTree(noticeFailure.body())), 500, "INTERNAL_ERROR");
+            check(state(jdbc, rollback).equals("pending_trade") && itemState(jdbc, 107).equals("sold")
+                    && noticeTotal(jdbc, rollback, "BUYER_CANCELLED") == 0,
+                    "notice write failure rolls back notice, order and item restore");
             System.out.println("PASS: " + checks + " cancel/complete HTTP/MySQL checks");
         } finally {
             if (context != null) {
@@ -166,6 +212,13 @@ public final class OrderLifecycleCheck {
         HttpResponse<String> response=HTTP.send(builder.build(),HttpResponse.BodyHandlers.ofString());
         return new Response(response.statusCode(),JSON.readTree(response.body()));
     }
+    private static HttpResponse<String> requestNoticeFailure(long id,long user) throws Exception {
+        HttpRequest request=HttpRequest.newBuilder(URI.create(base+"/api/v1/orders/"+id+"/cancel"))
+                .header("X-M04-Test-User",Long.toString(user))
+                .header("X-M04-Test-Fail-Notice","true")
+                .PUT(HttpRequest.BodyPublishers.noBody()).build();
+        return HTTP.send(request,HttpResponse.BodyHandlers.ofString());
+    }
     private static void expect(Response response,int status,String code) {
         check(response.status==status && code.equals(response.json.path("code").asText()),
                 "expected "+status+"/"+code+" got "+response.status+"/"+response.json.path("code").asText());
@@ -178,6 +231,14 @@ public final class OrderLifecycleCheck {
     }
     private static String itemState(JdbcTemplate jdbc,long id) {
         return jdbc.queryForObject("SELECT status FROM item WHERE id=?",String.class,id);
+    }
+    private static long noticeCount(JdbcTemplate jdbc,long order,String event,long recipient) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM m04_test_order_notice WHERE order_id=? AND event_type=? AND recipient_id=?",
+                Long.class,order,event,recipient);
+    }
+    private static long noticeTotal(JdbcTemplate jdbc,long order,String event) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM m04_test_order_notice WHERE order_id=? AND event_type=?",
+                Long.class,order,event);
     }
     private static void check(boolean condition,String name) {
         if(!condition) throw new AssertionError(name); checks++;

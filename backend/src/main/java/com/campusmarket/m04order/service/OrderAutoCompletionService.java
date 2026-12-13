@@ -14,10 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderAutoCompletionService {
     private final OrderLockingService locking;
     private final TradeOrderRepository orders;
+    private final OrderNoticePort notices;
 
-    public OrderAutoCompletionService(OrderLockingService locking, TradeOrderRepository orders) {
+    public OrderAutoCompletionService(OrderLockingService locking, TradeOrderRepository orders,
+                                      OrderNoticePort notices) {
         this.locking = locking;
         this.orders = orders;
+        this.notices = notices;
     }
 
     @Transactional
@@ -34,6 +37,17 @@ public class OrderAutoCompletionService {
         }
         OrderStateRules.complete(order.getStatus());
         // Does not write either participant's confirmation timestamp.
-        return orders.completeDue(orderId, now, cutoff);
+        boolean completed = orders.completeDue(orderId, now, cutoff);
+        if (completed) {
+            OrderNoticeCommand buyer = new OrderNoticeCommand(order.getId(), order.getItemId(),
+                    order.getBuyerId(), order.getSellerId(), order.getBuyerId(),
+                    OrderNoticeEventType.ORDER_AUTO_COMPLETED);
+            OrderNoticeCommand seller = new OrderNoticeCommand(order.getId(), order.getItemId(),
+                    order.getBuyerId(), order.getSellerId(), order.getSellerId(),
+                    OrderNoticeEventType.ORDER_AUTO_COMPLETED);
+            notices.sendOrderNotice(buyer);
+            notices.sendOrderNotice(seller);
+        }
+        return completed;
     }
 }

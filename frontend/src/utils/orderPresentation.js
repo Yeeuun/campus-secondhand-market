@@ -10,9 +10,15 @@ export const CANCEL_BY = Object.freeze({
   buyer: '买家', seller: '卖家', admin: '管理员', system: '系统',
 })
 
+export function appointmentExpired(order, now = Date.now()) {
+  if (order.status !== 'pending_confirm' || !order.appointTime) return false
+  const time = new Date(order.appointTime).getTime()
+  return Number.isFinite(time) && time <= now
+}
+
 export function availableActions(order, role) {
   if (order.status === 'pending_confirm') {
-    return role === 'seller' ? ['accept', 'reject', 'cancel'] : ['cancel']
+    return role === 'seller' ? (appointmentExpired(order) ? ['reject', 'cancel'] : ['accept', 'reject', 'cancel']) : ['cancel']
   }
   if (order.status === 'pending_trade') {
     const confirmed = role === 'buyer' ? order.buyerConfirmedAt : order.sellerConfirmedAt

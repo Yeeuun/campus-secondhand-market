@@ -5,12 +5,12 @@ import com.campusmarket.m04order.dto.CreateOrderResponse;
 import com.campusmarket.m04order.dto.OrderListResponse;
 import com.campusmarket.m04order.dto.OrderDecisionResponse;
 import com.campusmarket.m04order.dto.OrderSummary;
+import com.campusmarket.m04order.dto.OrderDetail;
 import com.campusmarket.m04order.entity.OrderStatus;
 import com.campusmarket.m04order.entity.CancelBy;
 import com.campusmarket.m04order.entity.TradeOrder;
 import com.campusmarket.m04order.repository.TradeOrderRepository;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -19,18 +19,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @ConditionalOnProperty(prefix = "m04.order", name = "enabled", havingValue = "true")
 public class OrderApplicationService {
-    private static final ZoneId PROJECT_ZONE = ZoneId.of("Asia/Shanghai");
     private final OrderIdentityPort identity;
     private final OrderItemPort items;
     private final TradeOrderRepository orders;
     private final OrderLockingService locking;
+    private final OrderNoticePort notices;
 
     public OrderApplicationService(OrderIdentityPort identity, OrderItemPort items,
-                                   TradeOrderRepository orders, OrderLockingService locking) {
+                                   TradeOrderRepository orders, OrderLockingService locking,
+                                   OrderNoticePort notices) {
         this.identity = identity;
         this.items = items;
         this.orders = orders;
         this.locking = locking;
+        this.notices = notices;
     }
 
     @Transactional
@@ -50,14 +52,21 @@ public class OrderApplicationService {
             throw new OrderConflictException("Item is not on sale");
         }
         OrderAppointmentRules.validateForCreation(request.appointTime(), request.appointPlace(), now());
+        if (orders.hasPendingForUpdate(item.itemId(), buyerId)) {
+            throw new DuplicatePendingException();
+        }
         TradeOrder order = new TradeOrder();
         order.setItemId(item.itemId());
+        order.setItemTitleSnapshot(item.title());
+        order.setItemPriceSnapshot(item.price());
+        order.setItemCoverSnapshot(item.cover());
         order.setBuyerId(buyerId);
         order.setSellerId(item.sellerId());
         order.setStatus(OrderStatus.PENDING_CONFIRM);
         order.setAppointTime(request.appointTime());
         order.setAppointPlace(request.appointPlace());
         long orderId = orders.insert(order);
+        notice(orderId, order, item.sellerId(), OrderNoticeEventType.ORDER_CREATED);
         return new CreateOrderResponse(orderId, OrderStatus.PENDING_CONFIRM.getValue());
     }
 
@@ -81,7 +90,11 @@ public class OrderApplicationService {
             throw new OrderConflictException("Order status changed");
         }
         items.markSold(locked.item().itemId());
-        orders.closeOtherPending(locked.item().itemId(), orderId);
+        notice(orderId, locked.order(), locked.order().getBuyerId(), OrderNoticeEventType.ORDER_ACCEPTED);
+        List<TradeOrder> closed = orders.closeOtherPending(locked.item().itemId(), orderId,
+                "同商品的其他申请已成交", now());
+        closed.forEach(other -> notice(other.getId(), other, other.getBuyerId(),
+                OrderNoticeEventType.OTHER_REQUEST_CLOSED));
         return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
     }
 
@@ -99,6 +112,7 @@ public class OrderApplicationService {
         if (!orders.rejectPending(orderId)) {
             throw new OrderConflictException("Order status changed");
         }
+        notice(orderId, locked.order(), locked.order().getBuyerId(), OrderNoticeEventType.ORDER_REJECTED);
         return new OrderDecisionResponse(orderId, OrderStatus.REJECTED.getValue());
     }
 
@@ -115,17 +129,21 @@ public class OrderApplicationService {
             throw new OrderConflictException(exception.getMessage());
         }
         CancelBy source = actorId == order.getBuyerId() ? CancelBy.BUYER : CancelBy.SELLER;
+        String reason = cancellationReason(source, order.getStatus());
         if (order.getStatus() == OrderStatus.PENDING_TRADE
                 && !"sold".equals(locked.item().status())
                 && !"off_shelf".equals(locked.item().status())) {
             throw new OrderConflictException("Item state does not match pending trade");
         }
-        if (!orders.cancel(orderId, order.getStatus(), source)) {
+        if (!orders.cancel(orderId, order.getStatus(), source, reason, now())) {
             throw new OrderConflictException("Order status changed");
         }
         if (order.getStatus() == OrderStatus.PENDING_TRADE && "sold".equals(locked.item().status())) {
             items.restoreOnSaleIfSold(locked.item().itemId());
         }
+        notice(orderId, order, source == CancelBy.BUYER ? order.getSellerId() : order.getBuyerId(),
+                source == CancelBy.BUYER ? OrderNoticeEventType.BUYER_CANCELLED
+                        : OrderNoticeEventType.SELLER_CANCELLED);
         return new OrderDecisionResponse(orderId, OrderStatus.CANCELLED.getValue());
     }
 
@@ -149,27 +167,49 @@ public class OrderApplicationService {
         }
         boolean buyerConfirmed = order.getBuyerConfirmedAt() != null;
         boolean sellerConfirmed = order.getSellerConfirmedAt() != null;
+        boolean newlyConfirmed = false;
         LocalDateTime confirmedAt = now();
         if (buyer && !buyerConfirmed) {
             if (!orders.confirmBuyer(orderId, confirmedAt)) {
                 throw new OrderConflictException("Buyer confirmation changed");
             }
             buyerConfirmed = true;
+            newlyConfirmed = true;
         } else if (!buyer && !sellerConfirmed) {
             if (!orders.confirmSeller(orderId, confirmedAt)) {
                 throw new OrderConflictException("Seller confirmation changed");
             }
             sellerConfirmed = true;
+            newlyConfirmed = true;
         }
         if (buyerConfirmed && sellerConfirmed) {
             OrderStateRules.complete(order.getStatus());
             if (!orders.completeIfBothConfirmed(orderId, now())) {
                 throw new OrderConflictException("Order completion changed");
             }
+            noticeBoth(orderId, order, OrderNoticeEventType.ORDER_COMPLETED);
             return new OrderDecisionResponse(orderId, OrderStatus.COMPLETED.getValue());
+        }
+        if (newlyConfirmed) {
+            long otherParty = buyer ? order.getSellerId() : order.getBuyerId();
+            notice(orderId, order, otherParty, OrderNoticeEventType.ORDER_PARTY_CONFIRMED);
         }
         return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
     }
+    @Transactional(readOnly = true)
+    public OrderDetail detail(long orderId) {
+        long userId = currentUserId();
+        if (orderId < 1) throw new IllegalArgumentException("Invalid order ID");
+        TradeOrder order = orders.findById(orderId).orElseThrow(OrderNotFoundException::new);
+        OrderParticipantRules.requireView(userId, order.getBuyerId(), order.getSellerId());
+        return new OrderDetail(order.getId(), order.getItemId(), order.getItemTitleSnapshot(),
+                order.getItemPriceSnapshot(), order.getItemCoverSnapshot(), order.getBuyerId(), order.getSellerId(),
+                order.getStatus().getValue(), order.getAppointTime(), order.getAppointPlace(), order.getCreatedAt(),
+                order.getAgreedAt(), order.getBuyerConfirmedAt(), order.getSellerConfirmedAt(), order.getCompletedAt(),
+                order.getCancelBy() == null ? null : order.getCancelBy().getValue(), order.getCancelReason(),
+                order.getCancelledAt(), order.getUpdatedAt());
+    }
+
     @Transactional(readOnly = true)
     public OrderListResponse list(String role, int page, int pageSize) {
         long userId = currentUserId();
@@ -189,7 +229,7 @@ public class OrderApplicationService {
         }
         List<OrderSummary> summaries = rows.stream().map(row -> {
             OrderParticipantRules.requireView(userId, row.getBuyerId(), row.getSellerId());
-            return new OrderSummary(row.getId(), row.getItemId(), row.getBuyerId(),
+            return new OrderSummary(row.getId(), row.getItemId(), row.getItemTitleSnapshot(), row.getItemPriceSnapshot(), row.getItemCoverSnapshot(), row.getBuyerId(),
                     row.getSellerId(), row.getStatus().getValue(), row.getAppointTime(),
                     row.getAppointPlace(), row.getBuyerConfirmedAt(), row.getSellerConfirmedAt());
         }).toList();
@@ -205,9 +245,27 @@ public class OrderApplicationService {
     }
 
     private static LocalDateTime now() {
-        return LocalDateTime.now(PROJECT_ZONE);
+        return OrderBusinessClock.now();
     }
 
+    private static String cancellationReason(CancelBy source, OrderStatus status) {
+        String actor = source == CancelBy.BUYER ? "买家" : "卖家";
+        return status == OrderStatus.PENDING_CONFIRM
+                ? actor + "取消待确认申请"
+                : actor + "取消线下交易";
+    }
+
+    private void notice(long orderId, TradeOrder order, long recipientId, OrderNoticeEventType event) {
+        notices.sendOrderNotice(new OrderNoticeCommand(orderId, order.getItemId(), order.getBuyerId(),
+                order.getSellerId(), recipientId, event));
+    }
+
+    private void noticeBoth(long orderId, TradeOrder order, OrderNoticeEventType event) {
+        notice(orderId, order, order.getBuyerId(), event);
+        notice(orderId, order, order.getSellerId(), event);
+    }
+
+    public static final class DuplicatePendingException extends RuntimeException {}
     public static final class OrderItemNotFoundException extends RuntimeException {}
     public static final class OrderNotFoundException extends RuntimeException {}
     public static final class SelfPurchaseException extends RuntimeException {}
