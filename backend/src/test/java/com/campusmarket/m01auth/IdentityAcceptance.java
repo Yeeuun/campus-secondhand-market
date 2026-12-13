@@ -126,6 +126,17 @@ abstract class IdentityAcceptance {
             .andExpect(status().isOk());
         assertThat(accounts.find(user.id()).orElseThrow().bio()).isNull();
     }
+    @Test void bioReusesNormalizedHardContentRulesWithoutApplyingSoftWarnings() throws Exception {
+        for(String bio:List.of("１ ３ ８ ０ ０ １ ３ ８ ０ ０ ０","h t t p s : / /example.com","傻 逼")) {
+            String payload=new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of("bio",bio));
+            mvc.perform(patch("/api/v1/users/me").with(authentication(token(user))).with(csrf())
+                    .contentType("application/json").content(payload))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+        mvc.perform(patch("/api/v1/users/me").with(authentication(token(user))).with(csrf())
+                .contentType("application/json").content("{\"bio\":\"欢迎私聊讨论商品\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.bio").value("欢迎私聊讨论商品"));
+    }
     @Test void expiredAndBannedAccountCannotObtainIdentity() {
         as(admin); jdbc.update("UPDATE `user` SET status='banned' WHERE id=?",admin.id());
         rejected("ACCOUNT_BANNED",current::requireCurrentIdentity);

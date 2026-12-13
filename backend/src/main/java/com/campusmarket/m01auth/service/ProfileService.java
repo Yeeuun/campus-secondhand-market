@@ -1,5 +1,6 @@
 package com.campusmarket.m01auth.service;
 
+import com.campusmarket.common.ContentRiskPolicy;
 import com.campusmarket.m01auth.dto.Profile;
 import com.campusmarket.m01auth.dto.SelfProfile;
 import com.campusmarket.m01auth.repository.AccountRepository;
@@ -21,9 +22,11 @@ public class ProfileService {
     private final ObjectProvider<ProfileQueries.Items> items;
     private final ObjectProvider<ProfileQueries.Reviews> reviews;
     private final ObjectMapper mapper;
+    private final ContentRiskPolicy contentRisk;
     public ProfileService(AccountRepository accounts,CurrentUserService current,AvatarService avatars,Clock clock,
-            ObjectProvider<ProfileQueries.Items> items,ObjectProvider<ProfileQueries.Reviews> reviews,ObjectMapper mapper) {
-        this.accounts=accounts; this.current=current; this.avatars=avatars; this.clock=clock; this.items=items; this.reviews=reviews; this.mapper=mapper;
+            ObjectProvider<ProfileQueries.Items> items,ObjectProvider<ProfileQueries.Reviews> reviews,ObjectMapper mapper,
+            ContentRiskPolicy contentRisk) {
+        this.accounts=accounts; this.current=current; this.avatars=avatars; this.clock=clock; this.items=items; this.reviews=reviews; this.mapper=mapper; this.contentRisk=contentRisk;
     }
     public SelfProfile me() { return SelfProfile.from(current.requireCurrentUser()); }
     @Transactional
@@ -55,6 +58,7 @@ public class ProfileService {
             bio=node==null || node.isNull()?null:node.textValue();
             if(bio!=null && bio.codePointCount(0,bio.length())>100) throw M01Exception.invalid("简介不能超过 100 个字符");
             if(bio!=null && bio.isEmpty()) bio=null;
+            if(bio!=null && contentRisk.assess(bio).hardBlocked()) throw M01Exception.invalid("个人简介不能包含手机号、外部链接或违规内容");
         }
         accounts.updateProfile(id,nickname,avatar,bio,clock.instant());
         return SelfProfile.from(accounts.find(id).orElseThrow());

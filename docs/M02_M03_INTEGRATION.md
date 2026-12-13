@@ -76,14 +76,14 @@ class M04ItemAdapter implements OrderClosePort {
 | `frontend/src/components/items/{ItemCard,ImageUploader}.vue` | 商品卡片、多图上传 |
 | `frontend/src/utils/items.js` | 商品状态与成色字典（`STATUS_CLASS` 为语义类名） |
 
-A 只需在路由表挂 5 条（`/publish` 必须排在 `/:id` 之前）：
+A/B 集成路由已在 `frontend/src/router/index.js` 配置以下真实路径（发布路由排在数字商品 ID 路由之前）：
 
 ```js
 { path: '/items', component: () => import('./views/items/ItemList.vue') },
 { path: '/items/publish', component: () => import('./views/items/ItemPublish.vue') },
-{ path: '/items/:id', component: () => import('./views/items/ItemDetail.vue') },
-{ path: '/me/items', component: () => import('./views/items/MyItems.vue') },
-{ path: '/me/favorites', component: () => import('./views/items/Favorites.vue') },
+{ path: '/items/:id(\\d+)', component: () => import('./views/items/ItemDetail.vue') },
+{ path: '/my/items', component: () => import('./views/items/MyItems.vue') },
+{ path: '/my/favorites', component: () => import('./views/items/Favorites.vue') },
 ```
 
 ### 给 A 的联调申请单（以当前集成分支为准）

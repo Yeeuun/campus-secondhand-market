@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class PublicSectionPrivacyTest {
     @Test void untrustedAdaptersCannotExposePrivateFields() {
-        var service=new ProfileService(null,null,null,null,null,null,new ObjectMapper());
+        var service=new ProfileService(null,null,null,null,null,null,new ObjectMapper(),null);
         var input=new ProfileQueries.Section("AVAILABLE",List.of(Map.of("id",1,"title","book","price",12,"email","private","orders","private","favorites","private","location","private")));
         var item=service.safeSection(input,false);
         assertThat(item.items()).hasSize(1);

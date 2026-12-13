@@ -23,6 +23,14 @@ public class MessageRepository {
         return jdbc.queryForObject("SELECT COUNT(*) FROM conversation WHERE item_id=? AND (buyer_id=? OR seller_id=?)",
                 Integer.class,itemId,userId,userId)>0;
     }
+    public boolean hasConversation(long itemId,long buyerId,long sellerId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM conversation WHERE item_id=? AND buyer_id=? AND seller_id=?",
+                Integer.class,itemId,buyerId,sellerId)>0;
+    }
+    public boolean hasParticipantConversation(long itemId,long userId,long currentSellerId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM conversation WHERE item_id=? AND seller_id=? AND (buyer_id=? OR seller_id=?)",
+                Integer.class,itemId,currentSellerId,userId,userId)>0;
+    }
     public Conversation lockByItem(long itemId,long buyer) { return jdbc.query("SELECT * FROM conversation WHERE item_id=? AND buyer_id=? FOR UPDATE",THREAD,itemId,buyer).stream().findFirst().orElse(null); }
     public long create(long item,long buyer,long seller,String title,Instant now) {
         return insert("INSERT INTO conversation(item_id,buyer_id,seller_id,item_title,created_at,last_message_at) VALUES(?,?,?,?,?,?)",item,buyer,seller,title,Timestamp.from(now),Timestamp.from(now));

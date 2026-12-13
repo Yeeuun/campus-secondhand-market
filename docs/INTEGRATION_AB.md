@@ -14,7 +14,7 @@
 
 - `integration.ab.M02ItemMessagingAdapter` 实现 A 的 `ItemMessagingQuery`，其 `find` 与 `lock` 读取 B `ItemRepository` 的真实商品行；`lock` 使用 `findByIdForUpdate`，与 B 商品状态修改锁定同一商品行。
 - `M01ToM02Adapters.ProfileItems` 通过 `ItemService.listBySeller` 为 A 公开主页提供真实在售／已售商品卡片；`SellerProfileAdapter` 通过 A `UserDirectoryService` 提供 B 商品详情中的头像和昵称。
-- `MessageItemAccessAdapter` 仅向 B 返回指定商品是否存在 A/M05 会话参与者。B 当前只将此权限用于 `sold` 商品；不会放宽为所有登录用户。当前 B 对 `off_shelf` 仍只按卖家、关联订单用户、管理员判断，V1.4 的卖家自主下架历史会话参与者访问及管理员违规下架排除规则尚待 B 实现。
+- `MessageItemAccessAdapter` 委托 A 的 `ConversationEligibilityService.isParticipant(itemId,userId)`，以 B 商品适配器返回的真实卖家 ID 绑定现存 M05 会话参与者查询。B 对 `sold` 详情可叠加此权限；不会放宽为所有登录用户。V1.4 卖家自主下架和管理员违规下架的区分仍由 B 在详情服务中执行。
 - B 的 `ConversationPort.markReadOnlyByItem` 接入适配器不写入永久只读状态；M05 在普通发消息时重新读取商品和账号状态，确保下架／封禁由服务端即时限制。内部合法 `system_notice` 规则保持 A 的实现。
 
 ## 上传统一入口
