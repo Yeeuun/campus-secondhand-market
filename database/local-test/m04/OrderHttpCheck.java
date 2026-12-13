@@ -3,6 +3,7 @@ import com.campusmarket.m04order.service.OrderApplicationService;
 import com.campusmarket.m04order.service.OrderNoticePort;
 import com.campusmarket.m04order.service.OrderIdentityPort;
 import com.campusmarket.m04order.service.OrderItemPort;
+import com.campusmarket.m04order.service.OrderConversationPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
@@ -55,6 +56,8 @@ public final class OrderHttpCheck {
             String future = LocalDateTime.now().plusDays(2).withNano(0).toString();
             String body = "{\"itemId\":100,\"appointTime\":\"" + future
                     + "\",\"appointPlace\":\"校园图书馆门口\"}";
+            CONVERSATIONS.add(new Conversation(100, 2, 1));
+            CONVERSATIONS.add(new Conversation(100, 3, 1));
             Response first = call("POST", "/api/v1/orders", 2L, body, false);
             expect(first, 201, "OK");
             long firstId = first.json.path("data").path("orderId").asLong();
@@ -162,11 +165,16 @@ public final class OrderHttpCheck {
             new java.util.concurrent.atomic.AtomicLong(-1);
     public static final Set<Long> ADMIN_RESTORE_BLOCKED_SELLERS = ConcurrentHashMap.newKeySet();
     public static final Set<Long> ADMIN_RESTORE_BLOCKED_ITEMS = ConcurrentHashMap.newKeySet();
+    public record Conversation(long itemId, long buyerId, long sellerId) {}
+    public static final Set<Conversation> CONVERSATIONS = ConcurrentHashMap.newKeySet();
     public static final java.util.concurrent.ConcurrentMap<String, Long> CONNECTION_IDS =
             new java.util.concurrent.ConcurrentHashMap<>();
 
     @Configuration(proxyBeanMethods = false)
     public static class MockDependencies {
+        @Bean OrderConversationPort orderConversationPort() {
+            return (itemId, buyerId, sellerId) -> CONVERSATIONS.contains(new Conversation(itemId, buyerId, sellerId));
+        }
         @Bean OrderNoticePort orderNoticePort(JdbcTemplate jdbc) {
             return command -> {
                 var attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();

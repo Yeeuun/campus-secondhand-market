@@ -92,8 +92,24 @@ public class OrderModuleCollaborationService {
         return orders.findById(orderId).map(OrderModuleCollaborationService::fact);
     }
 
+    /**
+     * Locks the order row until the caller's existing writable transaction ends. The caller
+     * must use the same DataSource and transaction manager as M04; this method only reads facts.
+     * Callers must not acquire an item lock after this order lock.
+     */
+    public Optional<OrderFact> findOrderFactForUpdate(long orderId) {
+        if (orderId < 1) {
+            throw new IllegalArgumentException("orderId must be positive");
+        }
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            throw new IllegalStateException("Caller must provide a writable transaction");
+        }
+        return orders.findByIdForUpdate(orderId).map(OrderModuleCollaborationService::fact);
+    }
+
     private static OrderFact fact(TradeOrder order) {
-        return new OrderFact(order.getId(), order.getStatus(), order.getBuyerId(),
+        return new OrderFact(order.getId(), order.getItemId(), order.getStatus(), order.getBuyerId(),
                 order.getSellerId(), order.getCompletedAt());
     }
 
@@ -107,6 +123,6 @@ public class OrderModuleCollaborationService {
         send(order, order.getSellerId(), event);
     }
 
-    public record OrderFact(long orderId, OrderStatus status, long buyerId,
+    public record OrderFact(long orderId, long itemId, OrderStatus status, long buyerId,
                             long sellerId, LocalDateTime completedAt) {}
 }

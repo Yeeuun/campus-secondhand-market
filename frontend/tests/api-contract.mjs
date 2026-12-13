@@ -37,5 +37,7 @@ test('HTTP failures keep status/code for UI handling', async () => {
   http.defaults.adapter = async () => Promise.reject(new Error('offline'))
   await assert.rejects(listOrders({ role: 'buyer' }), error => error.status === 0 && error.code === 'NETWORK_ERROR')
   assert.match(orderErrorMessage({ status: 409 }), /刷新/)
+  assert.equal(orderErrorMessage({ status: 409, code: 'ORDER_CONVERSATION_REQUIRED' }), '请先点击咨询卖家，沟通约定时间地点后再下单。')
+  assert.match(orderErrorMessage({ status: 409, code: 'ORDER_DUPLICATE_PENDING' }), /待确认/)
   assert.match(orderErrorMessage({ status: 401 }), /登录/)
 })

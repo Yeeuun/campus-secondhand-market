@@ -113,6 +113,7 @@ public final class OrderDecisionCheck {
     }
 
     private static long create(long buyer, String appointment) throws Exception {
+        OrderHttpCheck.CONVERSATIONS.add(new OrderHttpCheck.Conversation(100, buyer, 1));
         String body = "{\"itemId\":100,\"appointTime\":\"" + appointment
                 + "\",\"appointPlace\":\"图书馆门口\"}";
         Response response = request("POST", "/api/v1/orders", buyer, body, false);

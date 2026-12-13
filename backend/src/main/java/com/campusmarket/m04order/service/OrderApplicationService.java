@@ -24,15 +24,17 @@ public class OrderApplicationService {
     private final TradeOrderRepository orders;
     private final OrderLockingService locking;
     private final OrderNoticePort notices;
+    private final OrderConversationPort conversations;
 
     public OrderApplicationService(OrderIdentityPort identity, OrderItemPort items,
                                    TradeOrderRepository orders, OrderLockingService locking,
-                                   OrderNoticePort notices) {
+                                   OrderNoticePort notices, OrderConversationPort conversations) {
         this.identity = identity;
         this.items = items;
         this.orders = orders;
         this.locking = locking;
         this.notices = notices;
+        this.conversations = conversations;
     }
 
     @Transactional
@@ -54,6 +56,9 @@ public class OrderApplicationService {
         OrderAppointmentRules.validateForCreation(request.appointTime(), request.appointPlace(), now());
         if (orders.hasPendingForUpdate(item.itemId(), buyerId)) {
             throw new DuplicatePendingException();
+        }
+        if (!conversations.hasConversation(item.itemId(), buyerId, item.sellerId())) {
+            throw new ConversationRequiredException();
         }
         TradeOrder order = new TradeOrder();
         order.setItemId(item.itemId());
@@ -266,6 +271,7 @@ public class OrderApplicationService {
     }
 
     public static final class DuplicatePendingException extends RuntimeException {}
+    public static final class ConversationRequiredException extends RuntimeException {}
     public static final class OrderItemNotFoundException extends RuntimeException {}
     public static final class OrderNotFoundException extends RuntimeException {}
     public static final class SelfPurchaseException extends RuntimeException {}

@@ -50,7 +50,7 @@ async function submit() {
 
 <template>
   <el-dialog class="m04-scope" :model-value="modelValue" title="发起购买申请" width="min(440px, calc(100vw - 28px))" :close-on-click-modal="!submitting" :show-close="!submitting" @update:model-value="close">
-    <p class="dialog-intro">商品 #{{ itemId }} <span v-if="demoMode">· 开发演示数据</span></p>
+    <p class="dialog-intro">商品 #{{ itemId }} <span v-if="demoMode">· 开发演示数据</span> · 请先咨询卖家并约定交易时间和地点</p>
     <form class="create-form" @submit.prevent="submit">
       <label for="appoint-time">预约日期与时间</label>
       <input id="appoint-time" v-model="form.appointTime" type="datetime-local" :disabled="submitting" @input="fieldError = ''" />

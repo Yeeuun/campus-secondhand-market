@@ -1,5 +1,22 @@
 # M04 本机隔离测试脚本
 
+## V1.4 先咨询后下单
+
+`OrderHttpCheck.MockDependencies` 的测试会话集合初始为空，只在本地测试进程中通过 `OrderHttpCheck.CONVERSATIONS` 显式登记 `(itemId,buyerId,sellerId)`，不存消息，不能用于正式运行。`OrderConversationCheck` 验证无会话、三方组合不匹配、已建立但无消息、失败无订单/通知、通知异常回滚和原有拦截；`OrderSnapshotCheck` 显式登记测试会话后回归快照及重复申请。仅运行于 `campus_market_m04_dev`，不修改正式库或共享库；测试创建保留 ID 为 981205 和 981204 的临时商品，预检不存在后创建，结束清理。
+
+沿用下文的隔离库环境变量和 classpath，在仓库根目录执行：
+
+```powershell
+$cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
+$all = "backend/target/classes;$cp"
+New-Item -ItemType Directory -Force backend/target/m04-conversation-check | Out-Null
+javac --release 17 -encoding UTF-8 -cp $all -d backend/target/m04-conversation-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderConversationCheck.java database/local-test/m04/OrderSnapshotCheck.java
+java -cp "backend/target/m04-conversation-check;$all" OrderConversationCheck
+java -cp "backend/target/m04-conversation-check;$all" OrderSnapshotCheck
+```
+
+2026-12-13：`OrderConversationCheck` 23 项、`OrderSnapshotCheck` 28 项通过；测试服务已关闭，临时数据已清理。会话是测试内存记录，不代表正式 A 会话或真实 Session/CSRF 已联调。
+
 ## 商品快照与重复申请检查
 
 本目录 SQL 为新建隔离测试表提供三个必填快照列、模拟商品字段及 `(item_id,buyer_id,status)` 索引。已有专用 `campus_market_m04_dev` 如使用旧结构，可在确认订单表为空、商品 100 在售且没有待保留数据后，运行 `SnapshotSchemaUpgrade` 执行一次增量升级；程序会检查目标库和原有数据，不删除或重建库。MySQL DDL 会自动提交，升级异常应先检查两张表的实际结构，不能盲目重跑。
