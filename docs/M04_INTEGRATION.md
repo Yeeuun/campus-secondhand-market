@@ -28,6 +28,8 @@
 - D 指定版本的到期扫描使用 `status='completed'`、`completed_at<=cutoff` 和 `id>afterId`，按 ID 升序检查双方是否缺评价。M04 **隔离测试表**已有 `(status,completed_at,id)` 索引，支持状态及完成时间范围筛选，但范围列之后的 ID 不能保证满足全局 ID 排序；查询计划也可能选择主键扫描。正式迁移尚未确定，需结合实际数据量、review 索引及 MySQL `EXPLAIN` 验证，不能据此认定正式库已有该索引或扫描性能已验收。
 - 2026-12-13 在本机隔离库 `campus_market_m04_dev` 使用真实 MySQL 和 Spring JDBC 事务执行 `OrderFactMySqlLockCheck`：14 项检查通过。首个可写事务调用锁定事实查询后，独立连接更新同一订单被阻塞；首个事务分别提交或回滚后，更新均可继续。无事务及只读事务调用被拒绝，订单状态及业务时间未改变；测试订单按 ID 删除并复核。未启动服务，也未接入真实 D 适配器；正式联调仍需验证同数据源、事务管理器、锁顺序与并发行为。
 - **E 管理员介入**：M04 提供内部 `OrderModuleCollaborationService.cancelByAdmin(orderId, reason)`，无管理员 REST。仅允许 `pending_confirm`/`pending_trade`；待确认不改商品，待交易按上述 B/A 端口结果恢复或保持不可售。E 必须负责管理员权限校验和审计归属。正式调用方、权限证明、审计字段、违规商品处置和错误语义须由 E/A/B/C 冻结；封禁批量取消仍未实现。
+- **B/E 卖家封禁候选**：`List<Long> findPendingTradeItemIds(long sellerId)` 为内部只读查询，只返回指定卖家 `pending_trade` 订单的商品 ID，去重并按 ID 升序；无结果返回空列表，非正卖家 ID 抛出 `IllegalArgumentException`。结果仅用于筛选候选，不持有用于最终处置的行锁，查询后商品和订单状态可能改变；正式封禁流程必须在统一事务中遵守既有商品→订单锁顺序，并在锁内重新校验商品及订单状态。该方法不实施封禁、商品下架或批量取消。隔离表现有 `(seller_id,created_at,id)` 只能利用卖家前缀筛选，不能覆盖状态过滤和商品排序；正式迁移建议评估 `(seller_id,status,item_id)` 联合索引，结合真实数据量和 `EXPLAIN` 决定，尚未修改任何结构或确认正式库索引。
+- 2026-12-13，`PendingTradeItemsCheck` 在本机 M04 隔离库完成 12 项检查，覆盖不同卖家、五种状态、空结果、去重、排序与非法 ID；测试数据在事务中回滚并复核。该检查不代表 B/E 正式封禁流程已联调。
 
 ## M05 订单通知
 
