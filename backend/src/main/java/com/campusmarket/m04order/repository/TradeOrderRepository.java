@@ -79,6 +79,11 @@ public class TradeOrderRepository {
                 rowMapper, orderId).stream().findFirst();
     }
 
+    public List<Long> findPendingTradeItemIds(long sellerId) {
+        return jdbc.queryForList(TradeOrderJdbcSchema.FIND_PENDING_TRADE_ITEM_IDS, Long.class,
+                sellerId, com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue());
+    }
+
     public boolean acceptPending(long orderId, LocalDateTime agreedAt) {
         return jdbc.update(TradeOrderJdbcSchema.ACCEPT_PENDING,
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue(),

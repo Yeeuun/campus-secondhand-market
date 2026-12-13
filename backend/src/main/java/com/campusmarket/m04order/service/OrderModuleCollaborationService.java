@@ -6,6 +6,7 @@ import com.campusmarket.m04order.entity.CancelBy;
 import com.campusmarket.m04order.dto.OrderDecisionResponse;
 import com.campusmarket.m04order.repository.TradeOrderRepository;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -106,6 +107,14 @@ public class OrderModuleCollaborationService {
             throw new IllegalStateException("Caller must provide a writable transaction");
         }
         return orders.findByIdForUpdate(orderId).map(OrderModuleCollaborationService::fact);
+    }
+
+    /** Candidate item IDs only; no final-disposition locks or guarantee that states remain unchanged. */
+    public List<Long> findPendingTradeItemIds(long sellerId) {
+        if (sellerId < 1) {
+            throw new IllegalArgumentException("sellerId must be positive");
+        }
+        return orders.findPendingTradeItemIds(sellerId);
     }
 
     private static OrderFact fact(TradeOrder order) {
