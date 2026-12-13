@@ -1,4 +1,4 @@
-# M06 评价 模块骨架
+# M06 评价模块
 
 - 负责人：D
 - 职责：完成交易后的双向评价及信誉展示数据。
@@ -12,4 +12,6 @@
 - `entity/`：本模块持久化实体。
 - `repository/`：本模块数据访问。
 
-当前仅建立包结构，不含业务实现或数据库表定义。新增跨模块方法、字段和状态前，由相关模块负责人先确认 `docs/INTEGRATION.md`。模块不得直接修改其他模块的数据表。
+已实现 `ReviewController`、`ReviewService`、`JdbcReviewRepository`、`ReviewScheduler`，覆盖资格检查、双向评价、列表及到期补评。DTO 与实体分别在 dto/entity；跨模块订单与上传通过 service 下的 `OrderPort`、`ImagePort` 接入。
+
+正式环境不得直接查询其他模块的所属表；演示/测试适配仅用于夹具。生产定时任务默认关闭，C 接入后通过 `D_SCHEDULER_ENABLED=true` 启用。字段和状态按 `docs/INTEGRATION.md` 与 `docs/D模块联调说明.md` 共同确认。

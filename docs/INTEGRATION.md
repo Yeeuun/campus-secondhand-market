@@ -94,3 +94,16 @@
 ## 8. 持久层统一约定
 
 全组统一采用 Spring JDBC（JdbcTemplate）访问 MySQL。每个模块只通过自己的 Repository 读写所属表；跨模块业务通过模块 Service 契约调用。迁移脚本按版本追加，已共享的历史脚本不回写。各成员使用本机数据库，环境变量和建库步骤见 DATABASE_ACCESS.md。
+
+## 9. 当前 D 模块的接入位置
+
+- 公共入口 `com.campusmarket.CampusMarketApplication`；公共响应 `common.ApiResponse`。
+- `m06review/`、`m07report/` 已按 controller/service/dto/entity/repository 分层。
+- A 提供 `common.security.ActorPort` Bean，委托真实 Session、账号状态和 CSRF 服务。
+- C 提供 `m06review.service.OrderPort` Bean，在同一事务中锁定订单并返回 `m06review.dto.OrderSnapshot`；接入后设置 `D_SCHEDULER_ENABLED=true`。
+- B/A 提供 `m06review.service.ImagePort`；A/B/C 协作实现 `m07report.service.TargetPort`，校验目标与订单关联。
+- E 注入 `m07report.service.ReportQueue`，在管理员鉴权和审计事务内调用。
+- 正式环境缺少接入时返回 `503 *_ADAPTER_REQUIRED`；直接访问 A/B/C 夹具表的适配只在 demo/test 中注册。
+- 数据库统一为 `campus_market`，环境变量使用 `DB_URL/DB_USERNAME/DB_PASSWORD`；D 的 SQL 位于 `database/migrations/`，需评审表名和外键后执行。
+
+以上接口是 D 当前提供的接入契约，其他模块在本分支仍为骨架；需双方确认字段及事务语义后完成真实联调。

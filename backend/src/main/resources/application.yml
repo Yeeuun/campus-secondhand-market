@@ -1,8 +1,15 @@
 spring:
   application:
-    name: campusmarket-d
+    name: campusmarket-backend
   profiles:
     default: integration
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/campus_market?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USERNAME:campus_market}
+    password: ${DB_PASSWORD:}
+  sql:
+    init:
+      mode: never
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -21,34 +28,7 @@ d:
   session-user-key: userId
   csrf-session-key: csrfToken
   scheduler:
-    enabled: true
+    # Enable after M04's OrderPort Service adapter is wired.
+    enabled: ${D_SCHEDULER_ENABLED:false}
     delay-ms: 60000
     batch-size: 100
----
-spring:
-  config:
-    activate:
-      on-profile: integration
-  datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/campusmarket?connectionTimeZone=Asia/Shanghai&characterEncoding=UTF-8}
-    username: ${DB_USER:campusmarket}
-    password: ${DB_PASSWORD:}
-  sql:
-    init:
-      mode: never
----
-spring:
-  config:
-    activate:
-      on-profile: demo
-  datasource:
-    url: jdbc:h2:file:./.runtime/demo;MODE=MySQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=USER;DB_CLOSE_ON_EXIT=FALSE
-    username: sa
-    password: ""
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:demo-schema.sql
-      data-locations: classpath:demo-data.sql
-server:
-  address: 127.0.0.1

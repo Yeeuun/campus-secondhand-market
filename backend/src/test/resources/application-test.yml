@@ -6,7 +6,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:demo-schema.sql
+      schema-locations: classpath:demo/schema.sql
 d:
   scheduler:
     enabled: false

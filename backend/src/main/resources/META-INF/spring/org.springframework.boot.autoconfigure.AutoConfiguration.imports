@@ -1,4 +1,6 @@
-com.campusmarket.dsupport.JdbcTeamAdapters
-com.campusmarket.dsupport.ImageConfiguration
-com.campusmarket.dsupport.WebSecurity
-com.campusmarket.dsupport.DModuleAutoConfiguration
+com.campusmarket.common.config.ModuleConfiguration
+com.campusmarket.common.config.DemoJdbcAdapters
+com.campusmarket.common.config.DemoActorConfiguration
+com.campusmarket.common.config.ImageConfiguration
+com.campusmarket.common.config.WebSecurity
+com.campusmarket.common.config.TeamServiceConfiguration
