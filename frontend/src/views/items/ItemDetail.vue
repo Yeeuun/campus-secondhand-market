@@ -33,9 +33,9 @@
 
             <h1 class="b-title">{{ item.title }}</h1>
             <div class="b-price">¥{{ Number(item.price).toFixed(2) }}</div>
-            <p class="b-desc">{{ item.description || '卖家未填写描述' }}</p>
+            <p v-if="!item.restricted" class="b-desc">{{ item.description || '卖家未填写描述' }}</p>
 
-            <div class="b-seller">
+            <div v-if="!item.restricted" class="b-seller">
               <img v-if="item.seller && item.seller.avatarUrl" :src="item.seller.avatarUrl" class="b-avatar" />
               <div v-else class="b-avatar b-avatar--fallback">{{ sellerInitial }}</div>
               <div class="b-seller-meta">
@@ -44,12 +44,15 @@
               </div>
             </div>
 
-            <p v-if="item.status !== 'on_sale'" class="b-notice">
+            <p v-if="item.restricted" class="b-notice">
+              该商品已由卖家下架，仅可查看基础信息。
+            </p>
+            <p v-else-if="item.status !== 'on_sale'" class="b-notice">
               该商品当前{{ statusText }}，不可下单；历史会话与评价仍可查看。
             </p>
           </div>
 
-          <div class="b-actions">
+          <div v-if="!item.restricted" class="b-actions">
             <button class="b-btn b-btn--ghost" @click="toggleFavorite">
               {{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}
             </button>
@@ -75,7 +78,7 @@
       </div>
 
       <!-- 评价区 -->
-      <div class="b-reviews">
+      <div v-if="!item.restricted" class="b-reviews">
         <h3 class="b-reviews-title">商品已买评价</h3>
         <p v-if="!item.reviewsAvailable" class="b-review-empty">评价服务暂不可用，稍后再试</p>
         <p v-else-if="!item.reviews.length" class="b-review-empty">暂无已买评价（订单完成后 7 天内可评，超 7 天默认好评）</p>

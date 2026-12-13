@@ -29,6 +29,11 @@ public class ItemDetailVO {
     private boolean favorited;
     private List<ItemReviewVO> reviews;
     private boolean reviewsAvailable;
+    /**
+     * 是否为「基础详情」。V1.4 FR-P1-05-04：卖家自主下架后，原会话参与者只能看到
+     * 标题、价格、成色、封面、状态与下架提示；描述、卖家资料、其余图片、评价与收藏入口均隐去。
+     */
+    private boolean restricted;
 
     /** 卖家公开资料（A 模块提供）。 */
     public record SellerVO(Long userId, String nickname, String avatarUrl) {
@@ -185,5 +190,13 @@ public class ItemDetailVO {
 
     public void setReviewsAvailable(boolean reviewsAvailable) {
         this.reviewsAvailable = reviewsAvailable;
+    }
+
+    public boolean isRestricted() {
+        return restricted;
+    }
+
+    public void setRestricted(boolean restricted) {
+        this.restricted = restricted;
     }
 }

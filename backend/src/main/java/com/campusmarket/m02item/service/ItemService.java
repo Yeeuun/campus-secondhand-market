@@ -240,14 +240,19 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         return PageResult.of(items, total, query.getPage(), query.getPageSize());
     }
 
-    /** BR-P1-02-02：已售与已下架商品仅卖家本人、关联订单用户与管理员可查看详情，避免直链绕过。 */
+    /**
+     * V1.4 详情可见性（BR-P1-02-02 / FR-P1-05-01 / FR-P1-05-04）：
+     * 在售对所有登录用户可见；已售仅卖家、管理员、关联订单用户与合法会话参与者可见；
+     * 卖家自主下架后原会话参与者可看基础详情；管理员违规下架后禁止通过原会话查看。
+     */
     public ItemDetailVO detail(Long itemId, Long viewerId, boolean admin) {
         Item item = itemRepository.findById(itemId);
         if (item == null) {
             throw new BizException(ErrorCode.ITEM_NOT_FOUND, "商品不存在");
         }
-        if (!isVisible(item, viewerId, admin)) {
-            throw new BizException(ErrorCode.FORBIDDEN, "该商品已下架或售出，仅卖家与关联订单用户可查看");
+        ViewLevel level = visibility(item, viewerId, admin);
+        if (level == ViewLevel.NONE) {
+            throw new BizException(ErrorCode.FORBIDDEN, "该商品已下架或售出，仅卖家、关联订单用户与沟通过的买家可查看");
         }
         ItemDetailVO detail = new ItemDetailVO();
         detail.setId(item.id());
@@ -257,13 +262,24 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         detail.setTitle(item.title());
         detail.setPrice(item.price());
         detail.setCondition(item.condition());
-        detail.setDescription(item.description());
         detail.setStatus(item.status());
         detail.setAuditStatus(item.auditStatus());
         detail.setOffShelfSource(item.offShelfSource());
-        detail.setRejectReason(item.rejectReason());
         detail.setCreatedAt(item.createdAt());
-        detail.setImages(itemImageRepository.findUrlsByItemId(itemId));
+
+        List<String> imageUrls = itemImageRepository.findUrlsByItemId(itemId);
+        if (level == ViewLevel.BASIC) {
+            // 基础详情：只保留封面图，隐去描述、卖家资料、评价与收藏入口
+            detail.setRestricted(true);
+            detail.setImages(imageUrls.isEmpty() ? imageUrls : imageUrls.subList(0, 1));
+            detail.setFavorited(false);
+            detail.setReviews(List.of());
+            detail.setReviewsAvailable(false);
+            return detail;
+        }
+        detail.setDescription(item.description());
+        detail.setRejectReason(item.rejectReason());
+        detail.setImages(imageUrls);
         detail.setFavorited(isFavorited(viewerId, itemId));
         detail.setSeller(findSeller(item.sellerId()));
         fillReviews(detail, itemId);
@@ -275,6 +291,15 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     @Override
     public boolean exists(Long itemId) {
         return itemId != null && itemRepository.existsById(itemId);
+    }
+
+    @Override
+    public String findStatus(Long itemId) {
+        if (itemId == null) {
+            return null;
+        }
+        Item item = itemRepository.findById(itemId);
+        return item == null ? null : item.status();
     }
 
     @Override
@@ -336,15 +361,46 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         return item;
     }
 
-    private boolean isVisible(Item item, Long viewerId, boolean admin) {
+    /** 详情查看级别：NONE 不可见、BASIC 基础详情、FULL 完整详情。 */
+    private enum ViewLevel { NONE, BASIC, FULL }
+
+    private ViewLevel visibility(Item item, Long viewerId, boolean admin) {
         if (ItemStatus.ON_SALE.equals(item.status())) {
-            return true;
+            return ViewLevel.FULL;
         }
         if (admin || item.sellerId().equals(viewerId)) {
-            return true;
+            return ViewLevel.FULL;
         }
+        if (ItemStatus.SOLD.equals(item.status())) {
+            // BR-P1-02-02：已售仅关联订单用户；V1.4 FR-P1-05-01：合法会话参与者也可查看
+            return hasRelatedOrder(item.id(), viewerId) || isParticipant(item.id(), viewerId)
+                    ? ViewLevel.FULL : ViewLevel.NONE;
+        }
+        // 管理员违规下架：卖家与管理员之外一律不可见，禁止通过原会话查看
+        if (ItemStatus.SOURCE_ADMIN.equals(item.offShelfSource())) {
+            return ViewLevel.NONE;
+        }
+        // 卖家自主下架：原会话参与者只能看基础详情
+        return isParticipant(item.id(), viewerId) ? ViewLevel.BASIC : ViewLevel.NONE;
+    }
+
+    private boolean hasRelatedOrder(Long itemId, Long viewerId) {
         OrderQueryPort port = orderQuery.getIfAvailable();
-        return port != null && port.hasRelatedOrder(item.id(), viewerId);
+        return port != null && port.hasRelatedOrder(itemId, viewerId);
+    }
+
+    /** 会话参与者查询失败时按不可见降级，避免因 M05 不可用导致详情整页报错。 */
+    private boolean isParticipant(Long itemId, Long viewerId) {
+        ConversationPort port = conversation.getIfAvailable();
+        if (port == null) {
+            return false;
+        }
+        try {
+            return port.isParticipant(itemId, viewerId);
+        } catch (RuntimeException exception) {
+            log.warn("查询会话参与者失败，按不可见降级: itemId={}, userId={}", itemId, viewerId, exception);
+            return false;
+        }
     }
 
     private String findCategoryName(Long categoryId) {

@@ -55,9 +55,45 @@ class M04ItemAdapter implements OrderClosePort {
 
 反向同理：C 侧适配器把 `OrderItemPort` 的三个方法委托给 B 的 `ItemTradePort`。C 合入 main 后，也可以让 `ItemService` 直接 `implements OrderItemPort` 并删除适配器。锁顺序统一为**先锁商品行、再处理订单行**，下架与接单共用该顺序以避免死锁。
 
+## 详情可见性与会话协作（V1.4）
+
+`ItemService.visibility()` 按下表判定，`detail()` 依据级别裁剪返回内容：
+
+| 商品状态 | 可见者 | 返回形态 |
+|---|---|---|
+| `on_sale` | 所有登录用户 | 完整详情 |
+| `sold` | 卖家、管理员、关联订单用户、会话参与者 | 完整详情 |
+| `off_shelf` + `off_shelf_source=seller` | 卖家、管理员、原会话参与者 | 参与者为**基础详情** |
+| `off_shelf` + `off_shelf_source=admin` | 卖家（含下架原因）、管理员 | 会话参与者**禁止**（403） |
+
+基础详情 `restricted=true`，只返回标题、价格、成色、封面图、状态与下架来源；描述、卖家资料、其余图片、收藏态、评价均不下发，前端隐藏对应区域并提示「该商品已由卖家下架，仅可查看基础信息」。
+
+跨模块端口：
+
+| 端口 | 方向 | 方法 | 用途 |
+|---|---|---|---|
+| `ConversationPort` | A → B | `isParticipant(itemId, userId)` | 判定原会话参与者；未实现时降级为不可见 |
+| `ItemQueryPort` | B → C、A | `findStatus(itemId)` | 下单前校验在售、已售禁止未沟通用户发起新会话 |
+
+集成方需要提供一个适配 Bean：
+
+```java
+@Bean
+ConversationPort conversationPort(ConversationEligibilityService eligibility) {
+    return new ConversationPort() {
+        public void markReadOnlyByItem(Long itemId) { /* A 的只读实现 */ }
+        public boolean isParticipant(Long itemId, Long userId) {
+            return eligibility.isParticipant(itemId, userId);
+        }
+    };
+}
+```
+
+前端「确认下单」入口由 A 的 `GET /api/v1/conversations/by-item/{itemId}/me` 决定，返回 `{itemId, hasConversation, canOrder}`；B 的详情页只用 `canOrder` 控制按钮可用性，不自行拼接商品状态。
+
 ## 数据库与配置
 
-- 迁移：`database/migrations/drafts/V003__m02_m03_item.sql`。放在 `drafts/` 是因为团队约定未定版迁移先入草稿区（`V001` 已被 M01、`V002` 已被 M05 占用），编号待全组统一后再定版。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，不建物理外键（`seller_id`、`category_id` 为逻辑引用）。回滚：`DROP TABLE favorite; DROP TABLE item_image; DROP TABLE item;`。
+- 迁移：`database/migrations/drafts/V006__m02_m03_item.sql`。放在 `drafts/` 是因为团队约定未定版迁移先入草稿区；`V001/V002` 已被 M01/M05 占用，A 的 `V003=m01_bio`、`V004=m05_system_notice`、`V005=m01_m05_timestamps` 也已占用，故顺延取 `V006`，编号待全组统一后再定版。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，不建物理外键（`seller_id`、`category_id` 为逻辑引用）。回滚：`DROP TABLE favorite; DROP TABLE item_image; DROP TABLE item;`。
 - 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
 - 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
 - 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。
@@ -90,8 +126,8 @@ A 只需在路由表挂 5 条（`/publish` 必须排在 `/:id` 之前）：
 2. **CSRF 覆盖**：`POST /items`、`PUT /items/{id}`、`PUT /items/{id}/status`、`POST /favorites`、`DELETE /favorites`、`POST /uploads` 需要 A 的 CSRF 过滤器覆盖，B 不自校验 CSRF；前端已由 `m01/http.js` 自动附 `X-CSRF-TOKEN`。
 3. **上传返回结构**：`POST /uploads` 返回 `201 {code:'OK', data:{url:'/uploads/...'}}`。A 的 `uploadAvatar` 目前取 `.data.data`，需要改为 `.data.data.url`。
 4. **当前用户**：B 详情页调用 A 的 `getMe({ silent: true })` 判断卖家身份，字段兼容 `userId` 或 `id`。
-5. **已售可见性降级**：C 未接入前 `OrderQueryPort` 无实现，已售/下架商品仅卖家与管理员可见，买家暂时看不到自己买过的已售商品详情；C 接入后自动恢复。
-6. **封禁联动缺口（V1.3 FR-P1-08-04）**：卖家封禁要求「在售 + 待交易中的已售」商品统一下架。B 目前只能识别在售商品；「待交易中的已售」需 C 提供查询（如 `findPendingTradeItemIds(sellerId)`），B 拿到后再补，避免误伤已完成订单的商品。
+5. **会话参与者判定**：V1.4 的详情可见性依赖 A 的会话数据。B 分支不能 import `m05message`，因此在 `m02item` 定义 `ConversationPort.isParticipant(itemId, userId)`，需要 A 在集成分支提供适配 Bean 转调 `ConversationEligibilityService.isParticipant`（见下方「详情可见性与会话协作」）。
+6. **封禁联动缺口（V1.4 4.4.4）**：卖家封禁要求「在售 + 待交易中的已售」商品统一下架。B 目前只能识别在售商品；「待交易中的已售」需 C 提供查询（如 `findPendingTradeItemIds(sellerId)`），B 拿到后再补，避免误伤已完成订单的商品。
 
 ## 已验证与边界
 
