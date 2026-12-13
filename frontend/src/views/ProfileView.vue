@@ -22,6 +22,7 @@ const touched = ref(false)
 const input = ref(null)
 let fileGeneration = 0
 const nicknameIssue = computed(() => nicknameError(nickname.value))
+const bioTooLong = computed(() => [...bio.value].length > 100)
 const busy = computed(() => uploading.value || saving.value)
 const changed = computed(() => session.user && (nickname.value.trim() !== session.user.nickname || stagedAvatar.value !== session.user.avatarUrl || bio.value !== (session.user.bio || '')))
 
@@ -74,7 +75,7 @@ async function chooseAvatar(event) {
 async function save() {
   if (busy.value || !changed.value) return
   touched.value = true; error.value = ''; success.value = ''
-  if (nicknameIssue.value || [...bio.value].length > 100) return
+  if (nicknameIssue.value || bioTooLong.value) return
   saving.value = true
   try {
     const fields = {}
@@ -119,7 +120,7 @@ onUnmounted(() => { fileGeneration++; revokePreview() })
               <div id="nickname-help" class="field-meta"><span>你在校园集市展示的名字，1–64 个字符。</span><span :class="{ 'too-long': [...nickname.trim()].length > 64 }">{{ [...nickname.trim()].length }}/64</span></div>
               <p v-if="touched && nicknameIssue" id="nickname-error" class="field-error">{{ nicknameIssue }}</p>
             </div>
-            <div class="field"><label for="bio">个人简介 <span>选填</span></label><textarea id="bio" v-model="bio" class="m01-input bio-input" :disabled="busy" aria-describedby="bio-help"></textarea><div id="bio-help" class="field-meta"><span>公开展示，可留空。</span><span :class="{ 'too-long': [...bio].length > 100 }">{{ [...bio].length }}/100</span></div></div>
+            <div class="field"><label for="bio">个人简介 <span>选填</span></label><textarea id="bio" v-model="bio" class="m01-input bio-input" :disabled="busy" aria-describedby="bio-help bio-error"></textarea><div id="bio-help" class="field-meta"><span>公开展示，可留空。</span><span :class="{ 'too-long': bioTooLong }">{{ [...bio].length }}/100</span></div><p v-if="bioTooLong" id="bio-error" class="field-error" role="alert">个人简介不能超过100字</p></div>
             <div v-if="session.user.email" class="field"><label>校园邮箱</label><div class="read-only">{{ session.user.email }}</div></div>
             <div class="field"><label>注册时间</label><div class="read-only"><AppIcon name="book" :size="16" /><time :datetime="session.user.registeredAt">{{ formatDate(session.user.registeredAt) }}</time><span class="readonly-label">不可修改</span></div></div>
           </div>

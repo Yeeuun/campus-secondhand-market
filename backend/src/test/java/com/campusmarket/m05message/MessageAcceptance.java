@@ -36,6 +36,7 @@ abstract class MessageAcceptance {
     static final AtomicLong ITEM_IDS=new AtomicLong(System.currentTimeMillis());
     @Autowired MessageService messages;
     @Autowired OrderNotificationService notifications;
+    @Autowired OrderNoticeService orderNotices;
     @Autowired org.springframework.transaction.support.TransactionTemplate transaction;
     @Autowired AccountRepository accounts;
     @Autowired AccountStatusService statuses;
@@ -96,6 +97,49 @@ abstract class MessageAcceptance {
         assertThat(messages.history(id,null,null,30).items()).isEmpty();
         mvc.perform(post("/api/v1/conversations/"+id+"/messages").with(authentication(token(buyer))).with(csrf()).contentType("application/json").content("{\"content\":\"test\",\"msgType\":\"system_notice\"}"))
             .andExpect(status().isBadRequest());
+    }
+    @Test void publicOrderNoticeMapsAllTwelveEventsValidatesAndNeedsNoSession() {
+        SecurityContextHolder.clearContext();
+        for (var event : OrderNoticeEventType.values()) {
+            var command=new OrderNoticeCommand(1000+event.ordinal(),itemId,buyer.id(),seller.id(),seller.id(),event);
+            long id=transaction.execute(status->orderNotices.sendOrderNotice(command));
+            var stored=jdbc.queryForObject("SELECT content FROM message WHERE event_key=?",String.class,
+                    "order:"+command.orderId()+":"+event.name()+":"+seller.id());
+            assertThat(stored).isEqualTo(OrderNoticeService.content(event));
+            assertThat(stored).isNotBlank();
+            assertThat(id).isPositive();
+        }
+        var invalid=List.of(new OrderNoticeCommand(0,itemId,buyer.id(),seller.id(),seller.id(),OrderNoticeEventType.ORDER_CREATED),
+                new OrderNoticeCommand(1,itemId,buyer.id(),seller.id(),other.id(),OrderNoticeEventType.ORDER_CREATED),
+                new OrderNoticeCommand(1,itemId,buyer.id(),buyer.id(),buyer.id(),OrderNoticeEventType.ORDER_CREATED));
+        for (var command:invalid) assertThatThrownBy(()->transaction.execute(status->orderNotices.sendOrderNotice(command)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->orderNotices.sendOrderNotice(new OrderNoticeCommand(1,itemId,buyer.id(),seller.id(),seller.id(),OrderNoticeEventType.ORDER_CREATED)))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+    }
+    @Test void publicOrderNoticeDeduplicatesRecipientAndSeparatesBothRecipients() {
+        long orderId=987654321L;
+        var toBuyer=new OrderNoticeCommand(orderId,itemId,buyer.id(),seller.id(),buyer.id(),OrderNoticeEventType.ORDER_ACCEPTED);
+        var toSeller=new OrderNoticeCommand(orderId,itemId,buyer.id(),seller.id(),seller.id(),OrderNoticeEventType.ORDER_ACCEPTED);
+        long id=transaction.execute(status->orderNotices.sendOrderNotice(toBuyer));
+        assertThat((Long)transaction.execute(status->orderNotices.sendOrderNotice(toBuyer))).isEqualTo(id);
+        assertThat((Long)transaction.execute(status->orderNotices.sendOrderNotice(toSeller))).isEqualTo(id);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=? AND msg_type='system_notice'",Integer.class,id)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT event_key) FROM message WHERE conversation_id=? AND msg_type='system_notice'",Integer.class,id)).isEqualTo(2);
+        as(buyer);
+        var buyerMessages=messages.history(id,null,null,30).items();
+        assertThat(buyerMessages).hasSize(1).allMatch(message->message.msgType().equals("system_notice"));
+        assertThat(messages.list(null,30).totalUnread()).isEqualTo(1);
+        as(seller);
+        var sellerMessages=messages.history(id,null,null,30).items();
+        assertThat(sellerMessages).hasSize(1).allMatch(message->message.msgType().equals("system_notice"));
+        assertThat(messages.list(null,30).totalUnread()).isEqualTo(1);
+    }
+    @Test void publicOrderNoticeRollsBackWithCallerTransaction() {
+        var command=new OrderNoticeCommand(773311L,itemId,buyer.id(),seller.id(),seller.id(),OrderNoticeEventType.ORDER_CREATED);
+        transaction.execute(status->{ orderNotices.sendOrderNotice(command); status.setRollbackOnly(); return null; });
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE event_key=?",Integer.class,
+                "order:773311:ORDER_CREATED:"+seller.id())).isZero();
     }
     @Test void concurrentRepeatedNoticeUsesOneConversationAndOneEvent() throws Exception {
         var event=new OrderNotificationService.OrderNotice(itemId,buyer.id(),seller.id(),seller.id(),"event:"+UUID.randomUUID(),"并发通知");
