@@ -78,7 +78,7 @@
 
 **B 下架协作（内部 Service，调用契约待 B 确认）：** B 是事务所有者，先在同一 MySQL 数据源中锁定商品行，完成商品 `off_shelf` 更新，然后在事务提交前调用 `OrderModuleCollaborationService.closePendingForOffShelf(itemId)`。M04 仅将该商品的 `pending_confirm` 批量改为 `cancelled/system`，返回受影响行数；待交易及终态不变。方法要求活动的可写事务，但无法在 M04 单独证明调用方已经持有商品锁，正式 B 适配时必须遵守前置条件。M04 不回调 B，避免循环调用；任一写入失败由 B 的事务整体回滚。
 
-**D 订单事实（内部 Service，调用契约待 D 确认）：** `findOrderFact(orderId)` 返回可选的订单 ID、状态、买卖双方 ID 与 `completedAt`。D 据此自行判断评价资格与七天规则；M04 不实现评价或消息逻辑。当前协作 Bean 随 `m04.order.enabled=true` 加载，正式联调需确认 D 的启用时序与调用约定。
+**D 订单事实（内部 Service）：** `findOrderFact(orderId)` 返回可选的订单 ID、商品 ID、状态、买卖双方 ID 与 `completedAt`；`findOrderFactForUpdate(orderId)` 返回相同事实并锁订单行，要求调用方已有同数据源的可写事务。D 据此自行判断评价资格与七天规则；M04 不实现评价逻辑。协作 Bean 随 `m04.order.enabled=true` 加载，锁顺序及正式适配器约定见 `docs/M04_INTEGRATION.md`。
 
 **E 管理员介入（内部业务核心已提供，正式契约待冻结）：** `OrderModuleCollaborationService.cancelByAdmin(orderId, reason)` 仅在 M04 启用后加载，需由 E 在可信管理员权限校验后调用；它不接受管理员 ID，也不开放 REST。只允许 `pending_confirm`、`pending_trade`，原因限 1–200 字符，写入 `cancel_by=admin` 及取消元数据。E 负责管理员认证和审计归属，调用时序、审计字段和失败响应待确认。待交易商品恢复通过 `OrderItemPort.handleAdminCancellation` 由 B/A 组合适配器核验违规处置、卖家账号状态和商品状态；当前默认失败关闭，正式接口与 A/B 事务约定完成前不能恢复在售。管理员取消后同步发送 `ADMIN_CANCELLED`；封禁批量处理仍未实现。
 
