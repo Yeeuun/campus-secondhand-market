@@ -40,3 +40,15 @@ B 前端入口：成功调用 createConversation(itemId) 后跳转 `/messages?co
 
 ## V1.2 系统通知
 历史消息增加 `msgType`（`text` 或 `system_notice`）。系统通知 `senderId` 为 null，只有指定接收方可读取和计入未读；会话列表的 `lastMessagePreview` 仅取当前用户可见消息。普通 HTTP 发消息只能创建 text；显式提交 `msgType` 或 `msg_type` 会被拒绝。通知由可信的服务端 Java 接口写入，详见模块协作说明。
+
+## V1.4 当前买家会话与下单提示
+
+`GET /api/v1/conversations/by-item/{itemId}/me`，要求有效 Session，无请求体、不接收买家 ID。成功时统一返回：
+
+```json
+{"code":"OK","message":"操作成功","data":{"itemId":31,"hasConversation":true,"canOrder":true}}
+```
+
+`hasConversation` 仅表示当前用户作为买家与该商品真实卖家已有精确会话；卖家本人始终为 false。`canOrder` 还要求商品 `on_sale`、双方账号 active。已售商品的既有买家会话可返回 `hasConversation=true,canOrder=false`。本接口只读，C 下单事务仍须重新校验商品、双方身份、会话、库存与并发状态。
+
+未登录/会话失效返回 401 `SESSION_EXPIRED`，当前用户被封禁返回 403 `ACCOUNT_BANNED`，非法商品 ID 返回 400 `INVALID_INPUT`，商品不存在返回 404 `ITEM_NOT_FOUND`；B 商品依赖主动报不可用时沿用 503 `ITEM_SERVICE_UNAVAILABLE`。

@@ -47,6 +47,10 @@ m01:
   mock-mail-enabled: ${M01_MOCK_MAIL_ENABLED:false}
   mock-mailbox-dir: ${M01_MOCK_MAILBOX_DIR:./target/m01-mailbox}
   upload-dir: ${UPLOAD_DIR:./uploads}
+m02:
+  # Share one static upload root with M01; debug identity simulation stays explicitly disabled.
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  dev-auth: false
 
 logging:
   level:

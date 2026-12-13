@@ -1,4 +1,4 @@
-import rules from '../../../backend/src/main/resources/m05-moderation.json' with { type: 'json' }
+import rules from '../../../backend/src/main/resources/content-risk-rules.json' with { type: 'json' }
 
 export function softRiskTerms(input) {
   const compact = input.normalize('NFKC').toLowerCase().replace(/[\s\p{Z}\p{Cf}\-_·•]/gu, '')

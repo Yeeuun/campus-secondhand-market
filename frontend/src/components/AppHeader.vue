@@ -13,6 +13,10 @@ import MessageBadge from './MessageBadge.vue'
         <span><strong>校园集市</strong><small>CAMPUS MARKET</small></span>
       </RouterLink>
       <nav v-if="session.user" class="nav" aria-label="个人中心导航">
+        <RouterLink to="/items">逛商品</RouterLink>
+        <RouterLink to="/items/publish">发布</RouterLink>
+        <RouterLink to="/my/items">我的发布</RouterLink>
+        <RouterLink to="/my/favorites">收藏</RouterLink>
         <RouterLink to="/me">个人中心</RouterLink>
         <RouterLink to="/messages">站内消息<MessageBadge /></RouterLink>
         <RouterLink :to="`/profiles/${session.user.userId}`">公开主页</RouterLink>
