@@ -47,4 +47,12 @@
 
 `PUT /api/v1/orders/{id}/complete` 只处理待交易订单。确认时间仅在本人字段为空时写入；双边时间存在后才条件更新为 `completed` 并记录 `completed_at`。重复确认不覆盖首次时间；当前暂按幂等 200 返回订单现状，具体响应语义待团队确认。取消与确认沿用先锁商品、后锁订单的顺序，保证并发操作串行检查；商品恢复失败会触发整个事务回滚。
 
-2026-12-13 在独立 MySQL 库、测试专用 A/B 适配器下通过 48 项取消/确认 HTTP 检查，含并发及故障回滚。正式 Session、B 的商品恢复实现、管理员取消和 72 小时任务仍未联调或实现。
+2026-12-13 在独立 MySQL 库、测试专用 A/B 适配器下通过 48 项取消/确认 HTTP 检查，含并发及故障回滚。正式 Session 与 B 的商品恢复实现仍待联调；管理员取消尚未实现。72 小时任务的本地实现与验证见下节。
+
+## 72 小时自动完成（本地开发，尚未提交）
+
+单实例调度器 `OrderAutoCompletionScheduler` 仅在 `m04.order.enabled=true` 时加载；默认每 60 秒唤醒、每批 100 条，分别可用 `m04.order.auto-complete.interval-ms`、`batch-size` 调整，首次延迟可用 `initial-delay-ms` 调整。查询只取 `pending_trade` 且 `appoint_time <= 服务端当前时间 - 72 小时`，利用 `(status, appoint_time, id)` 索引并按 `(appoint_time, id)` 游标分页。单条失败会记录原因并继续后续候选，下轮从头扫描以重试失败项。
+
+`OrderAutoCompletionService.completeIfDue` 是独立 Spring Bean 的 `@Transactional` 方法；调度器经 Bean 代理逐笔调用，避免同类自调用使事务失效。每笔操作先锁商品、再锁订单，并复核状态与到期时间；条件更新只写 `status=completed` 和 `completed_at`，保留原买卖双方确认时间，不伪造确认。完成、取消、拒绝、待确认记录不会被补完成。任务记录名称、起止时间、扫描数、完成数、失败数及逐笔失败原因。该实现只处理订单，不实现 D 模块的七天默认评价。
+
+2026-12-13 在独立 MySQL 库通过 16 项固定时间直接调用与真实调度器检查：72 小时边界、批量、失败重试、重复扫描、与人工确认/取消并发，以及重启补扫。直接调用的场景使用显式测试时间；另一次重新启动的应用由真正的 `@Scheduled` 线程触发补扫。正式 A/B 服务仍未接入，测试适配器只存在于 `database/local-test/m04/`。

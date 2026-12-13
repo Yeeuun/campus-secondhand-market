@@ -111,6 +111,32 @@ public class TradeOrderRepository {
                 Timestamp.valueOf(completedAt), orderId,
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue()) == 1;
     }
+    public List<DueOrder> findDueAfter(LocalDateTime cutoff, DueOrder after, int limit) {
+        if (cutoff == null || limit < 1) {
+            throw new IllegalArgumentException("cutoff and positive limit are required");
+        }
+        var mapper = (org.springframework.jdbc.core.RowMapper<DueOrder>) (rs, row) ->
+                new DueOrder(rs.getLong("id"), rs.getObject("appoint_time", LocalDateTime.class));
+        if (after == null) {
+            return jdbc.query(TradeOrderJdbcSchema.DUE_FIRST, mapper,
+                    com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue(),
+                    Timestamp.valueOf(cutoff), limit);
+        }
+        return jdbc.query(TradeOrderJdbcSchema.DUE_AFTER, mapper,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue(),
+                Timestamp.valueOf(cutoff), Timestamp.valueOf(after.appointTime()),
+                Timestamp.valueOf(after.appointTime()), after.id(), limit);
+    }
+
+    public boolean completeDue(long orderId, LocalDateTime completedAt, LocalDateTime cutoff) {
+        return jdbc.update(TradeOrderJdbcSchema.COMPLETE_DUE,
+                com.campusmarket.m04order.entity.OrderStatus.COMPLETED.getValue(),
+                Timestamp.valueOf(completedAt), orderId,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue(),
+                Timestamp.valueOf(cutoff)) == 1;
+    }
+
+    public record DueOrder(long id, LocalDateTime appointTime) {}
     /** One-based page and pageSize 1..100 are provisional API limits. */
     public List<TradeOrder> findByBuyerId(long buyerId, int page, int pageSize) {
         return page(TradeOrderJdbcSchema.FIND_BY_BUYER, buyerId, page, pageSize);

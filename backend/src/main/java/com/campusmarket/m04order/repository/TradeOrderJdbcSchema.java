@@ -23,7 +23,11 @@ final class TradeOrderJdbcSchema {
     static final String CANCEL = "UPDATE trade_order SET status = ?, cancel_by = ? WHERE id = ? AND status = ?";
     static final String CONFIRM_BUYER = "UPDATE trade_order SET buyer_confirmed_at = ? WHERE id = ? AND status = ? AND buyer_confirmed_at IS NULL";
     static final String CONFIRM_SELLER = "UPDATE trade_order SET seller_confirmed_at = ? WHERE id = ? AND status = ? AND seller_confirmed_at IS NULL";
-    static final String COMPLETE_BOTH = "UPDATE trade_order SET status = ?, completed_at = ? WHERE id = ? AND status = ? AND buyer_confirmed_at IS NOT NULL AND seller_confirmed_at IS NOT NULL";    static final String FIND_BY_ID = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ?";
+    static final String COMPLETE_BOTH = "UPDATE trade_order SET status = ?, completed_at = ? WHERE id = ? AND status = ? AND buyer_confirmed_at IS NOT NULL AND seller_confirmed_at IS NOT NULL";
+    static final String DUE_FIRST = "SELECT id, appoint_time FROM trade_order WHERE status = ? AND appoint_time <= ? ORDER BY appoint_time, id LIMIT ?";
+    static final String DUE_AFTER = "SELECT id, appoint_time FROM trade_order WHERE status = ? AND appoint_time <= ? AND (appoint_time > ? OR (appoint_time = ? AND id > ?)) ORDER BY appoint_time, id LIMIT ?";
+    static final String COMPLETE_DUE = "UPDATE trade_order SET status = ?, completed_at = ? WHERE id = ? AND status = ? AND appoint_time <= ?";
+    static final String FIND_BY_ID = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ?";
     static final String FIND_BY_BUYER = "SELECT " + COLUMNS
             + " FROM trade_order WHERE buyer_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
     static final String COUNT_BY_BUYER = "SELECT COUNT(*) FROM trade_order WHERE buyer_id = ?";

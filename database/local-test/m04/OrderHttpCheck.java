@@ -156,6 +156,8 @@ public final class OrderHttpCheck {
 
     private record Response(int status, JsonNode json) {}
 
+    public static final java.util.concurrent.atomic.AtomicLong FAIL_LOCK_ONCE_ITEM_ID =
+            new java.util.concurrent.atomic.AtomicLong(-1);
     public static final java.util.concurrent.ConcurrentMap<String, Long> CONNECTION_IDS =
             new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -180,8 +182,12 @@ public final class OrderHttpCheck {
         @Bean OrderItemPort orderItemPort(JdbcTemplate jdbc) {
             return new OrderItemPort() {
                 @Override public LockedItem lockById(long itemId) {
-                    var request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
-                    String tag = request.getHeader("X-M04-Test-Connection-Tag");
+                    if (FAIL_LOCK_ONCE_ITEM_ID.compareAndSet(itemId, -1)) {
+                        throw new IllegalStateException("Injected one-time item lock failure");
+                    }
+                    var attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+                    String tag = attributes == null ? null
+                            : attributes.getRequest().getHeader("X-M04-Test-Connection-Tag");
                     if (tag != null) {
                         CONNECTION_IDS.put(tag, jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class));
                     }
@@ -201,7 +207,8 @@ public final class OrderHttpCheck {
                     if ("true".equals(request.getHeader("X-M04-Test-Fail-After-Restore"))) {
                         throw new IllegalStateException("Injected test failure after item restore");
                     }
-                }                @Override public void markSold(long itemId) {
+                }
+                @Override public void markSold(long itemId) {
                     if (jdbc.update("UPDATE item SET status='sold' WHERE id=? AND status='on_sale'", itemId) != 1) {
                         throw new OrderApplicationService.OrderConflictException("Item status changed");
                     }

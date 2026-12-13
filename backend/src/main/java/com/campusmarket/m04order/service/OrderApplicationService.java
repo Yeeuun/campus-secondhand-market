@@ -23,12 +23,14 @@ public class OrderApplicationService {
     private final OrderIdentityPort identity;
     private final OrderItemPort items;
     private final TradeOrderRepository orders;
+    private final OrderLockingService locking;
 
     public OrderApplicationService(OrderIdentityPort identity, OrderItemPort items,
-                                   TradeOrderRepository orders) {
+                                   TradeOrderRepository orders, OrderLockingService locking) {
         this.identity = identity;
         this.items = items;
         this.orders = orders;
+        this.locking = locking;
     }
 
     @Transactional
@@ -62,7 +64,7 @@ public class OrderApplicationService {
     @Transactional
     public OrderDecisionResponse accept(long orderId) {
         long sellerId = currentUserId();
-        LockedOrder locked = lockOrderAfterItem(orderId);
+        OrderLockingService.LockedOrder locked = locking.lock(orderId);
         identity.requireActiveAccount(sellerId);
         OrderParticipantRules.requireAccept(sellerId, locked.order().getSellerId());
         if (!"on_sale".equals(locked.item().status())) {
@@ -86,7 +88,7 @@ public class OrderApplicationService {
     @Transactional
     public OrderDecisionResponse reject(long orderId) {
         long sellerId = currentUserId();
-        LockedOrder locked = lockOrderAfterItem(orderId);
+        OrderLockingService.LockedOrder locked = locking.lock(orderId);
         identity.requireActiveAccount(sellerId);
         OrderParticipantRules.requireReject(sellerId, locked.order().getSellerId());
         try {
@@ -103,7 +105,7 @@ public class OrderApplicationService {
     @Transactional
     public OrderDecisionResponse cancel(long orderId) {
         long actorId = currentUserId();
-        LockedOrder locked = lockOrderAfterItem(orderId);
+        OrderLockingService.LockedOrder locked = locking.lock(orderId);
         identity.requireActiveAccount(actorId);
         TradeOrder order = locked.order();
         OrderParticipantRules.requireCancel(actorId, order.getBuyerId(), order.getSellerId());
@@ -130,7 +132,7 @@ public class OrderApplicationService {
     @Transactional
     public OrderDecisionResponse complete(long orderId) {
         long actorId = currentUserId();
-        LockedOrder locked = lockOrderAfterItem(orderId);
+        OrderLockingService.LockedOrder locked = locking.lock(orderId);
         identity.requireActiveAccount(actorId);
         TradeOrder order = locked.order();
         OrderParticipantRules.requireCompleteConfirmation(actorId, order.getBuyerId(), order.getSellerId());
@@ -168,20 +170,6 @@ public class OrderApplicationService {
         }
         return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
     }
-    private LockedOrder lockOrderAfterItem(long orderId) {
-        long itemId = orders.findItemIdByOrderId(orderId).orElseThrow(OrderNotFoundException::new);
-        OrderItemPort.LockedItem item = items.lockById(itemId);
-        if (item == null) {
-            throw new OrderConflictException("Order item disappeared");
-        }
-        TradeOrder order = orders.findByIdForUpdate(orderId).orElseThrow(OrderNotFoundException::new);
-        if (!order.getItemId().equals(item.itemId()) || !order.getSellerId().equals(item.sellerId())) {
-            throw new OrderConflictException("Order item or seller changed");
-        }
-        return new LockedOrder(item, order);
-    }
-
-    private record LockedOrder(OrderItemPort.LockedItem item, TradeOrder order) {}
     @Transactional(readOnly = true)
     public OrderListResponse list(String role, int page, int pageSize) {
         long userId = currentUserId();

@@ -69,3 +69,17 @@ New-Item -ItemType Directory -Force backend/target/m04-lifecycle-check | Out-Nul
 ```
 
 2026-12-13 实测 48 项通过。测试中的 `X-M04-Test-User` 和商品适配器只在本地程序内；这不构成正式 A/B 模块联调。
+
+## 72 小时自动完成验证
+
+`OrderAutoCompletionCheck.java` 复用测试专用商品适配器，在独立库使用固定时间验证直接调用 `runOnce`，再重启 Spring 上下文，等待真实调度器补扫。测试期间创建 201–213 号临时商品及订单；运行前先确认这些 ID 和订单表为空，结束时只清理本程序新增的数据。按上文生成 classpath 后执行：
+
+```powershell
+$cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
+$all = "backend/target/classes;$cp"
+New-Item -ItemType Directory -Force backend/target/m04-auto-check | Out-Null
+& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-auto-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderAutoCompletionCheck.java
+& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-auto-check;$all" OrderAutoCompletionCheck
+```
+
+2026-12-13 实测 16 项通过。直接调用覆盖固定 72 小时边界、每批 2 条、单条失败后继续、下一轮重试、重复扫描和并发；真正的 `@Scheduled` 线程在重启后处理了遗留到期单。默认门禁关闭的启动复核也通过：健康检查 200、订单 GET 503。此验证不代表正式 A/B 或 D 模块联调。
