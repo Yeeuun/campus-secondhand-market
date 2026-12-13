@@ -58,9 +58,24 @@ M04 写服务在 `m04.order.enabled=true` 时要求存在 `OrderNoticePort` Bean
 
 ## 数据库与时间
 
-正式 `trade_order` 迁移尚未纳入团队统一迁移。V1.2 字段包含 `item_title_snapshot VARCHAR(40) NOT NULL`、`item_price_snapshot DECIMAL(10,2) NOT NULL`、`item_cover_snapshot VARCHAR(255) NOT NULL` 及 `(item_id,buyer_id,status)` 查询索引。V1.3 新增 `cancel_reason VARCHAR(200) NULL`、`cancelled_at DATETIME NULL`；已有历史记录保持 NULL，不根据状态推测或回填。正式迁移编号、历史策略、封面缺失策略须由团队确认。`database/local-test/m04/02_trade_order.sql` 和本地增量升级程序仅供隔离测试，不可作为正式迁移直接运行；还需共同确认 `AUTO_INCREMENT` ID 策略、与正式 A/B 表的外键、`agreed_at`/双方确认时间/`completed_at`/`cancel_by` 列、取消审计字段、索引、约束和迁移版本。M04 只拥有订单表。
+`database/migrations/drafts/V007__m04_trade_order.sql` 是新建表的**未冻结草案**，版本号、执行方案和结构须由团队确认；本轮仅静态核对，未连接 MySQL 或执行 SQL。其前置是已核实并按团队最终版本顺序部署 A 的 user、B 的 item（当前对应 V001、V006；V002–V005 及后续依赖按团队迁移计划执行）。若已有 `trade_order`，不得直接运行该建表草案：须先盘点现有表、编号和历史数据，单独设计备份、升级、校验及回滚方案。正式联调库**禁止执行** `database/local-test/m04/01_mock_dependencies.sql`，它会创建模拟 user/item；本地 `02_trade_order.sql` 及增量工具也不可作为正式迁移。
 
-当前请求和响应使用无时区的 `LocalDateTime` 字符串，例如 `2026-12-19T11:00:00`；本地独立库的 `DATETIME` 存储了同一墙上时间。团队须统一业务时区、服务器/JDBC/MySQL 配置及浏览器 `datetime-local` 的解释方式，再进入正式环境。
+字段静态核对：19 列与 `TradeOrder`、`TradeOrderJdbcSchema` 的 INSERT/SELECT/UPDATE 及 `TradeOrderRowMapper` 对齐。`id` 和三个关联 ID 为有符号 BIGINT；快照为标题 VARCHAR(40)、价格 DECIMAL(10,2)、封面 VARCHAR(255)，均非空；状态 VARCHAR(20) 限定五态；预约时间和地点非空，地点 VARCHAR(100)。`agreed_at`、买卖双方确认时间、`completed_at`、`cancelled_at` 可空；`cancel_by VARCHAR(16)`、`cancel_reason VARCHAR(200)` 可空且不伪造历史值。`created_at`、`updated_at` 非空，由数据库默认生成，后者更新时自动维护。订单 ID 暂拟 AUTO_INCREMENT；非空快照历史数据、无封面策略和实际字段约束仍待确认。脚本没有待确认订单的唯一约束：重复申请由商品行锁与事务内查询控制，允许历史订单及多个买家的申请。
+
+索引均为候选，最终须按正式数据量和 MySQL `EXPLAIN` 评审：
+
+| 索引 | 对应查询 |
+| --- | --- |
+| `(buyer_id, created_at, id)`、`(seller_id, created_at, id)` | 双方分页按 `created_at DESC, id DESC` 及计数；MySQL 可考虑反向扫描 |
+| `(item_id, status, id)` | 同商品待确认订单按 ID 升序锁定和批量关闭 |
+| `(item_id, buyer_id, status)` | 同买家同商品待确认申请检查；与上一项列序不同，不互为左前缀 |
+| `(status, appoint_time, id)` | 72 小时到期扫描的状态、时间范围和时间/ID 游标 |
+| `(status, completed_at, id)` | D 的完成状态和完成时间范围筛选；D 按 ID 排序，范围列之后的 ID 不保证满足全局排序 |
+| `(seller_id, status, item_id)` | B/E 卖家待交易商品去重和升序候选查询 |
+
+A 的 V001 `user.id`、B 的 V006 `item.id` 草案都是有符号 BIGINT 主键，均为 InnoDB/utf8mb4；V007 使用相同类型和引擎字符集。草案暂列三条物理外键，均为 `ON DELETE RESTRICT ON UPDATE RESTRICT`，禁止级联删除历史订单；B 的 V006 跨模块引用采用逻辑外键，因此物理外键是否采用、历史脏引用处理、硬删除和归档策略仍须团队冻结。索引依赖、目标 MySQL 版本及 CHECK 约束行为也须验证。
+
+所有订单时间列拟用 `DATETIME(6)`，业务值是 Asia/Shanghai 墙上时间；`DATETIME` 本身不保存时区。M04 使用 `LocalDateTime`、`Timestamp.valueOf` 和 `getObject(..., LocalDateTime.class)`，静态上可映射微秒；`CURRENT_TIMESTAMP(6)` 依赖 MySQL 会话时区，必须与应用/JDBC、数据库服务器和浏览器约定统一。A 当前草案为微秒，B 的 V006 商品时间仍是 `DATETIME` 秒精度。Java 可能产生纳秒，入库会受 MySQL/JDBC 精度处理影响，必须实测截断或舍入及往返结果；预约严格晚于当前时间，自动完成条件是预约时间 `<= now - 72h`，需覆盖微秒及跨精度边界，不能因静态类型匹配认定真实边界已验证。
 
 ## 前端接入
 
