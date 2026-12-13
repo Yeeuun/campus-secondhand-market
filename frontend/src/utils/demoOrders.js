@@ -8,7 +8,7 @@ const seed = [
   { orderId: 1008, itemId: 108, buyerId: 2, sellerId: 7, status: 'cancelled', appointTime: '2026-12-09T15:00:00', appointPlace: '二食堂门口', buyerConfirmedAt: null, sellerConfirmedAt: null },
 ]
 const orders = seed.map(order => ({ itemTitleSnapshot: `演示商品 ${order.itemId}`, itemPriceSnapshot: 25.00,
-  itemCoverSnapshot: '', createdAt: null, agreedAt: null, completedAt: null, cancelBy: null, updatedAt: null, ...order }))
+  itemCoverSnapshot: '', createdAt: null, agreedAt: null, completedAt: null, cancelBy: null, cancelReason: null, cancelledAt: null, updatedAt: null, ...order }))
 let nextId = 1043
 const actorId = 2 // Only in isolated development data; never sent to backend.
 const localNow = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19) }
@@ -29,7 +29,7 @@ export function demoCreate({ itemId, appointTime, appointPlace }) {
   const order = { orderId: nextId++, itemId: Number(itemId), buyerId: actorId, sellerId: 1,
     itemTitleSnapshot: `演示商品 ${itemId}`, itemPriceSnapshot: 25, itemCoverSnapshot: '',
     status: 'pending_confirm', appointTime, appointPlace, buyerConfirmedAt: null, sellerConfirmedAt: null,
-    createdAt: localNow(), agreedAt: null, completedAt: null, cancelBy: null, updatedAt: null }
+    createdAt: localNow(), agreedAt: null, completedAt: null, cancelBy: null, cancelReason: null, cancelledAt: null, updatedAt: null }
   orders.unshift(order)
   return { orderId: order.orderId, status: order.status }
 }
@@ -46,12 +46,15 @@ export function demoOperate(orderId, action, role) {
     if (action === 'accept') order.agreedAt = localNow()
     if (action === 'accept') {
       orders.filter(row => row.itemId === order.itemId && row.orderId !== order.orderId && row.status === 'pending_confirm')
-        .forEach(row => { row.status = 'cancelled'; row.cancelBy = 'system' })
+        .forEach(row => { row.status = 'cancelled'; row.cancelBy = 'system'; row.cancelReason = '同商品的其他申请已成交'; row.cancelledAt = localNow(); row.updatedAt = row.cancelledAt })
     }
   } else if (action === 'cancel') {
     if (!['pending_confirm', 'pending_trade'].includes(order.status)) conflict()
+    const previousStatus = order.status
     order.status = 'cancelled'
     order.cancelBy = role
+    order.cancelReason = `${role === 'buyer' ? '买家' : '卖家'}取消${previousStatus === 'pending_confirm' ? '待确认申请' : '线下交易'}`
+    order.cancelledAt = localNow()
   } else if (action === 'complete') {
     if (order.status !== 'pending_trade') conflict()
     const field = role === 'buyer' ? 'buyerConfirmedAt' : 'sellerConfirmedAt'

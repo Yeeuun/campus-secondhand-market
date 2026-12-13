@@ -48,6 +48,8 @@ public class TradeOrderRepository {
             } else {
                 statement.setString(14, order.getCancelBy().getValue());
             }
+            statement.setString(15, order.getCancelReason());
+            setTime(statement, 16, order.getCancelledAt());
             return statement;
         }, keyHolder);
         Number key = keyHolder.getKey();
@@ -90,25 +92,26 @@ public class TradeOrderRepository {
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue()) == 1;
     }
 
-    public int closeOtherPending(long itemId, long acceptedOrderId) {
+    public int closeOtherPending(long itemId, long acceptedOrderId, String reason, LocalDateTime cancelledAt) {
         return jdbc.update(TradeOrderJdbcSchema.CLOSE_OTHER_PENDING,
                 com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
-                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), itemId,
+                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), reason, Timestamp.valueOf(cancelledAt), itemId,
                 acceptedOrderId, com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
     }
     /** B must lock the item first and call this in its withdrawal transaction. */
-    public int closePendingForItem(long itemId) {
+    public int closePendingForItem(long itemId, String reason, LocalDateTime cancelledAt) {
         return jdbc.update(TradeOrderJdbcSchema.CLOSE_PENDING_FOR_ITEM,
                 com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
-                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), itemId,
+                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), reason, Timestamp.valueOf(cancelledAt), itemId,
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
     }
 
     public boolean cancel(long orderId, com.campusmarket.m04order.entity.OrderStatus expected,
-                          com.campusmarket.m04order.entity.CancelBy source) {
+                          com.campusmarket.m04order.entity.CancelBy source, String reason,
+                          LocalDateTime cancelledAt) {
         return jdbc.update(TradeOrderJdbcSchema.CANCEL,
                 com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
-                source.getValue(), orderId, expected.getValue()) == 1;
+                source.getValue(), reason, Timestamp.valueOf(cancelledAt), orderId, expected.getValue()) == 1;
     }
 
     public boolean confirmBuyer(long orderId, LocalDateTime confirmedAt) {

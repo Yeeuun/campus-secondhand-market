@@ -11,18 +11,19 @@ final class TradeOrderJdbcSchema {
     static final String ID_COLUMN = "id";
     static final String COLUMNS = "id, item_id, item_title_snapshot, item_price_snapshot, item_cover_snapshot, buyer_id, seller_id, status, appoint_time, "
             + "appoint_place, agreed_at, buyer_confirmed_at, seller_confirmed_at, "
-            + "completed_at, cancel_by, created_at, updated_at";
+            + "completed_at, cancel_by, cancel_reason, cancelled_at, created_at, updated_at";
     static final String INSERT = "INSERT INTO trade_order (item_id, item_title_snapshot, item_price_snapshot, item_cover_snapshot, buyer_id, seller_id, status, "
             + "appoint_time, appoint_place, agreed_at, buyer_confirmed_at, "
-            + "seller_confirmed_at, completed_at, cancel_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            + "seller_confirmed_at, completed_at, cancel_by, cancel_reason, cancelled_at) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     static final String FIND_PENDING_FOR_UPDATE = "SELECT id FROM trade_order WHERE item_id = ? AND buyer_id = ? AND status = ? LIMIT 1 FOR UPDATE";
     static final String FIND_ITEM_ID = "SELECT item_id FROM trade_order WHERE id = ?";
     static final String FIND_BY_ID_FOR_UPDATE = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ? FOR UPDATE";
     static final String ACCEPT_PENDING = "UPDATE trade_order SET status = ?, agreed_at = ? WHERE id = ? AND status = ?";
     static final String REJECT_PENDING = "UPDATE trade_order SET status = ? WHERE id = ? AND status = ?";
-    static final String CLOSE_OTHER_PENDING = "UPDATE trade_order SET status = ?, cancel_by = ? WHERE item_id = ? AND id <> ? AND status = ?";
-    static final String CLOSE_PENDING_FOR_ITEM = "UPDATE trade_order SET status = ?, cancel_by = ? WHERE item_id = ? AND status = ?";
-    static final String CANCEL = "UPDATE trade_order SET status = ?, cancel_by = ? WHERE id = ? AND status = ?";
+    static final String CLOSE_OTHER_PENDING = "UPDATE trade_order SET status = ?, cancel_by = ?, cancel_reason = ?, cancelled_at = ? WHERE item_id = ? AND id <> ? AND status = ?";
+    static final String CLOSE_PENDING_FOR_ITEM = "UPDATE trade_order SET status = ?, cancel_by = ?, cancel_reason = ?, cancelled_at = ? WHERE item_id = ? AND status = ?";
+    static final String CANCEL = "UPDATE trade_order SET status = ?, cancel_by = ?, cancel_reason = ?, cancelled_at = ? WHERE id = ? AND status = ?";
     static final String CONFIRM_BUYER = "UPDATE trade_order SET buyer_confirmed_at = ? WHERE id = ? AND status = ? AND buyer_confirmed_at IS NULL";
     static final String CONFIRM_SELLER = "UPDATE trade_order SET seller_confirmed_at = ? WHERE id = ? AND status = ? AND seller_confirmed_at IS NULL";
     static final String COMPLETE_BOTH = "UPDATE trade_order SET status = ?, completed_at = ? WHERE id = ? AND status = ? AND buyer_confirmed_at IS NOT NULL AND seller_confirmed_at IS NOT NULL";

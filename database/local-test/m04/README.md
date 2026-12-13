@@ -4,6 +4,14 @@
 
 本目录 SQL 为新建隔离测试表提供三个必填快照列、模拟商品字段及 `(item_id,buyer_id,status)` 索引。已有专用 `campus_market_m04_dev` 如使用旧结构，可在确认订单表为空、商品 100 在售且没有待保留数据后，运行 `SnapshotSchemaUpgrade` 执行一次增量升级；程序会检查目标库和原有数据，不删除或重建库。MySQL DDL 会自动提交，升级异常应先检查两张表的实际结构，不能盲目重跑。
 
+V1.3 取消信息字段为可空列，历史取消数据不回填。旧隔离库可先确认 `DB_URL` 指向 `campus_market_m04_dev`，再单独编译并运行 `CancellationSchemaUpgrade.java`；该脚本只对本机隔离库执行 `ALTER TABLE trade_order ADD cancel_reason ..., ADD cancelled_at ...`，已存在两列时不会重复变更，发现半完成结构会停止。正式迁移不得使用此脚本。
+
+```powershell
+$cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
+javac --release 17 -cp $cp -d backend/target/m04-schema database/local-test/m04/CancellationSchemaUpgrade.java
+java -cp "backend/target/m04-schema;$cp" CancellationSchemaUpgrade
+```
+
 使用本页已有的 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 和编译后的 classpath，在仓库根目录执行：
 
 ```powershell

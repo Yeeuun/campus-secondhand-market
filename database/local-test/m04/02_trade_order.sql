@@ -17,6 +17,8 @@ CREATE TABLE trade_order (
     seller_confirmed_at DATETIME NULL,
     completed_at DATETIME NULL,
     cancel_by VARCHAR(16) NULL,
+    cancel_reason VARCHAR(200) NULL,
+    cancelled_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),

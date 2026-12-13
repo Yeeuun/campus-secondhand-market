@@ -36,6 +36,8 @@ final class TradeOrderRowMapper implements RowMapper<TradeOrder> {
                     .filter(source -> source.getValue().equals(cancelBy))
                     .findFirst().orElseThrow(() -> new SQLException("Unknown cancellation source")));
         }
+        order.setCancelReason(rs.getString("cancel_reason"));
+        order.setCancelledAt(time(rs, "cancelled_at"));
         order.setCreatedAt(time(rs, "created_at"));
         order.setUpdatedAt(time(rs, "updated_at"));
         return order;

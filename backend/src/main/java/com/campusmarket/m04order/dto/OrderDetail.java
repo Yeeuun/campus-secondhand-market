@@ -7,4 +7,5 @@ public record OrderDetail(long orderId, long itemId, String itemTitleSnapshot, B
                           String itemCoverSnapshot, long buyerId, long sellerId, String status,
                           LocalDateTime appointTime, String appointPlace, LocalDateTime createdAt,
                           LocalDateTime agreedAt, LocalDateTime buyerConfirmedAt, LocalDateTime sellerConfirmedAt,
-                          LocalDateTime completedAt, String cancelBy, LocalDateTime updatedAt) {}
+                          LocalDateTime completedAt, String cancelBy, String cancelReason,
+                          LocalDateTime cancelledAt, LocalDateTime updatedAt) {}

@@ -13,6 +13,8 @@ import java.sql.DriverManager;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.context.WebServerApplicationContext;
@@ -157,6 +159,8 @@ public final class OrderHttpCheck {
 
     public static final java.util.concurrent.atomic.AtomicLong FAIL_LOCK_ONCE_ITEM_ID =
             new java.util.concurrent.atomic.AtomicLong(-1);
+    public static final Set<Long> ADMIN_RESTORE_BLOCKED_SELLERS = ConcurrentHashMap.newKeySet();
+    public static final Set<Long> ADMIN_RESTORE_BLOCKED_ITEMS = ConcurrentHashMap.newKeySet();
     public static final java.util.concurrent.ConcurrentMap<String, Long> CONNECTION_IDS =
             new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -216,6 +220,20 @@ public final class OrderHttpCheck {
                     if ("true".equals(request.getHeader("X-M04-Test-Fail-After-Sell"))) {
                         throw new IllegalStateException("Injected test failure after item update");
                     }
+                }
+                @Override public AdminCancellationItemDisposition handleAdminCancellation(LockedItem item) {
+                    if (!"sold".equals(item.status())) {
+                        throw new OrderApplicationService.OrderConflictException("Item is not sold");
+                    }
+                    if (ADMIN_RESTORE_BLOCKED_SELLERS.contains(item.sellerId())
+                            || ADMIN_RESTORE_BLOCKED_ITEMS.contains(item.itemId())) {
+                        return AdminCancellationItemDisposition.KEPT_UNAVAILABLE;
+                    }
+                    if (jdbc.update("UPDATE item SET status='on_sale' WHERE id=? AND seller_id=? AND status='sold'",
+                            item.itemId(), item.sellerId()) != 1) {
+                        throw new OrderApplicationService.OrderConflictException("Item status changed");
+                    }
+                    return AdminCancellationItemDisposition.RESTORED_ON_SALE;
                 }
             };
         }

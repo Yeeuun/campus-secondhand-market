@@ -25,6 +25,8 @@ public class TradeOrder {
     private LocalDateTime sellerConfirmedAt;
     private LocalDateTime completedAt;
     private CancelBy cancelBy;
+    private String cancelReason;
+    private LocalDateTime cancelledAt;
     // Provisional audit fields; inclusion and database-managed values need review.
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -59,6 +61,10 @@ public class TradeOrder {
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
     public CancelBy getCancelBy() { return cancelBy; }
     public void setCancelBy(CancelBy cancelBy) { this.cancelBy = cancelBy; }
+    public String getCancelReason() { return cancelReason; }
+    public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
+    public LocalDateTime getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

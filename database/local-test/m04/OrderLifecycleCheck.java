@@ -56,27 +56,42 @@ public final class OrderLifecycleCheck {
             expect(act(pendingBuyer, "cancel", 2, false), 200, "OK");
             check(state(jdbc,pendingBuyer).equals("cancelled") && source(jdbc,pendingBuyer).equals("buyer"),
                     "buyer cancels pending request");
+            TradeOrder buyerCancelled = repository.findById(pendingBuyer).orElseThrow();
+            check("买家取消待确认申请".equals(buyerCancelled.getCancelReason())
+                    && buyerCancelled.getCancelledAt() != null, "buyer cancel reason and business time persisted");
             check(state(jdbc,pendingOther).equals("pending_confirm") && itemState(jdbc,101).equals("on_sale"),
                     "pending cancellation leaves other request and item");
             expect(act(pendingOther, "cancel", 1, false), 200, "OK");
-            check(source(jdbc,pendingOther).equals("seller"), "seller cancellation source");
+            TradeOrder sellerCancelled = repository.findById(pendingOther).orElseThrow();
+            check(source(jdbc,pendingOther).equals("seller")
+                    && "卖家取消待确认申请".equals(sellerCancelled.getCancelReason())
+                    && sellerCancelled.getCancelledAt() != null, "seller cancellation metadata");
             expect(act(pendingBuyer, "cancel", 2, false), 409, "ORDER_STATE_CONFLICT");
+            check(repository.findById(pendingBuyer).orElseThrow().getCancelledAt()
+                    .equals(buyerCancelled.getCancelledAt()), "repeated cancellation preserves first time");
 
             long trade = create(102, 2), systemClosed = create(102, 3);
             expect(act(trade, "accept", 1, false), 200, "OK");
-            check(state(jdbc,systemClosed).equals("cancelled") && source(jdbc,systemClosed).equals("system"),
-                    "accepted trade closes other request");
+            TradeOrder systemCancelled = repository.findById(systemClosed).orElseThrow();
+            check(state(jdbc,systemClosed).equals("cancelled") && source(jdbc,systemClosed).equals("system")
+                    && "同商品的其他申请已成交".equals(systemCancelled.getCancelReason())
+                    && systemCancelled.getCancelledAt() != null, "accepted trade closes other request with reason/time");
             expect(act(trade, "cancel", 2, false), 200, "OK");
+            TradeOrder tradeCancelled = repository.findById(trade).orElseThrow();
             check(itemState(jdbc,102).equals("on_sale") && state(jdbc,trade).equals("cancelled")
-                    && source(jdbc,trade).equals("buyer"), "trade cancellation restores sold item");
+                    && source(jdbc,trade).equals("buyer")
+                    && "买家取消线下交易".equals(tradeCancelled.getCancelReason())
+                    && tradeCancelled.getCancelledAt() != null, "trade cancellation restores item and persists metadata");
             check(state(jdbc,systemClosed).equals("cancelled"), "system-closed request remains closed");
 
             long offShelf = create(103, 3);
             expect(act(offShelf, "accept", 1, false), 200, "OK");
             jdbc.update("UPDATE item SET status='off_shelf' WHERE id=103");
             expect(act(offShelf, "cancel", 1, false), 200, "OK");
-            check(itemState(jdbc,103).equals("off_shelf") && source(jdbc,offShelf).equals("seller"),
-                    "seller cancellation preserves forced withdrawal");
+            TradeOrder offShelfCancelled = repository.findById(offShelf).orElseThrow();
+            check(itemState(jdbc,103).equals("off_shelf") && source(jdbc,offShelf).equals("seller")
+                    && "卖家取消线下交易".equals(offShelfCancelled.getCancelReason())
+                    && offShelfCancelled.getCancelledAt() != null, "seller cancel preserves withdrawal and metadata");
 
             long confirm = create(104, 2);
             expect(act(confirm, "accept", 1, false), 200, "OK");
@@ -94,6 +109,8 @@ public final class OrderLifecycleCheck {
             check(completed.getStatus().getValue().equals("completed")
                     && completed.getSellerConfirmedAt() != null && completed.getCompletedAt() != null,
                     "both confirmations complete order");
+            check(completed.getCancelBy() == null && completed.getCancelReason() == null
+                    && completed.getCancelledAt() == null, "completed order has no cancellation fields");
             expect(act(confirm, "complete", 1, false), 200, "OK");
             TradeOrder repeated = repository.findById(confirm).orElseThrow();
             check(repeated.getSellerConfirmedAt().equals(completed.getSellerConfirmedAt())
@@ -130,7 +147,10 @@ public final class OrderLifecycleCheck {
             expect(act(rollback, "accept", 1, false), 200, "OK");
             expect(act(rollback, "cancel", 2, true), 500, "INTERNAL_ERROR");
             check(state(jdbc,rollback).equals("pending_trade") && itemState(jdbc,107).equals("sold")
-                    && source(jdbc,rollback) == null, "item restoration failure rolls back order and item");
+                    && source(jdbc,rollback) == null
+                    && repository.findById(rollback).orElseThrow().getCancelReason() == null
+                    && repository.findById(rollback).orElseThrow().getCancelledAt() == null,
+                    "item restoration failure rolls back order and item");
             System.out.println("PASS: " + checks + " cancel/complete HTTP/MySQL checks");
         } finally {
             if (context != null) {

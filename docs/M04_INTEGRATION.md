@@ -21,21 +21,21 @@
 ## 模块接入条件
 
 - **A 身份与账号**：实现 `OrderIdentityPort.currentUserId()` 和 `requireActiveAccount(userId)`，身份来自服务端 Session，账号状态在写请求中复查。需确定 Cookie、登录失效、CSRF token 来源和请求头名称；前端 `src/api/http.js` 已预留 `setCsrfHeader`，尚未接入正式方案。正式代码不得解析 `X-M04-Test-User` 或 `m04TestUser`。
-- **B 商品**：实现 `OrderItemPort.lockById`（锁内返回 itemId、sellerId、status、title、BigDecimal price、cover）、`markSold`、`restoreOnSaleIfSold`，与 M04 共用 DataSource 和事务。所有写操作按先锁商品、后锁订单执行；接单时将 `on_sale` 改为 `sold`，待交易取消时只在商品仍为 `sold` 时恢复 `on_sale`，已下架商品保持 `off_shelf`。B 下架时由 B 持有商品锁及事务，更新 `off_shelf` 后调用 `OrderModuleCollaborationService.closePendingForOffShelf(itemId)`，同事务关闭待确认申请。M04 不直接改 B 表。
+- **B 商品**：实现 `OrderItemPort.lockById`（锁内返回 itemId、sellerId、status、title、BigDecimal price、cover）、`markSold`、`restoreOnSaleIfSold`，与 M04 共用 DataSource 和事务。所有写操作按先锁商品、后锁订单执行；接单时将 `on_sale` 改为 `sold`，普通待交易取消只在商品仍为 `sold` 时恢复 `on_sale`，已下架商品保持 `off_shelf`。B 下架时由 B 持有商品锁及事务，更新 `off_shelf` 后调用 `OrderModuleCollaborationService.closePendingForOffShelf(itemId)`，同事务关闭待确认申请。管理员取消待交易订单时，B/A 组合适配器还须实现 `OrderItemPort.handleAdminCancellation(lockedItem)`：锁内检查商品状态、违规/审核处置及卖家在 A 中的账号状态；结果只能是明确恢复 `on_sale` 或保持不可售，缺少该适配器时默认失败关闭。M04 不直接改 B 表。
 - **D 评价**：调用 `OrderModuleCollaborationService.findOrderFact(orderId)` 获取订单 ID、状态、买卖双方 ID、`completedAt`；评价资格及七天规则由 D 自行判断。需确认读取范围和启用时序。
-- **E 管理员介入**：管理员取消待确认申请的内部契约尚未实现。须先确定管理员身份校验、可取消状态、`cancel_by=admin`、取消原因与审计归属、商品恢复及 B 的事务边界；目前不要调用不存在的管理员接口。
+- **E 管理员介入**：M04 提供内部 `OrderModuleCollaborationService.cancelByAdmin(orderId, reason)`，无管理员 REST。仅允许 `pending_confirm`/`pending_trade`；待确认不改商品，待交易按上述 B/A 端口结果恢复或保持不可售。E 必须负责管理员权限校验和审计归属。正式调用方、权限证明、审计字段、违规商品处置和错误语义须由 E/A/B/C 冻结；本阶段没有实现封禁批量取消或系统通知。
 
 `m04.order.enabled` 默认关闭。只有正式 A/B 适配器、共用事务、正式数据库迁移、Session/CSRF 方案均到位后才可开启；显式开启而缺少端口实现时启动失败。关闭时订单列表、创建及详情 GET 返回 503 `ORDER_UNAVAILABLE`；PUT 的 503 兜底尚未统一。前端 503 提示为“订单服务尚未接入，请稍后再试”。72 小时自动完成仅处理到期 `pending_trade`，不伪造双方确认时间；单实例调度、批量和间隔设置见模块 README。
 
 ## 数据库与时间
 
-正式 `trade_order` 迁移尚未纳入团队统一迁移。新增 `item_title_snapshot VARCHAR(40) NOT NULL`、`item_price_snapshot DECIMAL(10,2) NOT NULL`、`item_cover_snapshot VARCHAR(255) NOT NULL`，以及 `(item_id,buyer_id,status)` 查询索引；历史数据回填、封面缺失策略和正式版本号须与 B 及团队确认。`database/local-test/m04/02_trade_order.sql` 只是隔离库测试结构，不可作为正式迁移直接运行；需共同确认 `AUTO_INCREMENT` ID 策略、与正式 A/B 表的外键、`agreed_at`/双方确认时间/`completed_at`/`cancel_by` 列、审计列、索引、约束和迁移版本。M04 只拥有订单表。
+正式 `trade_order` 迁移尚未纳入团队统一迁移。V1.2 字段包含 `item_title_snapshot VARCHAR(40) NOT NULL`、`item_price_snapshot DECIMAL(10,2) NOT NULL`、`item_cover_snapshot VARCHAR(255) NOT NULL` 及 `(item_id,buyer_id,status)` 查询索引。V1.3 新增 `cancel_reason VARCHAR(200) NULL`、`cancelled_at DATETIME NULL`；已有历史记录保持 NULL，不根据状态推测或回填。正式迁移编号、历史策略、封面缺失策略须由团队确认。`database/local-test/m04/02_trade_order.sql` 和本地增量升级程序仅供隔离测试，不可作为正式迁移直接运行；还需共同确认 `AUTO_INCREMENT` ID 策略、与正式 A/B 表的外键、`agreed_at`/双方确认时间/`completed_at`/`cancel_by` 列、取消审计字段、索引、约束和迁移版本。M04 只拥有订单表。
 
 当前请求和响应使用无时区的 `LocalDateTime` 字符串，例如 `2026-12-19T11:00:00`；本地独立库的 `DATETIME` 存储了同一墙上时间。团队须统一业务时区、服务器/JDBC/MySQL 配置及浏览器 `datetime-local` 的解释方式，再进入正式环境。
 
 ## 前端接入
 
-`frontend/src/api/orders.js` 封装七个接口，`http.js` 处理统一响应、Cookie 和预留 CSRF 头；`src/views/orders/OrdersView.vue` 管理角色、分页及操作，`src/components/orders` 为订单卡片、申请弹窗和 `OrderDetailDialog.vue` 详情弹窗，`src/utils` 为状态文案、错误文案和仅开发演示数据；`src/router`、`src/layouts`、`src/styles` 为公共骨架。依赖和启动命令见 `frontend/README.md`。默认 Vite 配置只代理 `/api`、`/uploads` 到本机 8080，未注入测试身份。开发服务器有明确标记的内存演示模式；生产构建默认真实接口且无演示入口。
+`frontend/src/api/orders.js` 封装七个用户接口，`http.js` 处理统一响应、Cookie 和预留 CSRF 头；`src/views/orders/OrdersView.vue` 管理角色、分页及操作，`src/components/orders` 为订单卡片、申请弹窗和 `OrderDetailDialog.vue` 详情弹窗。详情取消区只展示真实 `cancelBy`、`cancelReason`、`cancelledAt`；字段为空时不补造历史节点。`src/utils` 为状态文案、错误文案和仅开发演示数据；`src/router`、`src/layouts`、`src/styles` 为公共骨架。依赖和启动命令见 `frontend/README.md`。默认 Vite 配置只代理 `/api`、`/uploads` 到本机 8080，未注入测试身份。开发服务器有明确标记的内存演示模式；生产构建默认真实接口且无演示入口。
 
 B 商品详情页拿到真实商品 ID 后可引入：
 
@@ -51,4 +51,6 @@ B 商品详情页拿到真实商品 ID 后可引入：
 
 同日完成订单详情浏览器联调：买家和卖家页面均能打开真实订单详情，页面中的商品快照、预约地点、创建和接单时间与 MySQL 一致；两张卖家页面先后操作同一待确认订单，旧页面再次接单收到 409 后，订单列表与已打开详情均刷新为 `pending_trade`，显示真实接单时间及双方未确认。默认关闭时新增详情路径也经 HTTP 检查返回 503 `ORDER_UNAVAILABLE`。本轮测试创建的订单 116 和临时商品 301–305 已按准确 ID 清理，复核后订单表为空、商品 100 保持 `on_sale`。前端锁文件及安装版本为 Vite 8.4.2。
 
-以上均不代表正式 Session、CSRF、团队 A/B/D/E 模块或正式迁移联调成功；身份和商品依赖来自本地隔离目录的测试代理及模拟适配器。A 的 Session/CSRF、B 的商品锁定与售出/恢复、D 的评价、E 的管理员取消契约及团队正式迁移仍待接入和确认。
+V1.3 取消信息及管理员业务核心定向验证：JdbcTemplate 仓储映射 18 项、取消/确认 HTTP 与 MySQL 51 项、B/D/E 内部协作和管理员取消 30 项、订单快照与详情 HTTP 28 项通过；覆盖买家/卖家/系统/下架取消元数据、重复取消不覆盖、管理员两种可取消状态、终态拒绝、商品合规可恢复/卖家不允许恢复/商品违规/已下架保持不可售、同事务故障回滚。详情对话框在开发演示模式下实测展示新取消的来源、原因和时间；种子中的空历史值不显示虚构原因或时间。`npm test` 4 项通过，Vite 8.4.2 `npm run build` 与 Maven 编译通过。隔离库升级前订单数为 0，仅增量添加两列可空字段；升级后测试均清理完毕，订单仍为 0，商品 100 为 `on_sale`。
+
+以上隔离测试不代表正式 Session、CSRF、团队 A/B/D/E 模块或正式迁移联调成功；身份、商品策略和管理员恢复政策使用本地测试适配器。A 的 Session/CSRF、B 的商品锁定与管理员取消资格校验、D 的评价、E 的管理员权限/审计归属及团队正式迁移仍待接入和确认。管理员取消当前只有受限的内部 Service，没有 REST 入口；默认商品端口在未接入 B/A 策略时失败关闭。

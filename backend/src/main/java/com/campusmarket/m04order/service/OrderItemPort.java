@@ -13,5 +13,18 @@ public interface OrderItemPort {
     /** Restore only a sold item; B must use the caller transaction and reject a failed update. */
     void restoreOnSaleIfSold(long itemId);
 
+    /**
+     * B/A policy hook for an administrator cancelling a pending trade. The caller already holds
+     * the item lock. The adapter must check current item/moderation state and authoritative seller
+     * account status in this transaction. Return RESTORED only after setting on_sale; otherwise
+     * leave the item safely unavailable and return KEPT_UNAVAILABLE. The default fails closed
+     * until the team integration contract is implemented.
+     */
+    default AdminCancellationItemDisposition handleAdminCancellation(LockedItem item) {
+        throw new UnsupportedOperationException("Admin cancellation item policy is not integrated");
+    }
+
+    enum AdminCancellationItemDisposition { RESTORED_ON_SALE, KEPT_UNAVAILABLE }
+
     record LockedItem(long itemId, long sellerId, String status, String title, BigDecimal price, String cover) {}
 }

@@ -43,7 +43,9 @@
 
 ## 普通取消与双方确认
 
-`PUT /api/v1/orders/{id}/cancel` 仅供买卖参与者使用。待确认申请只改本单为 `cancelled` 并记录 `buyer/seller` 来源；待交易订单取消时，如果商品仍为 `sold`，经 B 的 `restoreOnSaleIfSold` 在同事务中恢复 `on_sale`，若为 `off_shelf` 则保持下架。此前 `cancelled/system` 的其他申请不会重新打开。
+`PUT /api/v1/orders/{id}/cancel` 仅供买卖参与者使用。待确认申请只改本单为 `cancelled` 并记录 `buyer/seller` 来源、服务端固定原因及北京时间 `cancelled_at`；待交易订单取消时，如果商品仍为 `sold`，经 B 的 `restoreOnSaleIfSold` 在同事务中恢复 `on_sale`，若为 `off_shelf` 则保持下架。此前 `cancelled/system` 的其他申请不会重新打开。
+
+`OrderModuleCollaborationService.cancelByAdmin(orderId, reason)` 是供 E 调用的内部业务能力，仅允许 `pending_confirm` 和 `pending_trade`，不提供用户 REST 路由。待确认取消不改商品；待交易且商品为 `sold` 时要求 B/A 适配器实现 `OrderItemPort.handleAdminCancellation`，在同事务内校验商品违规状态和卖家账号状态，只能明确恢复 `on_sale` 或保持不可售。默认实现失败关闭，避免缺少正式契约时误恢复。E 必须先校验管理员身份并记录审计归属；具体校验人与审计字段待团队确认。
 
 `PUT /api/v1/orders/{id}/complete` 只处理待交易订单。确认时间仅在本人字段为空时写入；双边时间存在后才条件更新为 `completed` 并记录 `completed_at`。重复确认不覆盖首次时间；当前暂按幂等 200 返回订单现状，具体响应语义待团队确认。取消与确认沿用先锁商品、后锁订单的顺序，保证并发操作串行检查；商品恢复失败会触发整个事务回滚。
 
@@ -64,6 +66,7 @@
 | --- | --- | --- |
 | `POST /api/v1/orders` | 当前登录买家申请商品，返回订单 ID 和 `pending_confirm` | 请求只含 `itemId`、`appointTime`、`appointPlace`；身份从 A 的可信 Session 获取 |
 | `GET /api/v1/orders?role=buyer|seller&page=1&pageSize=20` | 本人买家或卖家订单分页，返回 `items`、`total` | `pageSize` 上限 100；参数和返回字段待前端确认 |
+| `GET /api/v1/orders/{id}` | 买卖双方读取订单详情 | 包含真实取消来源、原因、时间；历史空值仍为空 |
 | `PUT /api/v1/orders/{id}/accept` | 卖家接单，商品转已售并系统关闭其他申请 | B 须在同一数据源事务内更新商品 |
 | `PUT /api/v1/orders/{id}/reject` | 卖家拒绝本申请 | 不改变商品与其他申请 |
 | `PUT /api/v1/orders/{id}/cancel` | 参与者取消申请或待交易订单 | 待交易商品恢复须经 B；已下架不恢复 |
@@ -77,7 +80,7 @@
 
 **D 订单事实（内部 Service，调用契约待 D 确认）：** `findOrderFact(orderId)` 返回可选的订单 ID、状态、买卖双方 ID 与 `completedAt`。D 据此自行判断评价资格与七天规则；M04 不实现评价或消息逻辑。当前协作 Bean 随 `m04.order.enabled=true` 加载，正式联调需确认 D 的启用时序与调用约定。
 
-**E 管理员介入（未实现，待团队冻结）：** 需确认 C 提供的内部方法及 E 的调用方式、管理员角色验证责任、`cancel_by=admin` 的适用订单状态、待交易商品为 `sold/off_shelf` 时的恢复规则、取消原因字段与审计归属，以及与 B 同数据源事务和商品先锁的边界。在这些规则确定前不新增管理员 HTTP 入口。
+**E 管理员介入（内部业务核心已提供，正式契约待冻结）：** `OrderModuleCollaborationService.cancelByAdmin(orderId, reason)` 仅在 M04 启用后加载，需由 E 在可信管理员权限校验后调用；它不接受管理员 ID，也不开放 REST。只允许 `pending_confirm`、`pending_trade`，原因限 1–200 字符，写入 `cancel_by=admin` 及取消元数据。E 负责管理员认证和审计归属，调用时序、审计字段和失败响应待确认。待交易商品恢复通过 `OrderItemPort.handleAdminCancellation` 由 B/A 组合适配器核验违规处置、卖家账号状态和商品状态；当前默认失败关闭，正式接口与 A/B 事务约定完成前不能恢复在售。管理员取消不包含封禁批量处理或系统通知。
 
 2026-12-13 在独立 MySQL 库通过 15 项 B/D 协作检查：下架仅关闭两笔待确认申请、保留待交易及终态、记录 `system` 来源、同事务回滚、重复调用、订单事实字段和不存在记录。该验证使用本地模拟依赖，不代表真实 B/D 联调。Vue 前端已在 `frontend/`，正式展示字段和错误码仍待团队确认。
 

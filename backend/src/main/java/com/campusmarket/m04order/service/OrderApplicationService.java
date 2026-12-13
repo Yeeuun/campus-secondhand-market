@@ -11,7 +11,6 @@ import com.campusmarket.m04order.entity.CancelBy;
 import com.campusmarket.m04order.entity.TradeOrder;
 import com.campusmarket.m04order.repository.TradeOrderRepository;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -20,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @ConditionalOnProperty(prefix = "m04.order", name = "enabled", havingValue = "true")
 public class OrderApplicationService {
-    private static final ZoneId PROJECT_ZONE = ZoneId.of("Asia/Shanghai");
     private final OrderIdentityPort identity;
     private final OrderItemPort items;
     private final TradeOrderRepository orders;
@@ -88,7 +86,7 @@ public class OrderApplicationService {
             throw new OrderConflictException("Order status changed");
         }
         items.markSold(locked.item().itemId());
-        orders.closeOtherPending(locked.item().itemId(), orderId);
+        orders.closeOtherPending(locked.item().itemId(), orderId, "同商品的其他申请已成交", now());
         return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
     }
 
@@ -122,12 +120,13 @@ public class OrderApplicationService {
             throw new OrderConflictException(exception.getMessage());
         }
         CancelBy source = actorId == order.getBuyerId() ? CancelBy.BUYER : CancelBy.SELLER;
+        String reason = cancellationReason(source, order.getStatus());
         if (order.getStatus() == OrderStatus.PENDING_TRADE
                 && !"sold".equals(locked.item().status())
                 && !"off_shelf".equals(locked.item().status())) {
             throw new OrderConflictException("Item state does not match pending trade");
         }
-        if (!orders.cancel(orderId, order.getStatus(), source)) {
+        if (!orders.cancel(orderId, order.getStatus(), source, reason, now())) {
             throw new OrderConflictException("Order status changed");
         }
         if (order.getStatus() == OrderStatus.PENDING_TRADE && "sold".equals(locked.item().status())) {
@@ -187,7 +186,8 @@ public class OrderApplicationService {
                 order.getItemPriceSnapshot(), order.getItemCoverSnapshot(), order.getBuyerId(), order.getSellerId(),
                 order.getStatus().getValue(), order.getAppointTime(), order.getAppointPlace(), order.getCreatedAt(),
                 order.getAgreedAt(), order.getBuyerConfirmedAt(), order.getSellerConfirmedAt(), order.getCompletedAt(),
-                order.getCancelBy() == null ? null : order.getCancelBy().getValue(), order.getUpdatedAt());
+                order.getCancelBy() == null ? null : order.getCancelBy().getValue(), order.getCancelReason(),
+                order.getCancelledAt(), order.getUpdatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -225,7 +225,14 @@ public class OrderApplicationService {
     }
 
     private static LocalDateTime now() {
-        return LocalDateTime.now(PROJECT_ZONE);
+        return OrderBusinessClock.now();
+    }
+
+    private static String cancellationReason(CancelBy source, OrderStatus status) {
+        String actor = source == CancelBy.BUYER ? "买家" : "卖家";
+        return status == OrderStatus.PENDING_CONFIRM
+                ? actor + "取消待确认申请"
+                : actor + "取消线下交易";
     }
 
     public static final class DuplicatePendingException extends RuntimeException {}
