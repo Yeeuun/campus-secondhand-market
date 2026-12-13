@@ -88,6 +88,29 @@ public class TradeOrderRepository {
                 com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), itemId,
                 acceptedOrderId, com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
     }
+    public boolean cancel(long orderId, com.campusmarket.m04order.entity.OrderStatus expected,
+                          com.campusmarket.m04order.entity.CancelBy source) {
+        return jdbc.update(TradeOrderJdbcSchema.CANCEL,
+                com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
+                source.getValue(), orderId, expected.getValue()) == 1;
+    }
+
+    public boolean confirmBuyer(long orderId, LocalDateTime confirmedAt) {
+        return jdbc.update(TradeOrderJdbcSchema.CONFIRM_BUYER, Timestamp.valueOf(confirmedAt),
+                orderId, com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue()) == 1;
+    }
+
+    public boolean confirmSeller(long orderId, LocalDateTime confirmedAt) {
+        return jdbc.update(TradeOrderJdbcSchema.CONFIRM_SELLER, Timestamp.valueOf(confirmedAt),
+                orderId, com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue()) == 1;
+    }
+
+    public boolean completeIfBothConfirmed(long orderId, LocalDateTime completedAt) {
+        return jdbc.update(TradeOrderJdbcSchema.COMPLETE_BOTH,
+                com.campusmarket.m04order.entity.OrderStatus.COMPLETED.getValue(),
+                Timestamp.valueOf(completedAt), orderId,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue()) == 1;
+    }
     /** One-based page and pageSize 1..100 are provisional API limits. */
     public List<TradeOrder> findByBuyerId(long buyerId, int page, int pageSize) {
         return page(TradeOrderJdbcSchema.FIND_BY_BUYER, buyerId, page, pageSize);

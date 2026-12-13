@@ -43,6 +43,15 @@ public class OrderController {
     public ApiResponse<OrderDecisionResponse> reject(@PathVariable long id) {
         return ApiResponse.ok(orders.reject(id));
     }
+    @PutMapping("/{id}/cancel")
+    public ApiResponse<OrderDecisionResponse> cancel(@PathVariable long id) {
+        return ApiResponse.ok(orders.cancel(id));
+    }
+
+    @PutMapping("/{id}/complete")
+    public ApiResponse<OrderDecisionResponse> complete(@PathVariable long id) {
+        return ApiResponse.ok(orders.complete(id));
+    }
     @GetMapping
     public ApiResponse<OrderListResponse> list(@RequestParam(defaultValue = "buyer") String role,
                                                 @RequestParam(defaultValue = "1") int page,

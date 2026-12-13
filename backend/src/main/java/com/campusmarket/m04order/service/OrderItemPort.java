@@ -8,5 +8,8 @@ public interface OrderItemPort {
     /** Called after lockById in the same transaction; B owns the item update. */
     void markSold(long itemId);
 
+    /** Restore only a sold item; B must use the caller transaction and reject a failed update. */
+    void restoreOnSaleIfSold(long itemId);
+
     record LockedItem(long itemId, long sellerId, String status) {}
 }

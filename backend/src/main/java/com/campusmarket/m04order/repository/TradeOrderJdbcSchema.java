@@ -20,7 +20,10 @@ final class TradeOrderJdbcSchema {
     static final String ACCEPT_PENDING = "UPDATE trade_order SET status = ?, agreed_at = ? WHERE id = ? AND status = ?";
     static final String REJECT_PENDING = "UPDATE trade_order SET status = ? WHERE id = ? AND status = ?";
     static final String CLOSE_OTHER_PENDING = "UPDATE trade_order SET status = ?, cancel_by = ? WHERE item_id = ? AND id <> ? AND status = ?";
-    static final String FIND_BY_ID = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ?";
+    static final String CANCEL = "UPDATE trade_order SET status = ?, cancel_by = ? WHERE id = ? AND status = ?";
+    static final String CONFIRM_BUYER = "UPDATE trade_order SET buyer_confirmed_at = ? WHERE id = ? AND status = ? AND buyer_confirmed_at IS NULL";
+    static final String CONFIRM_SELLER = "UPDATE trade_order SET seller_confirmed_at = ? WHERE id = ? AND status = ? AND seller_confirmed_at IS NULL";
+    static final String COMPLETE_BOTH = "UPDATE trade_order SET status = ?, completed_at = ? WHERE id = ? AND status = ? AND buyer_confirmed_at IS NOT NULL AND seller_confirmed_at IS NOT NULL";    static final String FIND_BY_ID = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ?";
     static final String FIND_BY_BUYER = "SELECT " + COLUMNS
             + " FROM trade_order WHERE buyer_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
     static final String COUNT_BY_BUYER = "SELECT COUNT(*) FROM trade_order WHERE buyer_id = ?";

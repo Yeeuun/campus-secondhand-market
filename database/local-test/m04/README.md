@@ -55,3 +55,17 @@ New-Item -ItemType Directory -Force backend/target/m04-decision-check | Out-Null
 ```
 
 2026-12-12 实测 30 项通过，含独立连接并发接单及商品更新后故障回滚。程序只删除本次创建的订单，并将模拟商品恢复为在售；运行前要求测试库中没有订单，避免影响既有数据。
+
+## 取消与双方确认的隔离验证
+
+`OrderLifecycleCheck.java` 复用测试专用 A/B 适配器，在独立测试库临时创建 101–107 号商品；若这些 ID 或订单数据已存在则停止。结束时仅删除本程序创建的订单和商品。按上文设置 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 并生成 classpath 后运行：
+
+```powershell
+$cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
+$all = "backend/target/classes;$cp"
+New-Item -ItemType Directory -Force backend/target/m04-lifecycle-check | Out-Null
+& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-lifecycle-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderLifecycleCheck.java
+& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-lifecycle-check;$all" OrderLifecycleCheck
+```
+
+2026-12-13 实测 48 项通过。测试中的 `X-M04-Test-User` 和商品适配器只在本地程序内；这不构成正式 A/B 模块联调。

@@ -6,6 +6,7 @@ import com.campusmarket.m04order.dto.OrderListResponse;
 import com.campusmarket.m04order.dto.OrderDecisionResponse;
 import com.campusmarket.m04order.dto.OrderSummary;
 import com.campusmarket.m04order.entity.OrderStatus;
+import com.campusmarket.m04order.entity.CancelBy;
 import com.campusmarket.m04order.entity.TradeOrder;
 import com.campusmarket.m04order.repository.TradeOrderRepository;
 import java.time.LocalDateTime;
@@ -99,6 +100,74 @@ public class OrderApplicationService {
         return new OrderDecisionResponse(orderId, OrderStatus.REJECTED.getValue());
     }
 
+    @Transactional
+    public OrderDecisionResponse cancel(long orderId) {
+        long actorId = currentUserId();
+        LockedOrder locked = lockOrderAfterItem(orderId);
+        identity.requireActiveAccount(actorId);
+        TradeOrder order = locked.order();
+        OrderParticipantRules.requireCancel(actorId, order.getBuyerId(), order.getSellerId());
+        try {
+            OrderStateRules.cancel(order.getStatus());
+        } catch (IllegalStateException exception) {
+            throw new OrderConflictException(exception.getMessage());
+        }
+        CancelBy source = actorId == order.getBuyerId() ? CancelBy.BUYER : CancelBy.SELLER;
+        if (order.getStatus() == OrderStatus.PENDING_TRADE
+                && !"sold".equals(locked.item().status())
+                && !"off_shelf".equals(locked.item().status())) {
+            throw new OrderConflictException("Item state does not match pending trade");
+        }
+        if (!orders.cancel(orderId, order.getStatus(), source)) {
+            throw new OrderConflictException("Order status changed");
+        }
+        if (order.getStatus() == OrderStatus.PENDING_TRADE && "sold".equals(locked.item().status())) {
+            items.restoreOnSaleIfSold(locked.item().itemId());
+        }
+        return new OrderDecisionResponse(orderId, OrderStatus.CANCELLED.getValue());
+    }
+
+    @Transactional
+    public OrderDecisionResponse complete(long orderId) {
+        long actorId = currentUserId();
+        LockedOrder locked = lockOrderAfterItem(orderId);
+        identity.requireActiveAccount(actorId);
+        TradeOrder order = locked.order();
+        OrderParticipantRules.requireCompleteConfirmation(actorId, order.getBuyerId(), order.getSellerId());
+        boolean buyer = actorId == order.getBuyerId();
+        if (order.getStatus() == OrderStatus.COMPLETED) {
+            // Provisional idempotent response for the participant who already confirmed.
+            if ((buyer ? order.getBuyerConfirmedAt() : order.getSellerConfirmedAt()) != null) {
+                return new OrderDecisionResponse(orderId, OrderStatus.COMPLETED.getValue());
+            }
+            throw new OrderConflictException("Order has already completed");
+        }
+        if (order.getStatus() != OrderStatus.PENDING_TRADE) {
+            throw new OrderConflictException("Order is not pending trade");
+        }
+        boolean buyerConfirmed = order.getBuyerConfirmedAt() != null;
+        boolean sellerConfirmed = order.getSellerConfirmedAt() != null;
+        LocalDateTime confirmedAt = now();
+        if (buyer && !buyerConfirmed) {
+            if (!orders.confirmBuyer(orderId, confirmedAt)) {
+                throw new OrderConflictException("Buyer confirmation changed");
+            }
+            buyerConfirmed = true;
+        } else if (!buyer && !sellerConfirmed) {
+            if (!orders.confirmSeller(orderId, confirmedAt)) {
+                throw new OrderConflictException("Seller confirmation changed");
+            }
+            sellerConfirmed = true;
+        }
+        if (buyerConfirmed && sellerConfirmed) {
+            OrderStateRules.complete(order.getStatus());
+            if (!orders.completeIfBothConfirmed(orderId, now())) {
+                throw new OrderConflictException("Order completion changed");
+            }
+            return new OrderDecisionResponse(orderId, OrderStatus.COMPLETED.getValue());
+        }
+        return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
+    }
     private LockedOrder lockOrderAfterItem(long orderId) {
         long itemId = orders.findItemIdByOrderId(orderId).orElseThrow(OrderNotFoundException::new);
         OrderItemPort.LockedItem item = items.lockById(itemId);

@@ -193,7 +193,15 @@ public final class OrderHttpCheck {
                     catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
                     return locked;
                 }
-                @Override public void markSold(long itemId) {
+                @Override public void restoreOnSaleIfSold(long itemId) {
+                    if (jdbc.update("UPDATE item SET status='on_sale' WHERE id=? AND status='sold'", itemId) != 1) {
+                        throw new OrderApplicationService.OrderConflictException("Item status changed");
+                    }
+                    var request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+                    if ("true".equals(request.getHeader("X-M04-Test-Fail-After-Restore"))) {
+                        throw new IllegalStateException("Injected test failure after item restore");
+                    }
+                }                @Override public void markSold(long itemId) {
                     if (jdbc.update("UPDATE item SET status='sold' WHERE id=? AND status='on_sale'", itemId) != 1) {
                         throw new OrderApplicationService.OrderConflictException("Item status changed");
                     }
