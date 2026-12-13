@@ -15,6 +15,11 @@ final class TradeOrderJdbcSchema {
     static final String INSERT = "INSERT INTO trade_order (item_id, buyer_id, seller_id, status, "
             + "appoint_time, appoint_place, agreed_at, buyer_confirmed_at, "
             + "seller_confirmed_at, completed_at, cancel_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    static final String FIND_ITEM_ID = "SELECT item_id FROM trade_order WHERE id = ?";
+    static final String FIND_BY_ID_FOR_UPDATE = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ? FOR UPDATE";
+    static final String ACCEPT_PENDING = "UPDATE trade_order SET status = ?, agreed_at = ? WHERE id = ? AND status = ?";
+    static final String REJECT_PENDING = "UPDATE trade_order SET status = ? WHERE id = ? AND status = ?";
+    static final String CLOSE_OTHER_PENDING = "UPDATE trade_order SET status = ?, cancel_by = ? WHERE item_id = ? AND id <> ? AND status = ?";
     static final String FIND_BY_ID = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ?";
     static final String FIND_BY_BUYER = "SELECT " + COLUMNS
             + " FROM trade_order WHERE buyer_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";

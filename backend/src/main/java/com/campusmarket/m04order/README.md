@@ -34,3 +34,9 @@
 本地 `database/local-test/m04/` 的模拟 `user/item` 表、`X-M04-Test-User` 请求头和模拟适配器只用于隔离测试，均不在正式后端运行代码或正式 migrations 中。真实 MySQL 的仓储读写检查 17 项通过；使用模拟 A/B 依赖的 HTTP/MySQL 检查 26 项通过，含商品下架与下单争锁分支。两项检查后订单表为 0 行、模拟商品保持 `on_sale`。这**不是**正式 Session 登录或真实商品服务联调。
 
 默认开关验证：不传 `m04.order.enabled` 时，用同样的 classpath 编译并运行 `StartupGateCheck.java`。预期健康检查为 200，订单 GET 为 503 `ORDER_UNAVAILABLE`；这个程序不提供模拟身份或商品适配器。
+
+## 卖家接单与拒绝
+
+`PUT /api/v1/orders/{id}/accept` 与 `/reject` 使用同一事务和锁顺序：先无锁定位订单的商品 ID，再经 B 接口锁商品行，最后锁订单行并重查。接单复核卖家、待确认状态、商品在售及预约时间；M04 更新本单，B 在同事务内标记商品已售，M04 批量将其他待确认单改为 `cancelled/system`。拒绝仅改变本单为 `rejected`。订单更新还带 `pending_confirm` 条件，防止并发状态变化被覆盖。
+
+`OrderItemPort.markSold` 必须由 B 使用与 M04 相同的数据源和事务实现，失败时抛异常以使整个事务回滚。当前真实 A/B 适配器仍缺失，默认门禁保持关闭；本地检查只用 `database/local-test/m04/` 的模拟适配器。2026-12-12 在独立 MySQL 库通过 30 项接单/拒绝 HTTP 检查；并发两笔接单记录到不同 MySQL 连接，仅一笔成功；人为在商品更新后抛异常，订单与商品均回滚。检查程序清理本次数据。

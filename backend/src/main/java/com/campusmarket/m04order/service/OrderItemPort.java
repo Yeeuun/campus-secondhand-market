@@ -5,5 +5,8 @@ public interface OrderItemPort {
     /** Locks the item row before checking current sale state; null means not found. */
     LockedItem lockById(long itemId);
 
+    /** Called after lockById in the same transaction; B owns the item update. */
+    void markSold(long itemId);
+
     record LockedItem(long itemId, long sellerId, String status) {}
 }

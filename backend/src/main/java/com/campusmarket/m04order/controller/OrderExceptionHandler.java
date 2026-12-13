@@ -44,6 +44,10 @@ public class OrderExceptionHandler {
         return response(HttpStatus.NOT_FOUND, "ITEM_NOT_FOUND", "商品不存在");
     }
 
+    @ExceptionHandler(OrderApplicationService.OrderNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> orderNotFound() {
+        return response(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "订单不存在");
+    }
     @ExceptionHandler(OrderApplicationService.OrderConflictException.class)
     public ResponseEntity<ApiResponse<Void>> conflict() {
         return response(HttpStatus.CONFLICT, "ORDER_STATE_CONFLICT", "商品状态已变化，请刷新后重试");

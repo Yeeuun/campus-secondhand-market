@@ -4,6 +4,7 @@ import com.campusmarket.common.ApiResponse;
 import com.campusmarket.m04order.dto.CreateOrderRequest;
 import com.campusmarket.m04order.dto.CreateOrderResponse;
 import com.campusmarket.m04order.dto.OrderListResponse;
+import com.campusmarket.m04order.dto.OrderDecisionResponse;
 import com.campusmarket.m04order.service.OrderApplicationService;
 import jakarta.validation.Valid;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -11,6 +12,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,6 +34,15 @@ public class OrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(orders.create(request)));
     }
 
+    @PutMapping("/{id}/accept")
+    public ApiResponse<OrderDecisionResponse> accept(@PathVariable long id) {
+        return ApiResponse.ok(orders.accept(id));
+    }
+
+    @PutMapping("/{id}/reject")
+    public ApiResponse<OrderDecisionResponse> reject(@PathVariable long id) {
+        return ApiResponse.ok(orders.reject(id));
+    }
     @GetMapping
     public ApiResponse<OrderListResponse> list(@RequestParam(defaultValue = "buyer") String role,
                                                 @RequestParam(defaultValue = "1") int page,

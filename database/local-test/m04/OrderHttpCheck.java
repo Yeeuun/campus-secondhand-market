@@ -156,6 +156,9 @@ public final class OrderHttpCheck {
 
     private record Response(int status, JsonNode json) {}
 
+    public static final java.util.concurrent.ConcurrentMap<String, Long> CONNECTION_IDS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     @Configuration(proxyBeanMethods = false)
     public static class MockDependencies {
         @Bean OrderIdentityPort orderIdentityPort(JdbcTemplate jdbc) {
@@ -175,10 +178,31 @@ public final class OrderHttpCheck {
             };
         }
         @Bean OrderItemPort orderItemPort(JdbcTemplate jdbc) {
-            return itemId -> jdbc.query("SELECT id, seller_id, status FROM item WHERE id=? FOR UPDATE",
-                    (rs, row) -> new OrderItemPort.LockedItem(rs.getLong("id"),
-                            rs.getLong("seller_id"), rs.getString("status")), itemId)
-                    .stream().findFirst().orElse(null);
+            return new OrderItemPort() {
+                @Override public LockedItem lockById(long itemId) {
+                    var request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+                    String tag = request.getHeader("X-M04-Test-Connection-Tag");
+                    if (tag != null) {
+                        CONNECTION_IDS.put(tag, jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class));
+                    }
+                    LockedItem locked = jdbc.query("SELECT id, seller_id, status FROM item WHERE id=? FOR UPDATE",
+                            (rs, row) -> new LockedItem(rs.getLong("id"),
+                                    rs.getLong("seller_id"), rs.getString("status")), itemId)
+                            .stream().findFirst().orElse(null);
+                    if (tag != null) try { Thread.sleep(200); }
+                    catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+                    return locked;
+                }
+                @Override public void markSold(long itemId) {
+                    if (jdbc.update("UPDATE item SET status='sold' WHERE id=? AND status='on_sale'", itemId) != 1) {
+                        throw new OrderApplicationService.OrderConflictException("Item status changed");
+                    }
+                    var request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+                    if ("true".equals(request.getHeader("X-M04-Test-Fail-After-Sell"))) {
+                        throw new IllegalStateException("Injected test failure after item update");
+                    }
+                }
+            };
         }
     }
 }

@@ -58,6 +58,36 @@ public class TradeOrderRepository {
         return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID, rowMapper, id).stream().findFirst();
     }
 
+    /** Unlocked locator only; caller must lock the item, then reload the order FOR UPDATE. */
+    public Optional<Long> findItemIdByOrderId(long orderId) {
+        return jdbc.query(TradeOrderJdbcSchema.FIND_ITEM_ID,
+                (rs, row) -> rs.getLong("item_id"), orderId).stream().findFirst();
+    }
+
+    public Optional<TradeOrder> findByIdForUpdate(long orderId) {
+        return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID_FOR_UPDATE,
+                rowMapper, orderId).stream().findFirst();
+    }
+
+    public boolean acceptPending(long orderId, LocalDateTime agreedAt) {
+        return jdbc.update(TradeOrderJdbcSchema.ACCEPT_PENDING,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue(),
+                Timestamp.valueOf(agreedAt), orderId,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue()) == 1;
+    }
+
+    public boolean rejectPending(long orderId) {
+        return jdbc.update(TradeOrderJdbcSchema.REJECT_PENDING,
+                com.campusmarket.m04order.entity.OrderStatus.REJECTED.getValue(), orderId,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue()) == 1;
+    }
+
+    public int closeOtherPending(long itemId, long acceptedOrderId) {
+        return jdbc.update(TradeOrderJdbcSchema.CLOSE_OTHER_PENDING,
+                com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
+                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), itemId,
+                acceptedOrderId, com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+    }
     /** One-based page and pageSize 1..100 are provisional API limits. */
     public List<TradeOrder> findByBuyerId(long buyerId, int page, int pageSize) {
         return page(TradeOrderJdbcSchema.FIND_BY_BUYER, buyerId, page, pageSize);

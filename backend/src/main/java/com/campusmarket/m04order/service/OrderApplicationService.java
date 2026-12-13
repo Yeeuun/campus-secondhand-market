@@ -3,6 +3,7 @@ package com.campusmarket.m04order.service;
 import com.campusmarket.m04order.dto.CreateOrderRequest;
 import com.campusmarket.m04order.dto.CreateOrderResponse;
 import com.campusmarket.m04order.dto.OrderListResponse;
+import com.campusmarket.m04order.dto.OrderDecisionResponse;
 import com.campusmarket.m04order.dto.OrderSummary;
 import com.campusmarket.m04order.entity.OrderStatus;
 import com.campusmarket.m04order.entity.TradeOrder;
@@ -57,6 +58,61 @@ public class OrderApplicationService {
         return new CreateOrderResponse(orderId, OrderStatus.PENDING_CONFIRM.getValue());
     }
 
+    @Transactional
+    public OrderDecisionResponse accept(long orderId) {
+        long sellerId = currentUserId();
+        LockedOrder locked = lockOrderAfterItem(orderId);
+        identity.requireActiveAccount(sellerId);
+        OrderParticipantRules.requireAccept(sellerId, locked.order().getSellerId());
+        if (!"on_sale".equals(locked.item().status())) {
+            throw new OrderConflictException("Item is not on sale");
+        }
+        LocalDateTime acceptedAt = now();
+        try {
+            OrderStateRules.accept(locked.order().getStatus());
+            OrderAppointmentRules.validateForAcceptance(locked.order().getAppointTime(), acceptedAt);
+        } catch (IllegalStateException exception) {
+            throw new OrderConflictException(exception.getMessage());
+        }
+        if (!orders.acceptPending(orderId, acceptedAt)) {
+            throw new OrderConflictException("Order status changed");
+        }
+        items.markSold(locked.item().itemId());
+        orders.closeOtherPending(locked.item().itemId(), orderId);
+        return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
+    }
+
+    @Transactional
+    public OrderDecisionResponse reject(long orderId) {
+        long sellerId = currentUserId();
+        LockedOrder locked = lockOrderAfterItem(orderId);
+        identity.requireActiveAccount(sellerId);
+        OrderParticipantRules.requireReject(sellerId, locked.order().getSellerId());
+        try {
+            OrderStateRules.reject(locked.order().getStatus());
+        } catch (IllegalStateException exception) {
+            throw new OrderConflictException(exception.getMessage());
+        }
+        if (!orders.rejectPending(orderId)) {
+            throw new OrderConflictException("Order status changed");
+        }
+        return new OrderDecisionResponse(orderId, OrderStatus.REJECTED.getValue());
+    }
+
+    private LockedOrder lockOrderAfterItem(long orderId) {
+        long itemId = orders.findItemIdByOrderId(orderId).orElseThrow(OrderNotFoundException::new);
+        OrderItemPort.LockedItem item = items.lockById(itemId);
+        if (item == null) {
+            throw new OrderConflictException("Order item disappeared");
+        }
+        TradeOrder order = orders.findByIdForUpdate(orderId).orElseThrow(OrderNotFoundException::new);
+        if (!order.getItemId().equals(item.itemId()) || !order.getSellerId().equals(item.sellerId())) {
+            throw new OrderConflictException("Order item or seller changed");
+        }
+        return new LockedOrder(item, order);
+    }
+
+    private record LockedOrder(OrderItemPort.LockedItem item, TradeOrder order) {}
     @Transactional(readOnly = true)
     public OrderListResponse list(String role, int page, int pageSize) {
         long userId = currentUserId();
@@ -96,6 +152,7 @@ public class OrderApplicationService {
     }
 
     public static final class OrderItemNotFoundException extends RuntimeException {}
+    public static final class OrderNotFoundException extends RuntimeException {}
     public static final class SelfPurchaseException extends RuntimeException {}
     public static final class AccountInactiveException extends RuntimeException {}
     public static final class OrderConflictException extends RuntimeException {

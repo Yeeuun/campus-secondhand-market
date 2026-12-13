@@ -41,3 +41,17 @@ New-Item -ItemType Directory -Force backend/target/m04-http-check | Out-Null
 程序只允许连接本机 `campus_market_m04_dev`，使用随机 HTTP 端口；结束时删除**本次创建**的订单并恢复模拟商品状态。运行前测试库应保持本目录脚本创建的模拟数据，不要在共享库运行。2026-12-12 实测 26 项 HTTP/MySQL 检查通过，清理后订单 0 行、商品 `on_sale`。
 
 正式接入待确认：A 提供 Session 身份和账号状态方法，B 提供同数据源事务内的商品行锁与状态/归属方法；目前生产后端缺少这两个接口的实现，M04 订单路由默认关闭；显式开启而没有正式适配器时启动失败。`ITEM_NOT_FOUND`（404）与 `SELF_PURCHASE_FORBIDDEN`（403）为 M04 暂定错误码，需团队确认。
+
+## 接单与拒绝的隔离验证
+
+`OrderDecisionCheck.java` 复用 `OrderHttpCheck.MockDependencies` 的测试专用 A/B 适配器。按上文配置独立库的三个环境变量、编译后端并生成 classpath 后，运行：
+
+```powershell
+$cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
+$all = "backend/target/classes;$cp"
+New-Item -ItemType Directory -Force backend/target/m04-decision-check | Out-Null
+& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-decision-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderDecisionCheck.java
+& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-decision-check;$all" OrderDecisionCheck
+```
+
+2026-12-12 实测 30 项通过，含独立连接并发接单及商品更新后故障回滚。程序只删除本次创建的订单，并将模拟商品恢复为在售；运行前要求测试库中没有订单，避免影响既有数据。
