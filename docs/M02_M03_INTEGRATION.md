@@ -1,6 +1,6 @@
 # M02 商品与 M03 检索收藏集成说明
 
-本说明对应 `lyj` 分支。M02/M03 只读写 `item`、`item_image`、`favorite`；身份、分类、订单、评价、会话和管理员流程通过各模块 Service 契约协作，不直接访问其他模块的表或 Repository。后端为 Java 17、Spring Boot、Spring JDBC/JdbcTemplate、MySQL 8；前端为 Vue 3、Vite、Vue Router、Axios、Tailwind（CDN）。
+本说明最初记录 `lyj` 分支的 M02/M03 契约。最新页面已迁入 `frontend/src/views/items/` 和 `frontend/src/components/items/`，使用 scoped CSS；集成分支实际接入以 `docs/INTEGRATION_AB.md` 为准。M02/M03 只读写 `item`、`item_image`、`favorite`；身份、分类、订单、评价、会话和管理员流程通过各模块 Service 契约协作，不直接访问其他模块的表或 Repository。后端为 Java 17、Spring Boot、Spring JDBC/JdbcTemplate、MySQL 8；前端使用 Vue 3、Vite、Vue Router、Axios，不需要 Tailwind。
 
 ## 用户 REST API
 
@@ -59,7 +59,7 @@ class M04ItemAdapter implements OrderClosePort {
 
 ## 数据库与配置
 
-- 迁移：`database/migrations/V001__m02_m03_item.sql`，只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，不建物理外键（`seller_id`、`category_id` 为逻辑引用）。回滚：`DROP TABLE favorite; DROP TABLE item_image; DROP TABLE item;`。
+- 迁移：`database/migrations/drafts/V003__m02_m03_item.sql`。放在 `drafts/` 是因为正式迁移编号尚未统一；A 也有 V003 草案，因此该版本号仍须全组协调。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，不建物理外键（`seller_id`、`category_id` 为逻辑引用）。回滚语句只可用于新建的隔离测试库，不得用于已有数据库。
 - 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
 - 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
 - 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。
@@ -67,9 +67,35 @@ class M04ItemAdapter implements OrderClosePort {
 
 ## 前端接入
 
-`frontend/` 为 B 自有的预览工程（团队骨架原本无前端）：`src/views` 五个页面（检索列表、详情、发布、我的发布、收藏），`src/api` 封装上述接口，`src/components/ImageUploader.vue` 处理多图上传。Vite 代理 `/api`、`/uploads` 到 `http://localhost:8080`，与团队 `INTEGRATION.md` 一致。
+联调期前端骨架由 A 统一维护。B 只提交业务片段，不修改 A 的 `src/api/m01`、`router`、`App.vue`、`main.js`、`package.json`、`vite.config.js`：
 
-分类（E）与当前用户（A）两个只读接口由 `vite.config.js` 内置中间件 mock，仅用于本模块预览；A/E 就绪后删除该中间件即可。`npm install` 后 `npm run dev`，默认 5173。
+| B 文件 | 说明 |
+|---|---|
+| `frontend/src/api/m02/index.js` | 复用 `../m01/http.js`（自动带 Cookie 与 `X-CSRF-TOKEN`），统一取 `data.data` |
+| `frontend/src/views/items/{ItemList,ItemDetail,ItemPublish,MyItems,Favorites}.vue` | 检索列表、详情、发布/编辑、我的发布、收藏 |
+| `frontend/src/components/items/{ItemCard,ImageUploader}.vue` | 商品卡片、多图上传 |
+| `frontend/src/utils/items.js` | 商品状态与成色字典（`STATUS_CLASS` 为语义类名） |
+
+A 只需在路由表挂 5 条（`/publish` 必须排在 `/:id` 之前）：
+
+```js
+{ path: '/items', component: () => import('./views/items/ItemList.vue') },
+{ path: '/items/publish', component: () => import('./views/items/ItemPublish.vue') },
+{ path: '/items/:id', component: () => import('./views/items/ItemDetail.vue') },
+{ path: '/me/items', component: () => import('./views/items/MyItems.vue') },
+{ path: '/me/favorites', component: () => import('./views/items/Favorites.vue') },
+```
+
+### 给 A 的联调申请单（以当前集成分支为准）
+
+1. **样式依赖：无**。5 个页面与 2 个组件均使用自包含 `<style scoped>`，不依赖 Tailwind 或任何 UI 库；A 的 package 文件保持原有 Vue/Vite 版本。
+2. **CSRF 覆盖**：`POST /items`、`PUT /items/{id}`、`PUT /items/{id}/status`、`POST /favorites`、`DELETE /favorites`、`POST /uploads` 由 A 的 CSRF 过滤器和 `frontend/src/api/m01/http.js` 统一处理；B 的 `src/api/m02/index.js` 直接复用该 Axios 实例，不再保留独立 `src/api/http.js`。
+3. **上传返回结构**：`POST /uploads` 返回 `{code:'OK', data:{url:'/uploads/...'}}`。B 的 `uploadImage` 返回 `r.data.data.url`；集成上传入口按 `usage=avatar|item|review` 分发并保留对应业务校验。
+4. **当前用户**：B 详情页调用 A 的 `getMe({ silent: true })` 判断卖家身份，字段兼容 `userId` 或 `id`；卖家链接使用 `/profiles/{userId}`。
+5. **已售可见性**：联调分支同时接入 A/M05 的合法会话参与者查询。V1.4 卖家自主下架详情权限仍需 B 按 `offShelfSource` 区分实现；管理员违规下架不能使用会话关系授权，见 `docs/INTEGRATION_AB.md`。
+6. **封禁联动缺口（V1.4 FR-P1-08-04）**：卖家封禁要求下架名下在售与待交易中的已售商品。C 需提供待交易商品 ID 查询；B 负责调用同一商品状态服务下架，E 负责封禁审批及审计，避免误伤已完成订单。
+
+最新 B 交付中的 `_zc_backend.zip` 未被代码或启动配置引用。本次未打开、解压或执行该压缩包，也不依赖它运行；因其内容无法审计，集成版本不应携带该二进制。请 B 通过可审查的源码提交说明其用途或替代它。
 
 ## 已验证与边界
 

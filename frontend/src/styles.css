@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-@layer base { html { font-family: Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; } body { margin:0; min-width:320px; background:#f6f7fb;color:#0f172a;-webkit-font-smoothing:antialiased; } }
-@layer components { .badge-on_sale{background:#ecfdf5;color:#059669;border:1px solid #a7f3d0}.badge-sold{background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe}.badge-off_shelf{background:#fef2f2;color:#dc2626;border:1px solid #fecaca}.page-enter{animation:page-enter .35s ease-out both}.nav-pill{padding:.375rem 1rem;border-radius:9999px;font-size:.8125rem;font-weight:500;color:#475569;transition:all .2s}.nav-pill:hover{color:#0f172a;background:rgba(255,255,255,.65)}.nav-pill-active{background:#fff;color:#4338ca;font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08)} }
-@keyframes page-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+html { font-family: Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+body { margin: 0; min-width: 320px; background: #f6f7fb; color: #0f172a; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+button, input, textarea, select { font: inherit; }
+a { color: inherit; }

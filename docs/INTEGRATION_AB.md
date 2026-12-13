@@ -5,15 +5,16 @@
 ## 身份与请求
 
 - B 的 `com.campusmarket.m02item.support.CurrentUser` 委托 `CurrentUserService`。用户 ID、实时角色和账号状态以 A 数据库查询为准，不采信请求参数或旧 Session role。
-- A 的 Axios 客户端是唯一认证请求封装。B 的 `src/api/http.js` 只解包 `{code,message,data}`，Cookie、CSRF、401/403 处理沿用 A；CSRF 不从页面 meta 或 localStorage 读取。
+- A 的 Axios 客户端 `frontend/src/api/m01/http.js` 是唯一认证请求封装。B 的 `frontend/src/api/m02/index.js` 直接复用它并解包 `{code,message,data}`；Cookie、CSRF、401/403 处理沿用 A，不从页面 meta 或 localStorage 读取 CSRF。
 - `m02.dev-auth` 在团队 `application.yml` 明确为 `false`。Vite 配置没有 debug header、身份模拟中间件或 mock 用户。
+- B 最新页面位于 `frontend/src/views/items/`、`src/components/items/`，API 位于 `src/api/m02/`；页面自带 scoped CSS，沿用 A 的 `package.json` 与 `package-lock.json`，不引入 Tailwind。
 - 前端统一 `127.0.0.1:5173`，代理 `/api`、`/uploads` 到 `127.0.0.1:8080`。
 
 ## A/B Java 边界
 
-- `ItemService` 实现 A 的 `ItemMessagingQuery`，其 `find` 与 `lock` 读取 B 自有商品行；`lock` 使用与商品状态修改相同的 `SELECT ... FOR UPDATE`。
+- `integration.ab.M02ItemMessagingAdapter` 实现 A 的 `ItemMessagingQuery`，其 `find` 与 `lock` 读取 B `ItemRepository` 的真实商品行；`lock` 使用 `findByIdForUpdate`，与 B 商品状态修改锁定同一商品行。
 - `M01ToM02Adapters.ProfileItems` 通过 `ItemService.listBySeller` 为 A 公开主页提供真实在售／已售商品卡片；`SellerProfileAdapter` 通过 A `UserDirectoryService` 提供 B 商品详情中的头像和昵称。
-- `MessageItemAccessAdapter` 仅向 B 返回指定商品是否存在 A/M05 合法会话参与者。B 对 `sold` 详情可叠加此权限；不会放宽为全部登录用户。`off_shelf` 仍按原有限制（卖家、关联订单用户、管理员）处理。
+- `MessageItemAccessAdapter` 仅向 B 返回指定商品是否存在 A/M05 会话参与者。B 当前只将此权限用于 `sold` 商品；不会放宽为所有登录用户。当前 B 对 `off_shelf` 仍只按卖家、关联订单用户、管理员判断，V1.4 的卖家自主下架历史会话参与者访问及管理员违规下架排除规则尚待 B 实现。
 - B 的 `ConversationPort.markReadOnlyByItem` 接入适配器不写入永久只读状态；M05 在普通发消息时重新读取商品和账号状态，确保下架／封禁由服务端即时限制。内部合法 `system_notice` 规则保持 A 的实现。
 
 ## 上传统一入口
@@ -29,6 +30,6 @@
 
 ## 数据迁移与后续验收
 
-B `database/migrations/V001__m02_m03_item.sql` 与 A 的 M01 V001 草案编号冲突；A 的 V001–V005 仍为草案。联调库建议使用 `campus_market_ab_dev`，由团队先冻结统一版本号并按 A 用户表先、B 商品表后的依赖顺序执行；本次不运行 SQL。
+B 的 `7676c1a` 将商品迁移移入 `database/migrations/drafts/V003__m02_m03_item.sql`，与 A 的 V003 草案仍有编号冲突；A 的 V001–V005 仍为草案。联调库建议使用 `campus_market_ab_dev`，由团队先冻结统一版本号并按依赖顺序执行；本次不运行 SQL。B 同提交新增 `_zc_backend.zip`，代码和配置均未引用；本次未查看其内容，集成和启动不依赖它。
 
 下一阶段需用隔离 MySQL 数据验证真实登录、商品详情访问、咨询、卖家状态变化、A 公开主页商品、上传三种 usage，以及 C 订单／D 评价／E 分类与管理员权限。编译或页面构建通过不等于跨模块验收通过。

@@ -1,11 +1,13 @@
--- 版本：V001
+-- 版本：V003（drafts 内的临时编号，非全组冻结编号；待全组统一后再定版）
+-- 编号依据：drafts 中 V001 已被 M01（A）占用、V002 已被 M05（A）占用，本文件顺延取 V003
 -- 所属模块：M02 商品（B）、M03 检索与收藏（B）
 -- 用途：创建 item、item_image、favorite 三张表，仅供 M02/M03 使用。
 -- 边界：category 由 M08（E）维护、user 由 M01（A）维护，本脚本不建表、不建物理外键，
 --       跨模块只通过 Service 契约调用，因此 seller_id / category_id 仅作逻辑引用。
 -- 执行：连接 campus_market 后手动按版本顺序执行；已共享的迁移不得回写。
 -- 回滚：DROP TABLE favorite; DROP TABLE item_image; DROP TABLE item;
--- 字段依据：SRS V1.0 §5.2（商品三态、成色 1~4、描述不超过 1000 字）
+-- 字段依据：SRS V1.3 §5.2（商品三态、成色 1~4、描述不超过 1000 字）；
+--           off_shelf_source / reject_reason 支撑 BR-P1-02-03「卖家可查看下架原因」
 
 CREATE TABLE IF NOT EXISTS item (
   id               BIGINT        NOT NULL AUTO_INCREMENT,

@@ -1,11 +1,11 @@
 # CampusMarket 前端
 
-本目录整合 A（M01/M05）与 B（M02/M03）页面，使用 Vue 3、Vite、Vue Router、Axios 和 Tailwind。登录、个人中心、公开主页、站内消息及订单页面沿用 A 的认证外壳；商品列表、详情、发布、我的发布和收藏保留 B 的业务页面。
+本目录整合 A（M01/M05）与 B（M02/M03）页面，使用 Vue 3、Vite、Vue Router 和 Axios。登录、个人中心、公开主页、站内消息及订单待接入入口沿用 A 的认证外壳；商品列表、详情、发布、我的发布和收藏保留 B 的独立 scoped 样式业务页面。
 
 ## 本地启动
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
 

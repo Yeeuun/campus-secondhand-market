@@ -4,7 +4,7 @@ export const STATUS_TEXT = {
   off_shelf: '已下架'
 }
 
-/** 成色码严格对齐 SRS V1.0：1 全新、2 几乎全新、3 轻微使用痕迹、4 明显使用痕迹 */
+/** 成色码严格对齐 SRS V1.3：1 全新、2 几乎全新、3 轻微使用痕迹、4 明显使用痕迹 */
 export const CONDITION_OPTIONS = [
   { value: 1, label: '全新' },
   { value: 2, label: '几乎全新' },
@@ -23,8 +23,9 @@ export function conditionText(code) {
   return CONDITION_TEXT[code] || '—'
 }
 
+/** 语义类名，由各页面的 scoped 样式定义，不依赖 Tailwind */
 export const STATUS_CLASS = {
-  on_sale: 'badge-on_sale',
+  on_sale: 'badge-on-sale',
   sold: 'badge-sold',
-  off_shelf: 'badge-off_shelf'
+  off_shelf: 'badge-off-shelf'
 }
