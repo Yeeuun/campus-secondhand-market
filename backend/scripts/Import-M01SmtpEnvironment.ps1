@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 if (-not $env:CAMPUSMARKET_SMTP_USERNAME -or -not $env:CAMPUSMARKET_SMTP_AUTH_CODE) {
     $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'target/m01-smtp.dpapi'
     if (-not (Test-Path -LiteralPath $path)) { throw '请先在本机运行 Configure-M01Smtp.ps1；不要发送凭据到聊天。' }

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'Import-M01SmtpEnvironment.ps1')
 $previous = $env:M01_SMTP_CONNECTION_TEST
 $env:M01_SMTP_CONNECTION_TEST = 'true'

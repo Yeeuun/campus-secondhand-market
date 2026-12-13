@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $m01Backend = Split-Path -Parent $PSScriptRoot
 $account = Read-Host 'SMTP 邮箱地址（From 使用相同地址）'
 if ($account -notmatch '^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$') { throw '请输入单个合法邮箱地址' }

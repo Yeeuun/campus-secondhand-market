@@ -2,7 +2,11 @@
 
 ## SMTP 配置与模式切换
 
-在仓库根目录的 PowerShell 7 中执行 `./backend/scripts/Configure-M01Smtp.ps1`，在提示中输入发件邮箱和**新的**授权码（Read-Host -AsSecureString 隐藏输入）。不把授权码写成命令参数或发送到聊天。脚本将邮箱与授权码一起用当前 Windows 用户 DPAPI 加密保存到已忽略的 backend/target/m01-smtp.dpapi，不写明文配置；清理 target 后须重新配置。此前在聊天中出现的授权码不使用，应在邮箱侧撤销。
+支持 Windows PowerShell 5.1 和 Windows 上的 PowerShell 7，无需安装新版。在仓库根目录执行 `./backend/scripts/Configure-M01Smtp.ps1`，在提示中输入发件邮箱和**新的**授权码（Read-Host -AsSecureString 隐藏输入）。不把授权码写成命令参数或发送到聊天。脚本将邮箱与授权码一起用当前 Windows 用户 DPAPI 加密保存到已忽略的 backend/target/m01-smtp.dpapi，不写明文配置；清理 target 后须重新配置。此前在聊天中出现的授权码不使用，应在邮箱侧撤销。
+
+backend/scripts 下含中文的 ps1 文件必须保持 **UTF-8 with BOM**。Windows PowerShell 5.1 会把无 BOM 的 UTF-8 脚本按系统代码页解码，可能将中文标点误读成语法符号。脚本中的 ::new()、Read-Host -AsSecureString、RandomNumberGenerator.Create/GetBytes、DPAPI 和 Get-Content -Raw 均支持 5.1，不要求 PowerShell 7。兼容性验证脚本见 backend/tests/Test-PowerShellCompatibility.ps1；它在独立目录使用合成数据和替身命令，不连接实际数据库、SMTP 或启动后端，不读取现有凭据。
+
+已在 Windows PowerShell 5.1.26100.9711、PowerShell 7.6.9 实际通过全部 scripts 的语法检查，以及合成 SMTP／MySQL DPAPI 配置导入、HMAC 生成／导入、Mock／SMTP 启动参数及连接测试脚本调用检查。验证不会改变执行策略或安装软件；真实 SMTP 认证及收件仍需使用者配置后确认。
 
 配置完成后可执行 `./backend/scripts/Test-M01SmtpConnection.ps1`：仅检查 SSL/TLS 连接与身份认证，不发送邮件。启动真实 MySQL＋SMTP：`./backend/scripts/Start-M01Dev.ps1 -MailMode Smtp`；独立 Mock：同一命令使用 `-MailMode Mock`（默认）。切换前先停止原 8080 后端，保留前端。SMTP 开启时必须关闭 Mock，同时开启会拒绝启动；SMTP 失败只返回 503 MAIL_UNAVAILABLE，不降级。
 
