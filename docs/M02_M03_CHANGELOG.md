@@ -99,6 +99,21 @@
 
 回滚：`git revert` 本次提交。
 
+## 2026-12-13 对接 C 的快照字段、恢复在售校验与回归脚本
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemTradePort.java` | `ItemSnapshot` 增加 `coverUrl` | C 要求订单快照带商品封面 | C 的适配器需读取新字段；其余字段与顺序未变 |
+| `m02item/repository/ItemImageRepository.java` | 新增 `findCoverUrl(itemId)`，优先 `is_cover=1` 再按 `sort_no` | 同上 | 仅 B |
+| `m02item/service/ItemService.java` | `lockById` 返回封面；`restoreOnSaleIfSold` 增加卖家账号有效性与商品可上架校验，不满足时转下架并通知下游 | V1.4 4.4.4：账号失效或信息不全的商品不应恢复在售 | 仅 B；账号失效写 `source=admin`，信息不全写 `source=seller` |
+| `m02item/service/AccountStatusPort.java` | 新增，`isActive(userId)` | 账号状态由 A 维护，B 不读 `user` 表 | A 需提供适配 Bean；未提供或查询失败时按有效处理 |
+| `database/migrations/drafts/V006__m02_m03_item.sql` | 时间字段统一 `DATETIME(6)`；头部版本号修正为 V006 | 与 A 的迁移精度一致 | 无功能变化 |
+| `scripts/m02_m03_regression.ps1` | 新增回归脚本，参数化 Session Cookie 与 CSRF Token，不实现登录、不保存口令 | 联调库就绪后可直接执行 | 仅新增；文件需保存为 UTF-8 with BOM 供 PowerShell 5 解析中文 |
+
+验证：JDK 17 编译通过；脚本通过 PowerShell 语法检查。恢复在售的 4 条用例（TC-P1-02-032~035）待联调库就绪后执行。
+
+回滚：`git revert` 本次提交；移除 `AccountStatusPort` 注入即可回到原恢复逻辑。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |
