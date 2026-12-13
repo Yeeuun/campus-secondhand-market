@@ -20,7 +20,7 @@
 
 ## 模块接入条件
 
-- **A 身份与账号**：实现 `OrderIdentityPort.currentUserId()` 和 `requireActiveAccount(userId)`，身份来自服务端 Session，账号状态在写请求中复查。需确定 Cookie、登录失效、CSRF token 来源和请求头名称；前端 `src/api/http.js` 已预留 `setCsrfHeader`，尚未接入正式方案。正式代码不得解析 `X-M04-Test-User` 或 `m04TestUser`。
+- **A 身份与账号**：`M01OrderIdentityAdapter` 已将 `OrderIdentityPort.currentUserId()` 和 `requireActiveAccount(userId)` 接到服务端 Session 与实时账号状态；订单前端 `src/api/orders.js` 复用 `src/api/m01/http.js`，由 A 的客户端统一携带 Cookie 与 `X-CSRF-TOKEN`。正式代码不得解析 `X-M04-Test-User` 或 `m04TestUser`。
 - **A 会话（V1.4 下单前置）**：正式集成需提供 `OrderConversationPort.hasConversation(long itemId, long buyerId, long sellerId)`，在创建订单原事务内只读判断指定商品、当前买家与锁定商品所得真实卖家之间是否已有合法会话；不得创建会话、消息或其他副作用，也不要求已发普通消息或卖家回复。会话有效性、参与人及商品关联语义、读取一致性、同事务/数据源和锁顺序由 A/C 确认；查询异常须传播并回滚，不能失败放行。缺少正式 Bean 时显式启用 M04 必须启动失败，不能使用测试适配器。商品和账号校验、预约复核及重复申请检查之后，写订单和发送 `ORDER_CREATED` 之前执行此校验；不存在时返回 409 `ORDER_CONVERSATION_REQUIRED`。商品咨询入口由统一集成接入，当前未实现正式 A 适配器。
 - V1.4 阶段验证：隔离会话 HTTP/MySQL 检查 23 项、订单快照和重复申请回归 28 项通过；2026-12-13 按 `ymz` 锁文件执行 `npm ci` 后，前端测试 4 项和生产构建通过，实际 Vite 版本为 8.4.2。隔离测试使用内存会话记录，不能证明正式 A 会话或 Session/CSRF 联调通过。
 - **B 商品**：实现 `OrderItemPort.lockById`（锁内返回 itemId、sellerId、status、title、BigDecimal price、cover）、`markSold`、`restoreOnSaleIfSold`，与 M04 共用 DataSource 和事务。所有写操作按先锁商品、后锁订单执行；接单时将 `on_sale` 改为 `sold`，普通待交易取消只在商品仍为 `sold` 时恢复 `on_sale`，已下架商品保持 `off_shelf`。B 下架时由 B 持有商品锁及事务，更新 `off_shelf` 后调用 `OrderModuleCollaborationService.closePendingForOffShelf(itemId)`，同事务关闭待确认申请。管理员取消待交易订单时，B/A 组合适配器还须实现 `OrderItemPort.handleAdminCancellation(lockedItem)`：锁内检查商品状态、违规/审核处置及卖家在 A 中的账号状态；结果只能是明确恢复 `on_sale` 或保持不可售，缺少该适配器时默认失败关闭。M04 不直接改 B 表。
