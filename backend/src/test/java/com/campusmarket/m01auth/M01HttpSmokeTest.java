@@ -12,12 +12,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
 import static org.assertj.core.api.Assertions.*;
 
 /** Real embedded Tomcat and HTTP cookie jar, H2 database, real local-file Mock delivery. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
         "server.address=127.0.0.1", "spring.datasource.url=jdbc:h2:mem:m01http;MODE=MySQL;DB_CLOSE_DELAY=-1"})
 @ActiveProfiles("test")
+@ContextConfiguration(initializers = H2OnlyTestDatabaseGuard.class)
 class M01HttpSmokeTest {
     @LocalServerPort int port;
     @Autowired ObjectMapper json;
