@@ -13,13 +13,13 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /**
  * M02/M03 的异常适配，只作用于本模块的 Controller（basePackages 限定），
  * 不覆盖 com.campusmarket.common.GlobalExceptionHandler 对其他模块的默认行为。
  */
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)
 @RestControllerAdvice(basePackages = {"com.campusmarket.m02item", "com.campusmarket.m03search"})
 public class ModuleExceptionHandler {
 
@@ -41,14 +41,9 @@ public class ModuleExceptionHandler {
                 .body(ApiResponse.error(ErrorCode.INVALID_INPUT.name(), message));
     }
 
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiResponse<Void>> handleUploadSize(MaxUploadSizeExceededException exception) {
-        return ResponseEntity.badRequest()
-                .body(ApiResponse.error(ErrorCode.INVALID_IMAGE.name(), "单张图片不得超过 5MB"));
-    }
-
     @ExceptionHandler({
             MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class,
             MethodArgumentTypeMismatchException.class,
             HttpMessageNotReadableException.class
     })

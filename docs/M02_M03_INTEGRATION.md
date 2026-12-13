@@ -73,4 +73,6 @@ class M04ItemAdapter implements OrderClosePort {
 
 2026-12-13 在本机以真实 MySQL、真实 HTTP 验证：发布返回 `on_sale/pending`；列表组合筛选与分页；卖家下架/上架；他人访问已下架详情 403；无 Session 401；收藏增删与列表（经 M02 契约组装）；1.6MB 图片上传成功、非法格式 400；参数校验 400；商品不存在 404；迁移在空库建表成功且 seed 可重复执行。
 
-这些验证使用 `m02.dev-auth` 模拟登录态，**不代表**与 A/C/D/E 的正式联调成功；订单、评价、分类、审核链路需各模块实现对应契约后再验。异常处理由 `ModuleExceptionHandler` 以 `basePackages` 限定在 M02/M03，不覆盖团队 `GlobalExceptionHandler` 对其他模块的行为。
+这些验证使用 `m02.dev-auth` 模拟登录态，**不代表**与 A/C/D/E 的正式联调成功；订单、评价、分类、审核链路需各模块实现对应契约后再验。异常处理：`ModuleExceptionHandler` 以 `basePackages` 限定在 M02/M03，不覆盖团队 `GlobalExceptionHandler` 对其他模块的行为；另设全局 `UploadExceptionHandler` 专管 multipart 异常（解析先于 Controller，模块级 Advice 接不到），只影响上传类请求。
+
+测试用例与执行记录见 `docs/M02_M03_TEST_CASES.md`（已执行 44 项全部通过，待联调 7 项）。
