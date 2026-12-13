@@ -1,0 +1,80 @@
+# M02 商品与 M03 检索收藏集成说明
+
+本说明对应 `lyj` 分支。M02/M03 只读写 `item`、`item_image`、`favorite`；身份、分类、订单、评价、会话和管理员流程通过各模块 Service 契约协作，不直接访问其他模块的表或 Repository。后端为 Java 17、Spring Boot、Spring JDBC/JdbcTemplate、MySQL 8；前端为 Vue 3、Vite、Vue Router、Axios、Tailwind（CDN）。
+
+## 用户 REST API
+
+路径均以 `/api/v1` 开头，响应统一为 `{code,message,data}`。操作人只从服务端 Session 读取，请求体不接收可信 `userId`。
+
+| 方法与路径 | 请求或参数 | 成功结果及规则 |
+| --- | --- | --- |
+| `POST /items` | `{title,categoryId,price,condition,description,imageUrls}` | 200，`{id,status:"on_sale",auditStatus:"pending"}`；先发后审。标题 2–40 字、价格 0–99999.99 两位小数、成色 1–4、描述 ≤1000 字、图片 1–9 张 |
+| `PUT /items/{id}` | 同发布 | 仅本人，且仅在售或卖家自主下架可编辑；已售、管理员强制下架返回 409；编辑后重新待审 |
+| `GET /items` | `keyword,categoryId,minPrice,maxPrice,conditions,page,pageSize` | 200，`{items,total,page,pageSize}`；只返回在售，关键词截断 50 字，`pageSize` 1–50 |
+| `GET /items/mine` | 同上，可加 `status` | 仅本人发布，含已售与已下架 |
+| `GET /items/by-seller/{sellerId}` | `status=on_sale\|sold&page&pageSize` | 供 A 组装个人主页的在售与历史已售 |
+| `GET /items/{id}` | 路径 ID | 详情；已售/已下架仅卖家本人、关联订单用户、管理员可见，否则 403 |
+| `PUT /items/{id}/status` | `{action:"off_shelf"\|"on_shelf"}` | 仅本人；已售不可下架或重上，管理员强制下架与审核驳回不可重上，409 |
+| `POST /uploads` | multipart：`file`、`usage=avatar\|item\|review` | 201，`{url,usage}`；单张 ≤5MB，jpg/jpeg/png，校验文件头与可解码性，返回相对 URL |
+| `POST /favorites` | `{itemId}` | 幂等收藏，商品不存在 404 |
+| `DELETE /favorites` | `itemId` | 幂等取消 |
+| `GET /favorites` | `page,pageSize` | 收藏分页，商品字段由 M02 的查询契约组装 |
+
+卡片字段：`id,title,price,condition,coverUrl,status,createdAt`。详情在此基础上增加 `sellerId,categoryId,categoryName,description,auditStatus,offShelfSource,rejectReason,images,seller,favorited,reviews,reviewsAvailable`。日期统一为 `yyyy-MM-dd HH:mm:ss` 字符串。下架原因只通过 `rejectReason` 返回，不额外暴露审核备注。
+
+## 模块接入条件
+
+> 原始 `lyj` 独立分支说明。A/B 集成分支的实际适配以 `docs/INTEGRATION_AB.md` 为准：B 身份已委托 A `CurrentUserService`，其角色和账号状态为实时数据库状态；不要在集成中恢复本节描述的 Session role 读取方式。
+
+- **A 身份与账号**：集成分支的 B `CurrentUser` 委托 A `CurrentUserService`，身份来自认证 Session，角色及状态实时从账号表查询。详情页卖家资料通过 `UserQueryPort.findSeller` 获取；商品下架后 A/M05 普通消息发送通过实时商品状态限制，原消息保留。
+- **C 订单**：见下一节。
+- **D 评价**：实现 `ReviewQueryPort.listByItem(itemId,limit)`，返回已买评价；未实现时详情 `reviewsAvailable=false`，前端提示“评价服务暂不可用”，不影响商品主体展示。
+- **E 管理员与分类**：审核与强制下架入口按 SRS 归 E，B **不暴露** `/items/{id}/audit`、`/force-off-shelf` 等管理员 REST 接口。E 在同一事务中调用 `ItemAuditPort.approve/reject`、`ItemGovernancePort.forceOffShelf/forceOffShelfBySeller` 并自行写 `audit_log`。分类通过 `CategoryQueryPort.exists/findName` 提供；未实现时跳过分类存在性校验，`categoryName` 为空，前端显示“未分类”。
+
+以上对 A/C/D/E 的依赖全部用 `ObjectProvider` 可选注入：未提供实现时 B 可独立启动，只降级对应展示与联动，不会启动失败。
+
+## 与 C（M04）的契约对应
+
+C 在 `ymz` 分支公布了 `com.campusmarket.m04order.service.OrderItemPort`。B 的 `ItemTradePort` 与之逐方法对应，命名与语义已对齐；B 不 import C 的包，保证本分支可独立编译。
+
+| C 期望 | B 提供（`ItemService`） | 说明 |
+| --- | --- | --- |
+| `OrderItemPort.lockById(long)` | `ItemTradePort.lockById(Long)` | `SELECT ... FOR UPDATE`；不存在返回 `null`，在售复核由 C 同事务完成 |
+| `OrderItemPort.markSold(long)` | `ItemTradePort.markSold(Long)` | 商品转 `sold`，未更新到行抛 409 |
+| `OrderItemPort.restoreOnSaleIfSold(long)` | `ItemTradePort.restoreOnSaleIfSold(Long)` | 仅 `sold → on_sale`，管理员强制下架保持下架 |
+| C 的 `LockedItem(itemId,sellerId,status)` | `ItemSnapshot(itemId,sellerId,title,price,status)` | 字段为超集，适配器取前三项 |
+
+B 下架时调用 `OrderClosePort.closePendingForOffShelf(itemId)`，签名对齐 C 的 `OrderModuleCollaborationService.closePendingForOffShelf(long)`；取消来源由 C 固定写 `system`。合并时只需一个适配器 Bean：
+
+```java
+@Component
+class M04ItemAdapter implements OrderClosePort {
+    private final OrderModuleCollaborationService orders;
+    M04ItemAdapter(OrderModuleCollaborationService orders) { this.orders = orders; }
+    public int closePendingForOffShelf(long itemId) { return orders.closePendingForOffShelf(itemId); }
+}
+```
+
+反向同理：C 侧适配器把 `OrderItemPort` 的三个方法委托给 B 的 `ItemTradePort`。C 合入 main 后，也可以让 `ItemService` 直接 `implements OrderItemPort` 并删除适配器。锁顺序统一为**先锁商品行、再处理订单行**，下架与接单共用该顺序以避免死锁。
+
+## 数据库与配置
+
+- 迁移：`database/migrations/V001__m02_m03_item.sql`，只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，不建物理外键（`seller_id`、`category_id` 为逻辑引用）。回滚：`DROP TABLE favorite; DROP TABLE item_image; DROP TABLE item;`。
+- 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
+- 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
+- 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。
+- `m02.dev-auth=true` 时 B 原型可启用 `DevAuthFilter`，用 `X-Debug-User-Id`/`X-Debug-Role` 模拟身份。集成分支 `application.yml` 明确关闭，前端也不注入这些请求头；正式环境绝不能开启。
+
+## 前端接入
+
+`frontend/` 为 B 自有的预览工程（团队骨架原本无前端）：`src/views` 五个页面（检索列表、详情、发布、我的发布、收藏），`src/api` 封装上述接口，`src/components/ImageUploader.vue` 处理多图上传。Vite 代理 `/api`、`/uploads` 到 `http://localhost:8080`，与团队 `INTEGRATION.md` 一致。
+
+分类（E）与当前用户（A）两个只读接口由 `vite.config.js` 内置中间件 mock，仅用于本模块预览；A/E 就绪后删除该中间件即可。`npm install` 后 `npm run dev`，默认 5173。
+
+## 已验证与边界
+
+2026-12-13 在本机以真实 MySQL、真实 HTTP 验证：发布返回 `on_sale/pending`；列表组合筛选与分页；卖家下架/上架；他人访问已下架详情 403；无 Session 401；收藏增删与列表（经 M02 契约组装）；1.6MB 图片上传成功、非法格式 400；参数校验 400；商品不存在 404；迁移在空库建表成功且 seed 可重复执行。
+
+这些验证使用 `m02.dev-auth` 模拟登录态，**不代表**与 A/C/D/E 的正式联调成功；订单、评价、分类、审核链路需各模块实现对应契约后再验。异常处理：`ModuleExceptionHandler` 以 `basePackages` 限定在 M02/M03，不覆盖团队 `GlobalExceptionHandler` 对其他模块的行为；另设全局 `UploadExceptionHandler` 专管 multipart 异常（解析先于 Controller，模块级 Advice 接不到），只影响上传类请求。
+
+测试用例与执行记录见 `docs/M02_M03_TEST_CASES.md`（已执行 44 项全部通过，待联调 7 项）。

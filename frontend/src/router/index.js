@@ -4,23 +4,17 @@ import LoginView from '../views/LoginView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import PublicProfileView from '../views/PublicProfileView.vue'
 import MessagesView from '../views/MessagesView.vue'
-
-export const router = createRouter({
-  history: createWebHistory(),
-  routes: [
-    { path: '/', redirect: '/me' },
-    { path: '/login', name: 'login', component: LoginView },
-    { path: '/me', name: 'me', component: ProfileView, meta: { requiresAuth: true } },
-    { path: '/messages', name: 'messages', component: MessagesView, meta: { requiresAuth: true } },
-    { path: '/profiles/:id(\\d+)', name: 'public-profile', component: PublicProfileView, meta: { requiresAuth: true } },
-    { path: '/:pathMatch(.*)*', redirect: '/me' },
-  ],
-  scrollBehavior: () => ({ top: 0 }),
-})
-
-router.beforeEach(async to => {
-  await restoreSession()
-  if (session.phase === 'error') return true
-  if (to.meta.requiresAuth && !session.user) return { name: 'login', query: { redirect: to.fullPath } }
-  if (to.name === 'login' && session.user) return { name: 'me' }
-})
+import ItemList from '../views/ItemList.vue'
+import ItemDetail from '../views/ItemDetail.vue'
+import ItemPublish from '../views/ItemPublish.vue'
+import MyItems from '../views/MyItems.vue'
+import Favorites from '../views/Favorites.vue'
+import Placeholder from '../views/Placeholder.vue'
+export const router=createRouter({history:createWebHistory(),routes:[
+ {path:'/',redirect:'/items'},{path:'/login',name:'login',component:LoginView},
+ {path:'/items',name:'items',component:ItemList,meta:{requiresAuth:true}},{path:'/items/publish',name:'item-publish',component:ItemPublish,meta:{requiresAuth:true}},{path:'/items/:id(\\d+)',name:'item-detail',component:ItemDetail,meta:{requiresAuth:true}},
+ {path:'/my/items',name:'my-items',component:MyItems,meta:{requiresAuth:true}},{path:'/my/favorites',name:'favorites',component:Favorites,meta:{requiresAuth:true}},
+ {path:'/orders/new',name:'order-not-integrated',component:Placeholder,props:{module:'C',title:'确认下单页',desc:'订单确认流程由 C 模块提供，当前集成分支尚未接入。'}},
+ {path:'/reports/new',name:'report-not-integrated',component:Placeholder,props:{module:'D',title:'举报用户或商品',desc:'举报流程由 D 模块提供，当前集成分支尚未接入。'}},
+ {path:'/me',name:'me',component:ProfileView,meta:{requiresAuth:true}},{path:'/orders',name:'orders-not-integrated',component:Placeholder,props:{module:'C',title:'我的订单',desc:'订单列表由 C 模块提供，当前 A/B 第一阶段集成尚未接入。'},meta:{requiresAuth:true}},{path:'/messages',name:'messages',component:MessagesView,meta:{requiresAuth:true}},{path:'/profiles/:id(\\d+)',name:'public-profile',component:PublicProfileView,meta:{requiresAuth:true}},{path:'/:pathMatch(.*)*',redirect:'/items'}],scrollBehavior:()=>({top:0})})
+router.beforeEach(async to=>{await restoreSession();if(session.phase==='error')return true;if(to.meta.requiresAuth&&!session.user)return {name:'login',query:{redirect:to.fullPath}};if(to.name==='login'&&session.user)return {name:'me'}})

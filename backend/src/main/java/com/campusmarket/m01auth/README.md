@@ -69,4 +69,4 @@ Postman：docs/m01/CampusMarket-M01.postman_collection.json，按编号执行。
 
 ## 最终交付边界
 
-组员独立运行与 Linux 受保护配置方式见仓库根 README.md。SMTP 实际收件验收见 docs/m01/M01-测试记录.md；B/D 查询只有预留接口和未接入提示，E 跨模块联合处置未联调，上传当前仅支持 avatar。具体 Java 调用及当前前端展示限制见 docs/m01/M01-模块协作说明.md，不能把接口预留当作跨模块验收通过。
+组员独立运行与 Linux 受保护配置方式见仓库根 README.md。SMTP 实际收件验收见 docs/m01/M01-测试记录.md。`integration/ab` 已接入 B 商品查询和 `item` 图片上传的 Java 适配，但真实 MySQL／HTTP 联调仍待验收；D 评价、E 跨模块联合处置也未验收。具体边界见 `docs/INTEGRATION_AB.md` 与 docs/m01/M01-模块协作说明.md。

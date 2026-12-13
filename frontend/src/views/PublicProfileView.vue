@@ -42,7 +42,7 @@ onUnmounted(() => generation++)
         <p v-if="profile.user.bio" class="public-bio">{{ profile.user.bio }}</p>
         <p class="privacy-caption">这里仅展示公开昵称、头像、简介及注册时间，不展示校园邮箱或登录信息。</p>
         <button class="m01-button" @click="reportNotice = true">举报该用户</button><p v-if="reportNotice" role="status">举报服务尚未接入，请等待 D 模块提供举报组件。</p>
-        <div class="sections"><section v-for="section in sections" :key="section.key" class="dependency"><h3>{{ section.label }}</h3><div v-if="profile[section.key]?.status !== 'AVAILABLE'" class="empty"><AppIcon :name="section.key === 'reviews' ? 'book' : 'globe'" :size="25" /><p>数据服务尚未接入</p></div><p v-else-if="!profile[section.key].items.length" class="empty">暂无{{ section.label }}</p><article v-for="entry in profile[section.key]?.status === 'AVAILABLE' ? profile[section.key].items : []" :key="entry.id" class="entry"><strong>{{ section.key === 'reviews' ? (entry.reviewerNickname || '用户评价') : (entry.title || '商品') }}</strong><p>{{ section.key === 'reviews' ? entry.content : (entry.price == null ? '价格暂未提供' : `¥${entry.price}`) }}</p></article></section></div>
+        <div class="sections"><section v-for="section in sections" :key="section.key" class="dependency"><h3>{{ section.label }}</h3><div v-if="profile[section.key]?.status !== 'AVAILABLE'" class="empty"><AppIcon :name="section.key === 'reviews' ? 'book' : 'globe'" :size="25" /><p>数据服务尚未接入</p></div><p v-else-if="!profile[section.key].items.length" class="empty">暂无{{ section.label }}</p><article v-for="entry in profile[section.key]?.status === 'AVAILABLE' ? profile[section.key].items : []" :key="entry.id" class="entry"><RouterLink v-if="section.key !== 'reviews'" :to="`/items/${entry.id}`" class="profile-item"><img v-if="entry.thumbnailUrl" :src="entry.thumbnailUrl" alt="商品缩略图" /><span><strong>{{ entry.title || '商品' }}</strong><p>{{ entry.price == null ? '价格暂未提供' : `¥${entry.price}` }}</p></span></RouterLink><template v-else><strong>{{ entry.reviewerNickname || '用户评价' }}</strong><p>{{ entry.content }}</p></template></article></section></div>
       </template>
     </section>
   </main>
@@ -65,6 +65,7 @@ onUnmounted(() => generation++)
 .dependency { border: 1px solid #e7ecf3; border-radius: 16px; padding: 18px; }
 .dependency h3 { margin: 0; font-size: 13px; color: #475569; }
 .entry { border-top:1px solid #edf0f5; padding:12px 0; overflow-wrap:anywhere; font-size:13px; }.entry p { color:#64748b; white-space:pre-wrap; }
+.profile-item { display:flex; align-items:center; gap:10px; color:inherit; text-decoration:none; }.profile-item img { width:44px; height:44px; object-fit:cover; border-radius:8px; }.profile-item:hover strong { color:#4338ca; }
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 0 22px; text-align: center; color: #6b7d99; }
 .empty p { font-size: 12px; margin: 13px 0 6px; color: #55647d; }
 .empty span { font-size: 10px; line-height: 1.8; color: #64748b; }
