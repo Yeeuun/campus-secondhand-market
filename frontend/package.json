@@ -1,0 +1,24 @@
+{
+  "name": "b-module-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "B 模块（M02 商品发布与三态管理 / M03 检索与收藏）前端，可独立预览，也可复制 src 接入团队工程",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.17",
+    "vite": "^5.4.11"
+  }
+}
