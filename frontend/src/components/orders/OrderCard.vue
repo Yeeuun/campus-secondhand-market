@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { ACTION_LABEL, ORDER_STATUS, availableActions, formatDateTime } from '../../utils/orderPresentation.js'
 
-const props = defineProps({ order: { type: Object, required: true }, role: { type: String, required: true } })
+const props = defineProps({ order: { type: Object, required: true }, role: { type: String, required: true }, busy: Boolean })
+const emit = defineEmits(['operate'])
 const actions = computed(() => availableActions(props.order, props.role))
 const status = computed(() => ORDER_STATUS[props.order.status] || { label: props.order.status, tone: 'muted' })
 const ownConfirmed = computed(() => props.role === 'buyer' ? !!props.order.buyerConfirmedAt : !!props.order.sellerConfirmedAt)
@@ -32,7 +33,7 @@ const ownConfirmed = computed(() => props.role === 'buyer' ? !!props.order.buyer
       <div class="counterparty">{{ role === 'buyer' ? '卖家' : '买家' }}编号 {{ role === 'buyer' ? order.sellerId : order.buyerId }} <span>· 资料待 A 模块接入</span></div>
       <div class="order-actions">
         <span v-if="actions.length === 0" class="closed-note">此订单暂无可用操作</span>
-        <button v-for="action in actions" :key="action" type="button" class="action-btn" :class="{ primary: action === 'accept' || action === 'complete' }" disabled :title="`${ACTION_LABEL[action]}将在下一阶段接入`">{{ ACTION_LABEL[action] }}</button>
+        <button v-for="action in actions" :key="action" type="button" class="action-btn" :class="{ primary: action === 'accept' || action === 'complete' }" :disabled="busy" @click="emit('operate', { order, action })">{{ busy ? '处理中…' : ACTION_LABEL[action] }}</button>
       </div>
     </div>
   </article>

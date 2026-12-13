@@ -1,0 +1,11 @@
+export function orderErrorMessage(error) {
+  switch (error?.status) {
+    case 400: return error.message || '订单参数不合法，请检查后重试'
+    case 401: return '登录状态已失效，请先登录'
+    case 403: return error.code === 'SELF_PURCHASE_FORBIDDEN' ? '不能购买自己的商品' : '当前账号无权执行此操作'
+    case 404: return error.message || '商品或订单不存在'
+    case 409: return '商品或订单状态已变化，请刷新后重试'
+    case 503: return '订单服务尚未接入，请稍后再试'
+    default: return error?.message || '网络连接失败，请稍后重试'
+  }
+}

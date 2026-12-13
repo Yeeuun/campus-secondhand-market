@@ -1,11 +1,20 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useRoute } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import OrderCard from '../../components/orders/OrderCard.vue'
-import { listOrders } from '../../api/orders.js'
-import { demoPage } from '../../utils/demoOrders.js'
+import CreateOrderDialog from '../../components/orders/CreateOrderDialog.vue'
+import { listOrders, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../../api/orders.js'
+import { ACTION_LABEL } from '../../utils/orderPresentation.js'
+import { orderErrorMessage } from '../../utils/orderErrors.js'
 
-const mode = ref('demo')
+const route = useRoute()
+const demoAllowed = import.meta.env.DEV
+const mode = ref(demoAllowed ? 'demo' : 'live')
+async function demoStore() {
+  if (!demoAllowed) throw new Error('演示模式仅限开发环境')
+  return import('../../utils/demoOrders.js')
+}
 const role = ref('buyer')
 const page = ref(1)
 const pageSize = 3
@@ -13,10 +22,17 @@ const items = ref([])
 const total = ref(0)
 const loading = ref(false)
 const error = ref(null)
+const pendingOrderId = ref(null)
+const createOpen = ref(false)
 let sequence = 0
 
 const title = computed(() => role.value === 'buyer' ? '我的购买' : '我的出售')
 const subtitle = computed(() => role.value === 'buyer' ? '你发起的每一次交易，都在这里有迹可循。' : '查看收到的申请，和下一位同学约好见面。')
+const requestedItemId = computed(() => {
+  const id = Number(route.query.itemId)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+})
+const createItemId = computed(() => mode.value === 'demo' ? requestedItemId.value || 218 : requestedItemId.value)
 
 async function loadOrders() {
   const current = ++sequence
@@ -26,27 +42,61 @@ async function loadOrders() {
   total.value = 0
   try {
     const data = mode.value === 'demo'
-      ? demoPage(role.value, page.value, pageSize)
+      ? (await demoStore()).demoPage(role.value, page.value, pageSize)
       : await listOrders({ role: role.value, page: page.value, pageSize })
     if (current !== sequence) return
+    const nextTotal = Number(data.total) || 0
+    if (page.value > 1 && page.value > Math.max(1, Math.ceil(nextTotal / pageSize))) {
+      page.value = Math.max(1, Math.ceil(nextTotal / pageSize))
+      return
+    }
     items.value = data.items || []
-    total.value = data.total || 0
+    total.value = nextTotal
   } catch (failure) {
     if (current !== sequence) return
     error.value = failure
-    const message = failure.status === 401 ? '登录状态已失效，请先登录'
-      : failure.status === 503 ? '订单服务尚未接入，请稍后再试'
-      : failure.status === 403 ? '当前账号无权查看订单'
-      : failure.status === 409 ? '订单状态已变化，请刷新'
-      : failure.message || '订单加载失败'
-    ElMessage.error(message)
+    ElMessage.error(orderErrorMessage(failure))
   } finally {
     if (current === sequence) loading.value = false
   }
 }
 
 function changeRole(next) { role.value = next; page.value = 1 }
-function changeMode(next) { mode.value = next; page.value = 1 }
+function changeMode(next) {
+  if (!demoAllowed) return
+  mode.value = next
+  page.value = 1
+}
+async function onCreated() {
+  const needsRoleChange = role.value !== 'buyer' || page.value !== 1
+  role.value = 'buyer'
+  page.value = 1
+  if (!needsRoleChange) await loadOrders()
+}
+
+async function handleAction({ order, action }) {
+  if (pendingOrderId.value !== null) return
+  pendingOrderId.value = order.orderId
+  try {
+    await ElMessageBox.confirm(`确定要${ACTION_LABEL[action]}吗？`, '请确认订单操作', {
+      type: action === 'cancel' || action === 'reject' ? 'warning' : 'info',
+      confirmButtonText: ACTION_LABEL[action], cancelButtonText: '返回',
+    })
+    if (mode.value === 'demo') {
+      const { demoOperate } = await demoStore()
+      demoOperate(order.orderId, action, role.value)
+    } else {
+      const calls = { accept: acceptOrder, reject: rejectOrder, cancel: cancelOrder, complete: completeOrder }
+      await calls[action](order.orderId)
+    }
+    ElMessage.success(mode.value === 'demo' ? '演示订单已更新' : '订单已更新')
+    await loadOrders()
+  } catch (failure) {
+    if (failure === 'cancel' || failure === 'close') return
+    ElMessage.error(orderErrorMessage(failure))
+    if (failure?.status === 409) await loadOrders()
+  } finally { pendingOrderId.value = null }
+}
 watch([mode, role, page], loadOrders)
 onMounted(loadOrders)
 </script>
@@ -58,19 +108,20 @@ onMounted(loadOrders)
       <div class="intro-ornament" aria-hidden="true"><span class="ornament-circle"></span><span class="ornament-square"></span><span class="ornament-word">GOOD THINGS<br/>GO AROUND</span></div>
     </section>
 
-    <div class="mode-bar"><div class="mode-copy"><strong>{{ mode === 'demo' ? '开发演示数据' : '真实接口模式' }}</strong><span>{{ mode === 'demo' ? '当前内容仅供页面预览，非真实订单。' : '直接请求后端；失败时不会使用演示数据。' }}</span></div><div class="mode-switch" role="group" aria-label="数据来源"><button type="button" :class="{ selected: mode === 'demo' }" @click="changeMode('demo')">演示数据</button><button type="button" :class="{ selected: mode === 'live' }" @click="changeMode('live')">真实接口</button></div></div>
+    <div v-if="demoAllowed" class="mode-bar"><div class="mode-copy"><strong>{{ mode === 'demo' ? '开发演示数据' : '真实接口模式' }}</strong><span>{{ mode === 'demo' ? '当前内容仅供页面预览，非真实订单。' : '直接请求后端；失败时不会使用演示数据。' }}</span></div><div class="mode-switch" role="group" aria-label="数据来源"><button type="button" :class="{ selected: mode === 'demo' }" @click="changeMode('demo')">演示数据</button><button type="button" :class="{ selected: mode === 'live' }" @click="changeMode('live')">真实接口</button></div></div>
 
     <section class="orders-panel" aria-label="订单列表">
-      <div class="panel-heading"><div><div class="section-kicker">YOUR TRANSACTIONS</div><h2>{{ title }}</h2><p>{{ subtitle }}</p></div><div class="count-badge">{{ total }} <span>笔订单</span></div></div>
+      <div class="panel-heading"><div><div class="section-kicker">YOUR TRANSACTIONS</div><h2>{{ title }}</h2><p>{{ subtitle }}</p></div><div class="heading-end"><button v-if="createItemId" type="button" class="create-trigger" @click="createOpen = true">发起购买申请</button><div class="count-badge">{{ total }} <span>笔订单</span></div></div></div>
       <div class="role-tabs" role="tablist" aria-label="订单角色"><button id="buyer-tab" type="button" role="tab" :aria-selected="role === 'buyer'" :class="{ active: role === 'buyer' }" @click="changeRole('buyer')">我的购买</button><button id="seller-tab" type="button" role="tab" :aria-selected="role === 'seller'" :class="{ active: role === 'seller' }" @click="changeRole('seller')">我的出售</button></div>
       <div class="list-area" aria-live="polite">
         <div v-if="loading" class="loading-stack" aria-label="订单加载中"><el-skeleton v-for="n in 3" :key="n" :rows="4" animated /></div>
-        <div v-else-if="error" class="state-box error-box"><div class="state-icon">!</div><h3>订单暂时无法加载</h3><p>{{ error.message || '请检查网络或稍后再试。' }}</p><el-button @click="loadOrders">重新加载</el-button></div>
+        <div v-else-if="error" class="state-box error-box"><div class="state-icon">!</div><h3>订单暂时无法加载</h3><p>{{ orderErrorMessage(error) }}</p><el-button @click="loadOrders">重新加载</el-button></div>
         <div v-else-if="items.length === 0" class="state-box"><div class="state-icon empty-icon">○</div><h3>这里还没有订单</h3><p>新的交易，从一件心仪的闲置开始。</p></div>
-        <div v-else class="cards-stack"><OrderCard v-for="order in items" :key="order.orderId" :order="order" :role="role" /></div>
+        <div v-else class="cards-stack"><OrderCard v-for="order in items" :key="order.orderId" :order="order" :role="role" :busy="pendingOrderId !== null" @operate="handleAction" /></div>
       </div>
       <div v-if="!loading && !error && total > pageSize" class="pagination-row"><span>共 {{ total }} 笔，当前第 {{ page }} 页</span><el-pagination background layout="prev, pager, next" :total="total" :page-size="pageSize" :current-page="page" @current-change="page = $event" /></div>
     </section>
-    <p class="page-footnote">订单操作按钮将在下一阶段接入真实接口。当前订单列表未提供商品名称、价格或图片。</p>
+    <p class="page-footnote">当前订单列表未提供商品名称、价格或图片；请以服务端最新订单状态为准。</p>
+    <CreateOrderDialog v-if="createItemId" v-model="createOpen" :item-id="createItemId" :demo-mode="mode === 'demo'" @created="onCreated" />
   </div>
 </template>
