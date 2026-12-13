@@ -151,7 +151,7 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div v-if="route.query.itemId && !current" class="consult"><p>即将咨询商品 #{{ route.query.itemId }}。商品信息由商品服务核验。</p><button class="m01-button primary" :disabled="loading" @click="startConsultation">确认咨询卖家</button></div>
     <section class="messenger" aria-label="站内消息">
-      <aside class="threads"><h2>会话列表</h2><p v-if="loading">正在加载会话…</p><p v-else-if="!threads.length" class="empty">暂无会话。B 商品详情的咨询入口待接入；接入后从商品详情发起沟通。</p>
+      <aside class="threads"><h2>会话列表</h2><p v-if="loading">正在加载会话…</p><p v-else-if="!threads.length" class="empty">暂无会话。可从商品详情发起咨询。</p>
         <button v-for="thread in threads" :key="thread.id" class="thread" :class="{ selected: thread.id === current?.id }" :disabled="sending" @click="select(thread.id)">
           <strong>{{ thread.peer?.nickname || '账号不可用' }} <b v-if="thread.unreadCount">{{ thread.unreadCount }}</b></strong><span>{{ thread.itemTitle }}</span><small>{{ thread.lastMessagePreview || (thread.readOnly ? '只读会话' : '站内沟通') }}</small>
         </button>

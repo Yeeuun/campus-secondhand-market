@@ -41,8 +41,8 @@ java -cp "backend/target/m04-schema;$cp" OrderNoticeSchemaUpgrade
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
 $all = "backend/target/classes;$cp"
 New-Item -ItemType Directory -Force backend/target/m04-http-check | Out-Null
-& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -encoding UTF-8 -cp $all -d backend/target/m04-http-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderSnapshotCheck.java
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-http-check;$all" OrderSnapshotCheck
+& 'javac' --release 17 -encoding UTF-8 -cp $all -d backend/target/m04-http-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderSnapshotCheck.java
+& 'java' -cp "backend/target/m04-http-check;$all" OrderSnapshotCheck
 ```
 
 `OrderSnapshotCheck` 预检专用临时商品 ID 无记录后创建并清理，覆盖快照、篡改价格、同买家并发、不同买家、重试及快照写入失败回滚；请勿在共享库运行。旧测试数据的快照须按真实历史数据回填，不能对正式数据库使用本测试升级程序。
@@ -54,14 +54,14 @@ New-Item -ItemType Directory -Force backend/target/m04-http-check | Out-Null
 先确认独立库 `campus_market_m04_dev` 中无待保留订单、模拟商品 100 为 `on_sale`；通过本机进程环境提供 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`，不要把密码写入文件或命令。然后在仓库根目录执行：
 
 ```powershell
-$mvn = 'C:\Users\U.Yi\.m2\wrapper\dists\apache-maven-3.9.16-bin\5grr65jo27hi51sujmtcldfovl\apache-maven-3.9.16\bin\mvn.cmd'
+$mvn = 'mvn'
 & $mvn -f backend/pom.xml -o -DskipTests compile dependency:build-classpath '-Dmdep.outputFile=target/m04-classpath.txt'
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
 $all = "backend/target/classes;$cp"
 New-Item -ItemType Directory -Force backend/target/m04-browser-check | Out-Null
-& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-browser-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderBrowserServer.java database/local-test/m04/OrderBrowserData.java
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-browser-check;$all" OrderBrowserData seed
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-browser-check;$all" OrderBrowserServer
+& 'javac' --release 17 -cp $all -d backend/target/m04-browser-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderBrowserServer.java database/local-test/m04/OrderBrowserData.java
+& 'java' -cp "backend/target/m04-browser-check;$all" OrderBrowserData seed
+& 'java' -cp "backend/target/m04-browser-check;$all" OrderBrowserServer
 ```
 
 另一个终端从 `frontend` 运行 `npm run dev -- --config ../database/local-test/m04/vite.browser.config.mjs`。用 Vite 实际显示的端口访问 `/orders?itemId=301&m04TestUser=2`，切换“真实接口”。301–305 是本地临时商品，可分别用于取消、拒绝、接单后取消、多申请和错误响应。切换身份时改 URL 的 `m04TestUser` 并重新选择真实接口。刷新页面会回到开发演示模式，须再次切换。页面 URL 的测试身份只供隔离代理使用。
@@ -81,13 +81,13 @@ New-Item -ItemType Directory -Force backend/target/m04-browser-check | Out-Null
 在本机终端设置 `DB_URL=jdbc:mysql://127.0.0.1:3306/campus_market_m04_dev?serverTimezone=Asia/Shanghai`、`DB_USERNAME`（本次为 `root`）和 `DB_PASSWORD`。密码只在本机交互输入或保存在本机进程环境中，不写入命令文件。随后于仓库根目录执行：
 
 ```powershell
-$mvn = 'C:\Users\U.Yi\.m2\wrapper\dists\apache-maven-3.9.16-bin\5grr65jo27hi51sujmtcldfovl\apache-maven-3.9.16\bin\mvn.cmd'
+$mvn = 'mvn'
 & $mvn -f backend/pom.xml -o -DskipTests compile dependency:build-classpath '-Dmdep.outputFile=target/m04-classpath.txt'
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
 $all = "backend/target/classes;$cp"
 New-Item -ItemType Directory -Force backend/target/m04-check | Out-Null
-& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-check database/local-test/m04/RepositoryJdbcCheck.java
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-check;$all" RepositoryJdbcCheck
+& 'javac' --release 17 -cp $all -d backend/target/m04-check database/local-test/m04/RepositoryJdbcCheck.java
+& 'java' -cp "backend/target/m04-check;$all" RepositoryJdbcCheck
 ```
 
 本次实测：17 项检查通过；回滚后 `trade_order` 为 0 行。正式迁移和团队账号/商品表尚未验证。
@@ -102,8 +102,8 @@ New-Item -ItemType Directory -Force backend/target/m04-check | Out-Null
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
 $all = "backend/target/classes;$cp"
 New-Item -ItemType Directory -Force backend/target/m04-http-check | Out-Null
-& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-http-check database/local-test/m04/OrderHttpCheck.java
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-http-check;$all" OrderHttpCheck
+& 'javac' --release 17 -cp $all -d backend/target/m04-http-check database/local-test/m04/OrderHttpCheck.java
+& 'java' -cp "backend/target/m04-http-check;$all" OrderHttpCheck
 ```
 
 程序只允许连接本机 `campus_market_m04_dev`，使用随机 HTTP 端口；结束时删除**本次创建**的订单并恢复模拟商品状态。运行前测试库应保持本目录脚本创建的模拟数据，不要在共享库运行。2026-12-12 实测 26 项 HTTP/MySQL 检查通过，清理后订单 0 行、商品 `on_sale`。
@@ -118,8 +118,8 @@ New-Item -ItemType Directory -Force backend/target/m04-http-check | Out-Null
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
 $all = "backend/target/classes;$cp"
 New-Item -ItemType Directory -Force backend/target/m04-decision-check | Out-Null
-& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-decision-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderDecisionCheck.java
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-decision-check;$all" OrderDecisionCheck
+& 'javac' --release 17 -cp $all -d backend/target/m04-decision-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderDecisionCheck.java
+& 'java' -cp "backend/target/m04-decision-check;$all" OrderDecisionCheck
 ```
 
 2026-12-12 实测 30 项通过，含独立连接并发接单及商品更新后故障回滚。程序只删除本次创建的订单，并将模拟商品恢复为在售；运行前要求测试库中没有订单，避免影响既有数据。
@@ -132,8 +132,8 @@ New-Item -ItemType Directory -Force backend/target/m04-decision-check | Out-Null
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
 $all = "backend/target/classes;$cp"
 New-Item -ItemType Directory -Force backend/target/m04-lifecycle-check | Out-Null
-& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-lifecycle-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderLifecycleCheck.java
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-lifecycle-check;$all" OrderLifecycleCheck
+& 'javac' --release 17 -cp $all -d backend/target/m04-lifecycle-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderLifecycleCheck.java
+& 'java' -cp "backend/target/m04-lifecycle-check;$all" OrderLifecycleCheck
 ```
 
 2026-12-13 实测 48 项通过。测试中的 `X-M04-Test-User` 和商品适配器只在本地程序内；这不构成正式 A/B 模块联调。
@@ -146,8 +146,8 @@ New-Item -ItemType Directory -Force backend/target/m04-lifecycle-check | Out-Nul
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
 $all = "backend/target/classes;$cp"
 New-Item -ItemType Directory -Force backend/target/m04-auto-check | Out-Null
-& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-auto-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderAutoCompletionCheck.java
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-auto-check;$all" OrderAutoCompletionCheck
+& 'javac' --release 17 -cp $all -d backend/target/m04-auto-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderAutoCompletionCheck.java
+& 'java' -cp "backend/target/m04-auto-check;$all" OrderAutoCompletionCheck
 ```
 
 启用通知记录表后，`OrderLifecycleCheck`、`OrderDecisionCheck`、`OrderCollaborationCheck` 和 `OrderAutoCompletionCheck` 同时断言事件、收件人和次数；生命周期检查还会在测试通知已写入当前事务后注入异常，验证通知、订单取消和商品恢复一起回滚。完整检查必须使用本目录 test-only `MockDependencies`；适配器不在正式运行包。M04 开启而缺少正式 `OrderNoticePort` 时应启动失败。
@@ -163,8 +163,8 @@ New-Item -ItemType Directory -Force backend/target/m04-auto-check | Out-Null
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
 $all = "backend/target/classes;$cp"
 New-Item -ItemType Directory -Force backend/target/m04-collaboration-check | Out-Null
-& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-collaboration-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderCollaborationCheck.java
-& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-collaboration-check;$all" OrderCollaborationCheck
+& 'javac' --release 17 -cp $all -d backend/target/m04-collaboration-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderCollaborationCheck.java
+& 'java' -cp "backend/target/m04-collaboration-check;$all" OrderCollaborationCheck
 ```
 
 2026-12-13 实测 15 项通过。这里的 B 商品操作是本地测试程序，不是正式 B Service 联调。

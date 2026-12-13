@@ -60,7 +60,7 @@
               v-if="item.status === 'on_sale'"
               class="b-btn b-btn--primary"
               @click="order"
-            >确认下单</button>
+            >咨询后下单</button>
             <span v-else class="b-hint">当前状态不可下单</span>
 
             <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
@@ -156,7 +156,7 @@ async function toggleFavorite() {
 }
 
 function order() {
-  router.push({ path: '/orders/new', query: { itemId: item.value.id } })
+  router.push({ path: '/messages', query: { itemId: item.value.id } })
 }
 
 function consult() {
