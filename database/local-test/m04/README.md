@@ -1,8 +1,29 @@
 # M04 本机隔离测试脚本
 
+## 浏览器真实 HTTP/MySQL 联调（测试 A/B 依赖）
+
+`OrderBrowserServer.java` 启动真实 Spring Boot 和 M04 路由，但只装配本目录 `OrderHttpCheck.MockDependencies`。服务端和测试 Vite 均只绑定 `127.0.0.1`。`vite.browser.config.mjs` 是测试专用 Vite 配置：它只从本机页面 URL 的 `m04TestUser=1|2|3` 向 `/api` 代理请求添加 `X-M04-Test-User`。1 是商品卖家，2、3 是买家。正式前后端代码均无该入口；此验证不覆盖正式 Session、CSRF 或团队 A/B 实现。
+
+先确认独立库 `campus_market_m04_dev` 中无待保留订单、模拟商品 100 为 `on_sale`；通过本机进程环境提供 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`，不要把密码写入文件或命令。然后在仓库根目录执行：
+
+```powershell
+$mvn = 'C:\Users\U.Yi\.m2\wrapper\dists\apache-maven-3.9.16-bin\5grr65jo27hi51sujmtcldfovl\apache-maven-3.9.16\bin\mvn.cmd'
+& $mvn -f backend/pom.xml -o -DskipTests compile dependency:build-classpath '-Dmdep.outputFile=target/m04-classpath.txt'
+$cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
+$all = "backend/target/classes;$cp"
+New-Item -ItemType Directory -Force backend/target/m04-browser-check | Out-Null
+& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-browser-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderBrowserServer.java database/local-test/m04/OrderBrowserData.java
+& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-browser-check;$all" OrderBrowserData seed
+& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-browser-check;$all" OrderBrowserServer
+```
+
+另一个终端从 `frontend` 运行 `npm run dev -- --config ../database/local-test/m04/vite.browser.config.mjs`。用 Vite 实际显示的端口访问 `/orders?itemId=301&m04TestUser=2`，切换“真实接口”。301–305 是本地临时商品，可分别用于取消、拒绝、接单后取消、多申请和错误响应。切换身份时改 URL 的 `m04TestUser` 并重新选择真实接口。刷新页面会回到开发演示模式，须再次切换。页面 URL 的测试身份只供隔离代理使用。
+
+结束前运行 `OrderBrowserData inspect` 记录本次创建的**准确订单 ID**及商品状态。只删除本次订单和 301–305 中本次创建的商品，按测试前记录恢复商品 100 的状态；不要按商品 ID 批量删除未确认归属的订单。停止两个服务进程。2026-12-13 浏览器实测创建并清理订单 79–84，临时商品 301–305 已删除，商品 100 恢复 `on_sale`，订单表复核为空。
+
 本目录仅供 JdbcTemplate 独立读写验证，**不是**团队正式迁移。`user`、`item` 是最小模拟依赖，不能替代 A、B 模块表结构；不要在已有业务库或共享库执行。
 
-后续取得本机数据库账号并确认可执行后，先创建**独立的临时数据库**（名称由开发者自行选择），再按 `01_mock_dependencies.sql` → `02_trade_order.sql` → `03_seed.sql` 执行。脚本本身不建库、不含凭据。本阶段尚未执行。
+首次在**独立的临时数据库**中，按 `01_mock_dependencies.sql` → `02_trade_order.sql` → `03_seed.sql` 执行。脚本本身不建库、不含凭据；不要用于团队正式迁移。
 
 后端连接使用 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 环境变量。将 `DB_URL` 指向该临时库，再运行后续数据库读写验证；不要把凭据写入文件或命令历史。当前仓储假定数据库以 `AUTO_INCREMENT` 生成 BIGINT 订单 ID。正式 ID 策略、确认时间列名及审计字段待团队确认。
 

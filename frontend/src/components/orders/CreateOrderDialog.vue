@@ -5,7 +5,7 @@ import { createOrder } from '../../api/orders.js'
 import { orderErrorMessage } from '../../utils/orderErrors.js'
 
 const props = defineProps({ modelValue: Boolean, itemId: { type: [Number, String], required: true }, demoMode: Boolean })
-const emit = defineEmits(['update:modelValue', 'created'])
+const emit = defineEmits(['update:modelValue', 'created', 'conflict'])
 const form = reactive({ appointTime: '', appointPlace: '' })
 const submitting = ref(false)
 const fieldError = ref('')
@@ -43,6 +43,7 @@ async function submit() {
   } catch (failure) {
     submitError.value = orderErrorMessage(failure)
     ElMessage.error(submitError.value)
+    if (failure?.status === 409) emit('conflict')
   } finally { submitting.value = false }
 }
 </script>

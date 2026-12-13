@@ -122,6 +122,6 @@ onMounted(loadOrders)
       <div v-if="!loading && !error && total > pageSize" class="pagination-row"><span>共 {{ total }} 笔，当前第 {{ page }} 页</span><el-pagination background layout="prev, pager, next" :total="total" :page-size="pageSize" :current-page="page" @current-change="page = $event" /></div>
     </section>
     <p class="page-footnote">当前订单列表未提供商品名称、价格或图片；请以服务端最新订单状态为准。</p>
-    <CreateOrderDialog v-if="createItemId" v-model="createOpen" :item-id="createItemId" :demo-mode="mode === 'demo'" @created="onCreated" />
+    <CreateOrderDialog v-if="createItemId" v-model="createOpen" :item-id="createItemId" :demo-mode="mode === 'demo'" @created="onCreated" @conflict="loadOrders" />
   </div>
 </template>
