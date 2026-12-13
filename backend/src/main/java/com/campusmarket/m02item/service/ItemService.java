@@ -49,6 +49,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<OrderClosePort> orderClose;
     private final ObjectProvider<ConversationPort> conversation;
     private final ObjectProvider<ConversationAccessPort> conversationAccess;
+    private final ObjectProvider<AccountStatusPort> accountStatus;
 
     public ItemService(ItemRepository itemRepository,
                        ItemImageRepository itemImageRepository,
@@ -59,7 +60,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<OrderQueryPort> orderQuery,
                        ObjectProvider<OrderClosePort> orderClose,
                        ObjectProvider<ConversationPort> conversation,
-                       ObjectProvider<ConversationAccessPort> conversationAccess) {
+                       ObjectProvider<ConversationAccessPort> conversationAccess,
+                       ObjectProvider<AccountStatusPort> accountStatus) {
         this.itemRepository = itemRepository;
         this.itemImageRepository = itemImageRepository;
         this.categoryQuery = categoryQuery;
@@ -70,6 +72,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.orderClose = orderClose;
         this.conversation = conversation;
         this.conversationAccess = conversationAccess;
+        this.accountStatus = accountStatus;
     }
 
     // ---------------- M02 发布与三态管理 ----------------
@@ -320,7 +323,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             return null;
         }
         // 只负责加锁并返回状态，是否允许交易由 C 在同一事务内复核
-        return new ItemSnapshot(item.id(), item.sellerId(), item.title(), item.price(), item.status());
+        return new ItemSnapshot(item.id(), item.sellerId(), item.title(), item.price(), item.status(),
+                itemImageRepository.findCoverUrl(itemId));
     }
 
     @Override
@@ -340,10 +344,49 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         if (ItemStatus.SOURCE_ADMIN.equals(item.offShelfSource())) {
             return;
         }
-        if (ItemStatus.SOLD.equals(item.status())
-                && itemRepository.updateStatusOnly(itemId, ItemStatus.ON_SALE) == 0) {
+        if (!ItemStatus.SOLD.equals(item.status())) {
+            return;
+        }
+        // V1.4 4.4.4：卖家账号失效时不恢复在售；商品信息或图片缺失时转下架，待卖家补充后重新上架
+        if (!isSellerActive(item.sellerId())) {
+            blockRestore(item, ItemStatus.SOURCE_ADMIN, "卖家账号已停用");
+            return;
+        }
+        if (!isRestorable(item)) {
+            blockRestore(item, ItemStatus.SOURCE_SELLER, "商品信息不完整，请补充后重新上架");
+            return;
+        }
+        if (itemRepository.updateStatusOnly(itemId, ItemStatus.ON_SALE) == 0) {
             throw new BizException(ErrorCode.ITEM_STATE_CONFLICT, "商品恢复在售失败，请刷新后重试");
         }
+    }
+
+    /** 账号状态查询失败时按有效处理，避免 M01 不可用阻断订单取消后的商品释放。 */
+    private boolean isSellerActive(Long sellerId) {
+        AccountStatusPort port = accountStatus.getIfAvailable();
+        if (port == null) {
+            return true;
+        }
+        try {
+            return port.isActive(sellerId);
+        } catch (RuntimeException exception) {
+            log.warn("查询卖家账号状态失败，按账号有效处理: sellerId={}", sellerId, exception);
+            return true;
+        }
+    }
+
+    /** 价格、标题与图片仍在，才允许恢复在售。 */
+    private boolean isRestorable(Item item) {
+        if (item.title() == null || item.title().isBlank()
+                || item.price() == null || item.price().signum() <= 0) {
+            return false;
+        }
+        return !itemImageRepository.findUrlsByItemId(item.id()).isEmpty();
+    }
+
+    private void blockRestore(Item item, String source, String reason) {
+        itemRepository.updateStatus(item.id(), ItemStatus.OFF_SHELF, source, reason, item.auditStatus());
+        notifyDownstream(item.id());
     }
 
     @Override

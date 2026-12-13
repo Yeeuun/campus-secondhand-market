@@ -49,6 +49,15 @@ public class ItemImageRepository {
                 String.class, itemId);
     }
 
+    /** 封面地址：优先 is_cover=1，否则取排序最前的一张；无图片返回 null。 */
+    public String findCoverUrl(Long itemId) {
+        List<String> urls = jdbcTemplate.queryForList(
+                "SELECT url FROM item_image WHERE item_id = ?"
+                        + " ORDER BY is_cover DESC, sort_no ASC, id ASC LIMIT 1",
+                String.class, itemId);
+        return urls.isEmpty() ? null : urls.get(0);
+    }
+
     public int deleteByItemId(Long itemId) {
         return jdbcTemplate.update("DELETE FROM item_image WHERE item_id = ?", itemId);
     }

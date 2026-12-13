@@ -103,11 +103,16 @@
 | TC-P1-03-023 | 已建立会话时可下单 | 在售商品，`GET /conversations/by-item/{id}/me` 返回 `hasConversation=true, canOrder=true` | 「确认下单」可点击，无提示文案 | 待联调 |
 | TC-P1-03-024 | 未建立会话时禁止下单 | 同上，返回 `hasConversation=false, canOrder=false` | 「确认下单」置灰，并提示「请先点击「站内咨询」与卖家沟通，约定时间地点后再下单」 | 待联调 |
 | TC-P1-03-025 | 会话资格接口不可用时的降级 | 接口 404/500 或未部署 | 不阻断页面渲染，按钮按商品状态判断可点，最终由 C 后端强制校验 | 已执行（构建验证 + 异常分支代码核对） |
+| TC-P1-02-032 | 取消订单后正常恢复在售 | `sold`、卖家账号有效、标题价格与图片完整 | 恢复 `on_sale`，`off_shelf_source` 清空，`audit_status` 不变 | 待联调 |
+| TC-P1-02-033 | 卖家账号停用时取消订单 | `sold`、`AccountStatusPort.isActive` 返回 false | 转 `off_shelf`，`off_shelf_source=admin`，原因「卖家账号已停用」，并通知下游关单与会话 | 待联调 |
+| TC-P1-02-034 | 商品图片缺失时取消订单 | `sold`、商品无图片 | 转 `off_shelf`，`off_shelf_source=seller`，原因「商品信息不完整，请补充后重新上架」 | 待联调 |
+| TC-P1-02-035 | 交易快照包含封面 | 调用 `ItemTradePort.lockById` | `ItemSnapshot.coverUrl` 为封面地址（优先 `is_cover=1`），无图时为 `null` | 待联调 |
 
 ## 统计与说明
 
 - 已执行 **44 项，全部通过**（M02 24 项、M03 20 项）；待联调 **7 项**。
-- V1.4 新增 **11 项**（TC-P1-02-025~031、TC-P1-03-022~025）：已执行 6 项，待 A 接入会话契约后联调 5 项。
+- V1.4 新增 **15 项**（TC-P1-02-025~035、TC-P1-03-022~025）：已执行 6 项，待联调 9 项。
+- 联调库就绪后可直接执行 `scripts/m02_m03_regression.ps1`（参数化 Session Cookie 与 CSRF Token，覆盖发布、校验、编辑、三态、检索、收藏、上传共 24 个断言）。
 - 本轮使用 `m02.dev-auth` 模拟登录态，不代表 A/C/D/E 正式联调结果；上表“待联调”项在对应模块就绪后执行。
 - 非功能项未在本轮覆盖：1000 条商品下列表 95% ≤500ms 的压测、校园网首屏 3 秒、CSRF 与正式 Session 方案，需在共享演示环境补测。
 - 复现方式：应用迁移与 seed → 以 `--m02.dev-auth=true` 启动后端 → 用 `X-Debug-User-Id` 切换上表账号逐条调用 `/api/v1` 接口。

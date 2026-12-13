@@ -25,7 +25,7 @@ public interface ItemTradePort {
     /** 商品是否处于管理员强制下架状态。 */
     boolean isForcedOffShelf(Long itemId);
 
-    /** 交易场景需要的商品信息，字段为 C 的 LockedItem(itemId,sellerId,status) 的超集。 */
-    record ItemSnapshot(Long itemId, Long sellerId, String title, BigDecimal price, String status) {
+    /** 交易场景需要的商品信息，字段为 C 的 LockedItem(itemId,sellerId,status) 的超集；coverUrl 供订单快照使用。 */
+    record ItemSnapshot(Long itemId, Long sellerId, String title, BigDecimal price, String status, String coverUrl) {
     }
 }

@@ -76,7 +76,9 @@ class M04ItemAdapter implements OrderClosePort {
 |---|---|---|---|
 | `ConversationAccessPort` | A → B | `hasConversationForItem(itemId, userId)` | 会话访问查询（只读），判定原会话参与者；未实现时降级为不可见 |
 | `ConversationPort` | A → B | `markReadOnlyByItem(itemId)` | 下架回调；A 按实时商品和账号状态判断普通消息是否只读，不写永久标记 |
+| `AccountStatusPort` | A → B | `isActive(userId)` | 订单取消后恢复在售前校验卖家账号；ABC 集成中由 A 真实适配，不允许缺失时默认有效 |
 | `ItemQueryPort` | B → C、A | `findStatus(itemId)` | 下单前校验在售、已售禁止未沟通用户发起新会话 |
+| `ItemTradePort` | B → C | `lockById(itemId)` → `ItemSnapshot(itemId, sellerId, title, price, status, coverUrl)` | 交易锁商品行并返回快照，`coverUrl` 供订单快照使用 |
 
 两个会话接口职责分开：`ConversationAccessPort` 只查询，`ConversationPort` 只做下架回调。集成工程已有 `MessageItemAccessAdapter`，委托 A 的 `ConversationEligibilityService.isParticipant`；无需再注册第二个同类 Bean：
 
