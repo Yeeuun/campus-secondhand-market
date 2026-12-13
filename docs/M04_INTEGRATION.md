@@ -1,0 +1,49 @@
+# M04 下单与线下交易集成说明
+
+本说明对应 `ymz` 分支。M04 只读写 `trade_order`；身份、商品、评价和管理员流程通过各模块 Service 契约协作。后端为 Java 17、Spring Boot、Spring JDBC/JdbcTemplate、MySQL；前端为 Vue 3、Vite、JavaScript、Vue Router、Axios、Element Plus。没有 MyBatis-Plus、Pinia 或 TypeScript。
+
+## 用户 REST API
+
+路径均以 `/api/v1` 开头，响应统一包裹为 `{code,message,data}`。操作人必须由服务端可信 Session 确定；请求体不接收可信 `userId`。
+
+| 方法与路径 | 请求或参数 | 成功结果及规则 |
+| --- | --- | --- |
+| `POST /orders` | `{itemId,appointTime,appointPlace}` | 201，`{orderId,status:"pending_confirm"}`；商品在售、不可自购、预约时间须晚于当前时间，地点不超过 100 字符 |
+| `GET /orders` | `role=buyer\|seller&page=1&pageSize=20` | 200，`{items,total}`；仅查本人，`pageSize` 为 1–100 |
+| `PUT /orders/{id}/accept` | 无请求体 | 卖家接单，订单转 `pending_trade`，商品转已售，其他待确认申请转 `cancelled/system` |
+| `PUT /orders/{id}/reject` | 无请求体 | 卖家拒绝，订单转 `rejected` |
+| `PUT /orders/{id}/cancel` | 无请求体 | 买卖参与者取消待确认或待交易订单；后者按商品状态恢复在售 |
+| `PUT /orders/{id}/complete` | 无请求体 | 买卖双方分别确认；双确认后为 `completed`，重复确认目前幂等返回现状 |
+
+`OrderSummary` 目前只有 `orderId,itemId,buyerId,sellerId,status,appointTime,appointPlace,buyerConfirmedAt,sellerConfirmedAt`。状态字符串为 `pending_confirm`、`pending_trade`、`completed`、`rejected`、`cancelled`。商品名称、价格、图片、交易对象资料、取消来源和完成时间不在列表 DTO 中；目前没有订单详情 REST 接口，前端不得补造字段。典型错误：400 `INVALID_INPUT`、401 `SESSION_EXPIRED`、403 `FORBIDDEN`/`SELF_PURCHASE_FORBIDDEN`、404 `ITEM_NOT_FOUND`/`ORDER_NOT_FOUND`、409 `ORDER_STATE_CONFLICT`。部分错误码待团队冻结。
+
+## 模块接入条件
+
+- **A 身份与账号**：实现 `OrderIdentityPort.currentUserId()` 和 `requireActiveAccount(userId)`，身份来自服务端 Session，账号状态在写请求中复查。需确定 Cookie、登录失效、CSRF token 来源和请求头名称；前端 `src/api/http.js` 已预留 `setCsrfHeader`，尚未接入正式方案。正式代码不得解析 `X-M04-Test-User` 或 `m04TestUser`。
+- **B 商品**：实现 `OrderItemPort.lockById`、`markSold`、`restoreOnSaleIfSold`，与 M04 共用 DataSource 和事务。所有写操作按先锁商品、后锁订单执行；接单时将 `on_sale` 改为 `sold`，待交易取消时只在商品仍为 `sold` 时恢复 `on_sale`，已下架商品保持 `off_shelf`。B 下架时由 B 持有商品锁及事务，更新 `off_shelf` 后调用 `OrderModuleCollaborationService.closePendingForOffShelf(itemId)`，同事务关闭待确认申请。M04 不直接改 B 表。
+- **D 评价**：调用 `OrderModuleCollaborationService.findOrderFact(orderId)` 获取订单 ID、状态、买卖双方 ID、`completedAt`；评价资格及七天规则由 D 自行判断。需确认读取范围和启用时序。
+- **E 管理员介入**：管理员取消待确认申请的内部契约尚未实现。须先确定管理员身份校验、可取消状态、`cancel_by=admin`、取消原因与审计归属、商品恢复及 B 的事务边界；目前不要调用不存在的管理员接口。
+
+`m04.order.enabled` 默认关闭。只有正式 A/B 适配器、共用事务、正式数据库迁移、Session/CSRF 方案均到位后才可开启；显式开启而缺少端口实现时启动失败。关闭时订单 GET/POST 返回 503 `ORDER_UNAVAILABLE`，PUT 的 503 兜底尚未统一。72 小时自动完成仅处理到期 `pending_trade`，不伪造双方确认时间；单实例调度、批量和间隔设置见模块 README。
+
+## 数据库与时间
+
+正式 `trade_order` 迁移尚未纳入团队统一迁移。`database/local-test/m04/02_trade_order.sql` 只是隔离库测试结构，不可作为正式迁移直接运行；需共同确认 `AUTO_INCREMENT` ID 策略、与正式 A/B 表的外键、`agreed_at`/双方确认时间/`completed_at`/`cancel_by` 列、审计列、索引、约束和迁移版本。M04 只拥有订单表。
+
+当前请求和响应使用无时区的 `LocalDateTime` 字符串，例如 `2026-12-19T11:00:00`；本地独立库的 `DATETIME` 存储了同一墙上时间。团队须统一业务时区、服务器/JDBC/MySQL 配置及浏览器 `datetime-local` 的解释方式，再进入正式环境。
+
+## 前端接入
+
+`frontend/src/api/orders.js` 封装六个接口，`http.js` 处理统一响应、Cookie 和预留 CSRF 头；`src/views/orders/OrdersView.vue` 管理角色、分页及操作，`src/components/orders` 为卡片和申请弹窗，`src/utils` 为状态文案、错误文案和仅开发演示数据；`src/router`、`src/layouts`、`src/styles` 为公共骨架。依赖和启动命令见 `frontend/README.md`。默认 Vite 配置只代理 `/api`、`/uploads` 到本机 8080，未注入测试身份。开发服务器有明确标记的内存演示模式；生产构建默认真实接口且无演示入口。
+
+B 商品详情页拿到真实商品 ID 后可引入：
+
+```vue
+<CreateOrderDialog v-model="createOpen" :item-id="item.id" @created="refreshOrders" @conflict="refreshOrders" />
+```
+
+提交成功或 409 后刷新相应数据；409 会保留表单并显示冲突提示。商品入口正式路由及 A/B 展示字段仍须团队约定。
+
+## 隔离验证与剩余边界
+
+`database/local-test/m04/README.md` 给出编译、测试启动、Vite 测试代理、身份切换及清理步骤。2026-12-13 以真实 Vue 页面、真实 HTTP 和真实 MySQL `campus_market_m04_dev`，配合**测试专用模拟 A/B**，验证五条链路：申请→接单→双方确认；卖家拒绝；买家取消待确认；接单后取消并恢复在售；同商品接受一笔后系统取消其他申请。还检查了刷新持久化、分页、提交时禁用、真实 403/409 和过期页面 409 自动刷新。申请弹窗的 409 列表刷新缺口已修复；本地测试数据已清理。此次验证**不代表**正式 Session、CSRF、团队 A/B/D/E 模块或正式迁移联调成功。
