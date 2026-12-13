@@ -72,20 +72,16 @@ class M04ItemAdapter implements OrderClosePort {
 
 | 端口 | 方向 | 方法 | 用途 |
 |---|---|---|---|
-| `ConversationPort` | A → B | `isParticipant(itemId, userId)` | 判定原会话参与者；未实现时降级为不可见 |
+| `ConversationAccessPort` | A → B | `hasConversationForItem(itemId, userId)` | 会话访问查询（只读），判定原会话参与者；未实现时降级为不可见 |
+| `ConversationPort` | A → B | `markReadOnlyByItem(itemId)` | 下架或售出后把相关会话转为只读 |
 | `ItemQueryPort` | B → C、A | `findStatus(itemId)` | 下单前校验在售、已售禁止未沟通用户发起新会话 |
 
-集成方需要提供一个适配 Bean：
+两个会话接口职责分开：`ConversationAccessPort` 只查询，`ConversationPort` 只做下架回调。集成方按 A 的现有实现提供适配 Bean：
 
 ```java
 @Bean
-ConversationPort conversationPort(ConversationEligibilityService eligibility) {
-    return new ConversationPort() {
-        public void markReadOnlyByItem(Long itemId) { /* A 的只读实现 */ }
-        public boolean isParticipant(Long itemId, Long userId) {
-            return eligibility.isParticipant(itemId, userId);
-        }
-    };
+ConversationAccessPort conversationAccessPort(ConversationEligibilityService eligibility) {
+    return eligibility::isParticipant;
 }
 ```
 
@@ -126,8 +122,27 @@ A 只需在路由表挂 5 条（`/publish` 必须排在 `/:id` 之前）：
 2. **CSRF 覆盖**：`POST /items`、`PUT /items/{id}`、`PUT /items/{id}/status`、`POST /favorites`、`DELETE /favorites`、`POST /uploads` 需要 A 的 CSRF 过滤器覆盖，B 不自校验 CSRF；前端已由 `m01/http.js` 自动附 `X-CSRF-TOKEN`。
 3. **上传返回结构**：`POST /uploads` 返回 `201 {code:'OK', data:{url:'/uploads/...'}}`。A 的 `uploadAvatar` 目前取 `.data.data`，需要改为 `.data.data.url`。
 4. **当前用户**：B 详情页调用 A 的 `getMe({ silent: true })` 判断卖家身份，字段兼容 `userId` 或 `id`。
-5. **会话参与者判定**：V1.4 的详情可见性依赖 A 的会话数据。B 分支不能 import `m05message`，因此在 `m02item` 定义 `ConversationPort.isParticipant(itemId, userId)`，需要 A 在集成分支提供适配 Bean 转调 `ConversationEligibilityService.isParticipant`（见下方「详情可见性与会话协作」）。
+5. **会话参与者判定**：V1.4 的详情可见性依赖 A 的会话数据。B 分支不能 import `m05message`，因此在 `m02item` 定义 `ConversationAccessPort.hasConversationForItem(itemId, userId)`，与下架回调用 `ConversationPort` 分开；需要 A 在集成分支提供适配 Bean 转调 `ConversationEligibilityService.isParticipant`（见下方「详情可见性与会话协作」）。
 6. **封禁联动缺口（V1.4 4.4.4）**：卖家封禁要求「在售 + 待交易中的已售」商品统一下架。B 目前只能识别在售商品；「待交易中的已售」需 C 提供查询（如 `findPendingTradeItemIds(sellerId)`），B 拿到后再补，避免误伤已完成订单的商品。
+
+### 路由挂载（A 的 `src/router/index.js`）
+
+```js
+import ItemList from '../views/items/ItemList.vue'
+import ItemDetail from '../views/items/ItemDetail.vue'
+import ItemPublish from '../views/items/ItemPublish.vue'
+import MyItems from '../views/items/MyItems.vue'
+import Favorites from '../views/items/Favorites.vue'
+
+// routes 中，publish 与 mine 必须排在 :id 之前
+{ path: '/items', name: 'items', component: ItemList, meta: { requiresAuth: true } },
+{ path: '/items/publish', name: 'item-publish', component: ItemPublish, meta: { requiresAuth: true } },
+{ path: '/items/mine', name: 'my-items', component: MyItems, meta: { requiresAuth: true } },
+{ path: '/items/:id(\\d+)', name: 'item-detail', component: ItemDetail, meta: { requiresAuth: true } },
+{ path: '/favorites', name: 'favorites', component: Favorites, meta: { requiresAuth: true } },
+```
+
+注意：**未挂载这 5 条路由时，Vite 会把 B 的页面排除在 module graph 之外**，`vite build` 仍显示成功，但实际没有编译这些页面（实测产物停在 192 kB / CSS 22 kB）。挂载后产物为 219 kB / CSS 45 kB，可用 `restricted`、`canOrder` 等关键字确认产物确实包含 B 的代码。
 
 ## 已验证与边界
 

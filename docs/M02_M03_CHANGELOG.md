@@ -85,6 +85,20 @@
 
 回滚：`git revert` 本次提交；迁移可用 `git mv` 改回原名。
 
+## 2026-12-13 会话接口按 A 的实际实现拆分，前端接入先聊后买
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ConversationAccessPort.java` | 新增，方法 `hasConversationForItem(itemId, userId)` | A 的 `MessageItemAccessAdapter` 实现的是 `ConversationAccessPort.hasConversationForItem`；它与负责下架回调的 `ConversationPort` 是两个接口 | 仅 B；A 的现有适配器可直接对接，无需改动 |
+| `m02item/service/ConversationPort.java` | 移除 `isParticipant`，恢复只负责 `markReadOnlyByItem(itemId)` | 同上，职责分离 | 仅 B |
+| `m02item/service/ItemService.java` | 注入 `ObjectProvider<ConversationAccessPort>`，可见性判定改调 `hasConversationForItem` | 同上 | 仅 B，行为不变 |
+| `frontend/src/api/m02/index.js` | 新增 `getConversationEligibility(itemId)`，调 `GET /api/v1/conversations/by-item/{id}/me` | V1.4 强制先聊后买，接口由 A 提供（zc `05fdd3f`） | 仅新增函数，不改 A 的 api 模块 |
+| `frontend/src/views/items/ItemDetail.vue` | 「确认下单」受 `canOrder` 控制；无会话时置灰并提示先咨询；`restricted` 详情不请求会话接口 | 同上 | 仅 B |
+
+验证：后端编译通过；前端生产构建通过。A 的会话资格接口请求失败时，按钮回到按商品状态判断，最终由 C 后端强制校验。
+
+回滚：`git revert` 本次提交。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |

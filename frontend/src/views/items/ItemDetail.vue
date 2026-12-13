@@ -59,11 +59,10 @@
 
             <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
 
-            <button
-              v-if="item.status === 'on_sale'"
-              class="b-btn b-btn--primary"
-              @click="order"
-            >确认下单</button>
+            <template v-if="item.status === 'on_sale'">
+              <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
+              <span v-if="needConsult" class="b-hint">请先点击「站内咨询」与卖家沟通，约定时间地点后再下单</span>
+            </template>
             <span v-else class="b-hint">当前状态不可下单</span>
 
             <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
@@ -103,7 +102,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getItem, addFavorite, removeFavorite, changeItemStatus } from '../../api/m02/index.js'
+import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
 
@@ -115,6 +114,8 @@ const error = ref('')
 const actionError = ref('')
 const imageIndex = ref(0)
 const me = ref(null)
+/** A 的会话资格结果：{ itemId, hasConversation, canOrder }；null 表示未取到 */
+const eligibility = ref(null)
 
 const activeImage = computed(() => {
   if (!item.value) return ''
@@ -130,12 +131,32 @@ const sellerName = computed(() => {
 })
 const sellerInitial = computed(() => (sellerName.value || '用').slice(0, 1))
 
+/** V1.4 强制先聊后买：能否下单以 A 的会话资格为准；接口未就绪时保持原行为，由 C 后端强制校验。 */
+const canOrder = computed(() => {
+  if (!item.value || item.value.status !== 'on_sale') return false
+  return eligibility.value ? Boolean(eligibility.value.canOrder) : true
+})
+const needConsult = computed(() => Boolean(
+  item.value && item.value.status === 'on_sale' && eligibility.value && !eligibility.value.hasConversation
+))
+
+async function loadEligibility() {
+  eligibility.value = null
+  if (!item.value || item.value.restricted || item.value.status !== 'on_sale') return
+  try {
+    eligibility.value = await getConversationEligibility(item.value.id)
+  } catch (e) {
+    eligibility.value = null
+  }
+}
+
 async function load() {
   loading.value = true
   error.value = ''
   try {
     item.value = await getItem(route.params.id)
     imageIndex.value = 0
+    await loadEligibility()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -449,8 +470,12 @@ onMounted(async () => {
   box-shadow: 0 6px 16px rgba(79, 70, 229, 0.22);
 }
 
-.b-btn--primary:hover {
+.b-btn--primary:hover:not(:disabled) {
   background: linear-gradient(90deg, #4338ca, #1d4ed8);
+}
+
+.b-btn--primary:disabled {
+  box-shadow: none;
 }
 
 .b-btn--plain-danger {

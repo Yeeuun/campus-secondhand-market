@@ -48,6 +48,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<OrderQueryPort> orderQuery;
     private final ObjectProvider<OrderClosePort> orderClose;
     private final ObjectProvider<ConversationPort> conversation;
+    private final ObjectProvider<ConversationAccessPort> conversationAccess;
 
     public ItemService(ItemRepository itemRepository,
                        ItemImageRepository itemImageRepository,
@@ -57,7 +58,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<FavoriteQueryPort> favoriteQuery,
                        ObjectProvider<OrderQueryPort> orderQuery,
                        ObjectProvider<OrderClosePort> orderClose,
-                       ObjectProvider<ConversationPort> conversation) {
+                       ObjectProvider<ConversationPort> conversation,
+                       ObjectProvider<ConversationAccessPort> conversationAccess) {
         this.itemRepository = itemRepository;
         this.itemImageRepository = itemImageRepository;
         this.categoryQuery = categoryQuery;
@@ -67,6 +69,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.orderQuery = orderQuery;
         this.orderClose = orderClose;
         this.conversation = conversation;
+        this.conversationAccess = conversationAccess;
     }
 
     // ---------------- M02 发布与三态管理 ----------------
@@ -391,12 +394,12 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
 
     /** 会话参与者查询失败时按不可见降级，避免因 M05 不可用导致详情整页报错。 */
     private boolean isParticipant(Long itemId, Long viewerId) {
-        ConversationPort port = conversation.getIfAvailable();
+        ConversationAccessPort port = conversationAccess.getIfAvailable();
         if (port == null) {
             return false;
         }
         try {
-            return port.isParticipant(itemId, viewerId);
+            return port.hasConversationForItem(itemId, viewerId);
         } catch (RuntimeException exception) {
             log.warn("查询会话参与者失败，按不可见降级: itemId={}, userId={}", itemId, viewerId, exception);
             return false;
