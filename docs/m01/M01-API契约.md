@@ -79,3 +79,6 @@ A 暂时维护共享路由适配，仅支持 avatar；不承担 B 商品图或 D
 Postman：同目录 `CampusMarket-M01.postman_collection.json`，保留 Cookie jar，按顺序执行；发码后从本机模拟收件文件填写 collection 的 verificationCode，上传项需手工选择图片。
 
 SMTP 模式发码仍使用原有接口和响应，不返回验证码；应到校园邮箱实际查收，不读取 Mock 收件目录。SMTP 故障返回 503 MAIL_UNAVAILABLE，不能自动回退 Mock。来源限流独立于邮箱冷却，按服务器直接看到的 remoteAddr 计数，不信任请求头伪造 IP；具体配置与部署限制见 M01 README。
+
+## V1.2 简介增量
+本人资料响应和公开资料的 `user` 新增 `bio`（字符串或 null）。`PATCH /api/v1/users/me` 除原字段外允许 `bio`，空字符串或 null 清空，最多 100 个 Unicode 码点；角色、状态、邮箱、用户 ID 仍不可修改。公开资料仍不返回邮箱、角色、状态、订单或收藏。部署新代码前必须先执行已协调编号的增量迁移。

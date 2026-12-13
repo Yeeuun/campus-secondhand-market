@@ -110,6 +110,22 @@ abstract class IdentityAcceptance {
         mvc.perform(patch("/api/v1/users/me").with(authentication(token(user))).contentType("application/json").content("{\"nickname\":\"x\"}"))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
     }
+    @Test void bioIsPersistentPublicAndLimitedByUnicodeCodePoints() throws Exception {
+        String text="😀".repeat(100);
+        String payload=new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of("bio",text));
+        mvc.perform(patch("/api/v1/users/me").with(authentication(token(user))).with(csrf()).contentType("application/json").content(payload))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.bio").value(text));
+        mvc.perform(get("/api/v1/users/me").with(authentication(token(user))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.bio").value(text));
+        mvc.perform(get("/api/v1/users/"+user.id()+"/profile").with(authentication(token(admin))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.user.bio").value(text));
+        String tooLong=new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of("bio",text+"a"));
+        mvc.perform(patch("/api/v1/users/me").with(authentication(token(user))).with(csrf()).contentType("application/json").content(tooLong))
+            .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/v1/users/me").with(authentication(token(user))).with(csrf()).contentType("application/json").content("{\"bio\":\"\"}"))
+            .andExpect(status().isOk());
+        assertThat(accounts.find(user.id()).orElseThrow().bio()).isNull();
+    }
     @Test void expiredAndBannedAccountCannotObtainIdentity() {
         as(admin); jdbc.update("UPDATE `user` SET status='banned' WHERE id=?",admin.id());
         rejected("ACCOUNT_BANNED",current::requireCurrentIdentity);

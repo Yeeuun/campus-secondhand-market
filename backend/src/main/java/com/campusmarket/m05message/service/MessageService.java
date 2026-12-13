@@ -58,7 +58,7 @@ public class MessageService {
     @Transactional(readOnly=true,isolation=Isolation.READ_COMMITTED)
     public MessageViews.History history(long id,Long before,Long after,int limit) {
         long actor=identity.requireCurrentUserId(); Conversation c=participant(id,actor); validatePage(before,after,limit);
-        var rows=new ArrayList<>(repository.history(id,before==null?Long.MAX_VALUE:before,after==null?0:after,limit+1));
+        var rows=new ArrayList<>(repository.history(id,actor,before==null?Long.MAX_VALUE:before,after==null?0:after,limit+1));
         boolean more=rows.size()>limit; if(more) rows.remove(rows.size()-1);
         if(after==null) Collections.reverse(rows);
         return new MessageViews.History(view(c,actor),rows,more&&after==null?rows.get(0).id():null,more);
@@ -66,7 +66,7 @@ public class MessageService {
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void read(long id,long messageId) {
         long actor=identity.requireCurrentUserId(); participant(id,actor); Conversation c=repository.lock(id);
-        if(messageId<=0 || !repository.hasMessage(id,messageId)) throw invalid();
+        if(messageId<=0 || !repository.hasMessage(id,actor,messageId)) throw invalid();
         repository.read(c,actor,messageId);
     }
     private Conversation participant(long id,long actor) {
@@ -84,7 +84,7 @@ public class MessageService {
         try { item=items.find(c.itemId()); } catch(M05Exception unavailable) { item=null; }
         String reason=reason(c,item);
         return new MessageViews.Thread(c.id(),c.itemId(),item==null?c.itemTitle():item.title(),item==null?"unavailable":item.status(),item==null?null:item.thumbnailUrl(),item==null?null:item.price(),actor==c.buyerId(),
-                users.find(actor==c.buyerId()?c.sellerId():c.buyerId()),repository.unread(c,actor),c.lastMessageAt(),reason!=null,reason);
+                users.find(actor==c.buyerId()?c.sellerId():c.buyerId()),repository.unread(c,actor),c.lastMessageAt(),repository.preview(c.id(),actor),reason!=null,reason);
     }
     private String reason(Conversation c,ItemMessagingQuery.Item item) {
         if(!active(users.find(c.buyerId())) || !active(users.find(c.sellerId()))) return "ACCOUNT_UNAVAILABLE";

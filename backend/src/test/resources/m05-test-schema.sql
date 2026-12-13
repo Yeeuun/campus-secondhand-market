@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS conversation (
  UNIQUE(item_id,buyer_id),CHECK(buyer_id<>seller_id)
 );
 CREATE TABLE IF NOT EXISTS message (
- id BIGINT AUTO_INCREMENT PRIMARY KEY,conversation_id BIGINT NOT NULL,sender_id BIGINT NOT NULL,
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,conversation_id BIGINT NOT NULL,sender_id BIGINT, recipient_id BIGINT, event_key VARCHAR(160) UNIQUE, msg_type VARCHAR(20) NOT NULL DEFAULT 'text',
  -- H2 counts UTF-16 units; MySQL utf8mb4 VARCHAR(500) counts code points.
  content VARCHAR(1000) NOT NULL,created_at TIMESTAMP(6) NOT NULL,
  FOREIGN KEY(conversation_id) REFERENCES conversation(id)
