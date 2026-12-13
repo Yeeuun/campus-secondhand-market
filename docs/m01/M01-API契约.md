@@ -63,6 +63,7 @@ PATCH 示例：`{"nickname":"新昵称","avatarUrl":"/uploads/avatars/1/服务�
 | 403 | FORBIDDEN / ACCOUNT_BANNED | 非本人头像、非管理员封禁调用、账号被封禁 |
 | 404 | USER_NOT_FOUND | 目标账号不存在 |
 | 429 | CODE_COOLDOWN | 同一邮箱距上次成功发码不足 60 秒；边界 60 秒可重发 |
+| 429 | CODE_SOURCE_LIMIT | 同一直接来源 IP 在 10 分钟窗口内超过默认 5 次发码尝试；稍后重试 |
 | 503 | MAIL_UNAVAILABLE / UPLOAD_UNAVAILABLE / DATABASE_UNAVAILABLE | 对应依赖不可用，不返回内部异常 |
 
 安全过滤器可能优先返回 CSRF 错误，例如未登录且未带令牌的写请求返回 403；带有效 CSRF 但未登录的受保护请求返回 401。具体错误不会泄露验证码、SQL 或保护密钥。
@@ -74,3 +75,5 @@ A 暂时维护共享路由适配，仅支持 avatar；不承担 B 商品图或 D
 默认文件根目录为 backend 下的 `uploads`（`UPLOAD_DIR` 可覆盖），只映射 `/uploads/avatars/**`，随机文件名、用户目录绑定归属，无业务关联前也归上传者所有。读取图片同样要求登录。未被引用的上传文件暂不自动清理；上线前应补清理规则。B/D 接入时扩展共享适配，不新增竞争路由。
 
 Postman：同目录 `CampusMarket-M01.postman_collection.json`，保留 Cookie jar，按顺序执行；发码后从本机模拟收件文件填写 collection 的 verificationCode，上传项需手工选择图片。
+
+SMTP 模式发码仍使用原有接口和响应，不返回验证码；应到校园邮箱实际查收，不读取 Mock 收件目录。SMTP 故障返回 503 MAIL_UNAVAILABLE，不能自动回退 Mock。来源限流独立于邮箱冷却，按服务器直接看到的 remoteAddr 计数，不信任请求头伪造 IP；具体配置与部署限制见 M01 README。

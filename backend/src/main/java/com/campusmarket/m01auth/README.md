@@ -1,5 +1,17 @@
 # M01 登录与个人资料 MVP
 
+## SMTP 配置与模式切换
+
+在仓库根目录的 PowerShell 7 中执行 `./backend/scripts/Configure-M01Smtp.ps1`，在提示中输入发件邮箱和**新的**授权码（Read-Host -AsSecureString 隐藏输入）。不把授权码写成命令参数或发送到聊天。脚本将邮箱与授权码一起用当前 Windows 用户 DPAPI 加密保存到已忽略的 backend/target/m01-smtp.dpapi，不写明文配置；清理 target 后须重新配置。此前在聊天中出现的授权码不使用，应在邮箱侧撤销。
+
+配置完成后可执行 `./backend/scripts/Test-M01SmtpConnection.ps1`：仅检查 SSL/TLS 连接与身份认证，不发送邮件。启动真实 MySQL＋SMTP：`./backend/scripts/Start-M01Dev.ps1 -MailMode Smtp`；独立 Mock：同一命令使用 `-MailMode Mock`（默认）。切换前先停止原 8080 后端，保留前端。SMTP 开启时必须关闭 Mock，同时开启会拒绝启动；SMTP 失败只返回 503 MAIL_UNAVAILABLE，不降级。
+
+环境覆盖：CAMPUSMARKET_SMTP_HOST（默认 smtp.qq.com）、CAMPUSMARKET_SMTP_PORT（465）、CAMPUSMARKET_SMTP_USERNAME、CAMPUSMARKET_SMTP_AUTH_CODE、CAMPUSMARKET_SMTP_FROM（默认同用户名）。模式变量为 M01_SMTP_ENABLED／M01_MOCK_MAIL_ENABLED。仅在进程环境或本机安全配置注入凭据，不提交账号及授权码；环境变量优先于本地加密文件。From 必须与认证账号一致。SSL、认证、服务器身份校验开启，使用默认受信任证书链；不设 trust=*、不关闭证书检查、不启用邮件调试日志。连接／读取／写入超时分别为 3000／5000／5000 ms。
+
+邮件为 UTF-8 中文纯文本，仅有固定主题、固定正文与业务生成的六位码，没有通用任意收件人／正文接口。适配器再次检查校园邮箱策略，发码业务和十分钟／六十秒／五次失效等规则不变。 SMTP 接收发送请求不代表收件箱实际收到：由用户在前端填写自己的校园邮箱、查收邮件、输入收到的码登录后，才能记录真实收件成功。
+
+新增单实例来源限制：默认同一直接来源 IP 每 10 分钟最多 5 次发码尝试（包含投递失败），可通过 M01_CODE_SOURCE_LIMIT 调整正整数；不读取任意 X-Forwarded-For。经 Vite／反向代理的请求可能共用一个来源配额，公网部署应在可信代理／网关补充限流；当前固定窗口在服务重启后重置、最多保留 10000 个活动来源。不能用关闭原有邮箱冷却的方法排障。
+
 - 负责人：A
 - 职责：账号注册登录、身份状态和 Session 能力；其他模块依赖其认证上下文。
 - 协作边界：被 M05、M08 及所有受保护接口依赖；具体认证与禁用接口由 A 确认。

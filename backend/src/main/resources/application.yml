@@ -1,4 +1,18 @@
 spring:
+  mail:
+    host: ${CAMPUSMARKET_SMTP_HOST:smtp.qq.com}
+    port: ${CAMPUSMARKET_SMTP_PORT:465}
+    username: ${CAMPUSMARKET_SMTP_USERNAME:}
+    password: ${CAMPUSMARKET_SMTP_AUTH_CODE:}
+    default-encoding: UTF-8
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.ssl.enable]": true
+      "[mail.smtp.ssl.checkserveridentity]": true
+      "[mail.smtp.connectiontimeout]": 3000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+      "[mail.debug]": false
   application:
     name: campusmarket-backend
   datasource:
@@ -24,6 +38,10 @@ server:
         secure: ${SESSION_COOKIE_SECURE:false}
 
 m01:
+  smtp:
+    enabled: ${M01_SMTP_ENABLED:false}
+    from: ${CAMPUSMARKET_SMTP_FROM:${CAMPUSMARKET_SMTP_USERNAME:}}
+  code-source-limit: ${M01_CODE_SOURCE_LIMIT:5}
   allowed-email-domains: ${CAMPUSMARKET_ALLOWED_EMAIL_DOMAINS:mail.szpu.edu.cn}
   verification-secret: ${M01_VERIFICATION_SECRET:}
   mock-mail-enabled: ${M01_MOCK_MAIL_ENABLED:false}

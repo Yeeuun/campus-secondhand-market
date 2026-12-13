@@ -9,6 +9,9 @@ spring:
       mode: always
       schema-locations: classpath:m01-test-schema.sql
 m01:
+  smtp:
+    enabled: false
+  code-source-limit: 10000
   verification-secret: unit-test-only-key-not-a-production-secret-123456
   mock-mail-enabled: true
   mock-mailbox-dir: ./target/test-mailbox

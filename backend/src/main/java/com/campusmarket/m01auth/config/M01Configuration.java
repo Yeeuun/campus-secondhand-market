@@ -10,9 +10,11 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.mail.javamail.JavaMailSender;
 
 @Configuration
-@EnableConfigurationProperties(M01Properties.class)
+@EnableConfigurationProperties({M01Properties.class, SmtpProperties.class})
 public class M01Configuration {
     @Bean public Clock m01Clock() { return Clock.systemUTC(); }
     @Bean public SecureRandom m01Random() { return new SecureRandom(); }
@@ -22,7 +24,19 @@ public class M01Configuration {
         }
         return new CampusEmailPolicy(properties.allowedEmailDomains());
     }
-    @Bean public MailSender mailSender(M01Properties properties, Environment environment) {
+    @Bean public MailSender m01MailSender(M01Properties properties, SmtpProperties smtp, Environment environment,
+            ObjectProvider<JavaMailSender> transport, CampusEmailPolicy policy) {
+        if (smtp.enabled()) {
+            if (properties.mockMailEnabled()) throw new IllegalStateException("Choose exactly one mail mode: SMTP or Mock");
+            String username=environment.getProperty("spring.mail.username", "");
+            String password=environment.getProperty("spring.mail.password", "");
+            if (username.isBlank() || password.isBlank() || smtp.from()==null || !smtp.from().equalsIgnoreCase(username)) {
+                throw new IllegalStateException("SMTP requires credentials and From matching the authenticated account");
+            }
+            JavaMailSender sender=transport.getIfAvailable();
+            if(sender==null) throw new IllegalStateException("JavaMailSender not configured");
+            return new SmtpMailSender(sender, policy, smtp.from());
+        }
         if (!properties.mockMailEnabled()) {
             return (recipient, code) -> { throw new MailDeliveryException("Mail adapter not configured", null); };
         }

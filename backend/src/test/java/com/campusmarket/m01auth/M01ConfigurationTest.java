@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class M01ConfigurationTest {
     private final ApplicationContextRunner runner=new ApplicationContextRunner().withUserConfiguration(M01Configuration.class)
-            .withPropertyValues("m01.mock-mail-enabled=false", "m01.allowed-email-domains=mail.szpu.edu.cn",
+            .withPropertyValues("m01.smtp.enabled=false", "m01.mock-mail-enabled=false", "m01.allowed-email-domains=mail.szpu.edu.cn",
                     "m01.verification-secret=unit-test-only-key-not-for-production-0000",
                     "m01.upload-dir=target/config-test-uploads","m01.mock-mailbox-dir=target/config-test-mailbox");
     @Test void defaultDeliveryNeverFallsBackToMock() {
@@ -35,5 +35,13 @@ class M01ConfigurationTest {
     @Test void mailboxCannotBeServedAsUploads() {
         runner.withPropertyValues("m01.mock-mail-enabled=true","spring.profiles.active=dev",
                 "m01.mock-mailbox-dir=target/config-test-uploads/avatars/inbox").run(context -> assertThat(context).hasFailed());
+    }
+    @Test void smtpAndMockCannotBothBeEnabled() {
+        runner.withPropertyValues("m01.smtp.enabled=true","m01.mock-mail-enabled=true")
+                .run(context -> assertThat(context).hasFailed());
+    }
+    @Test void smtpWithoutCredentialsFailsClosed() {
+        runner.withPropertyValues("m01.smtp.enabled=true","spring.mail.username=","spring.mail.password=")
+                .run(context -> assertThat(context).hasFailed());
     }
 }

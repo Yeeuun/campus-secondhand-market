@@ -27,13 +27,16 @@ public class AuthController {
     private final SecurityContextRepository contexts;
     private final CurrentUserService current;
     private final SessionRegistry registry;
-    public AuthController(AuthService auth,SessionAuthenticationStrategy strategy,SecurityContextRepository contexts,CurrentUserService current,SessionRegistry registry) {
+    private final CodeSourceLimiter sourceLimiter;
+    public AuthController(AuthService auth,SessionAuthenticationStrategy strategy,SecurityContextRepository contexts,CurrentUserService current,SessionRegistry registry,CodeSourceLimiter sourceLimiter) {
         this.auth=auth; this.strategy=strategy; this.contexts=contexts; this.current=current; this.registry=registry;
+        this.sourceLimiter=sourceLimiter;
     }
     @GetMapping("/csrf") public ApiResponse<Map<String,String>> csrf(CsrfToken token) {
         return ApiResponse.ok(Map.of("headerName",token.getHeaderName(),"token",token.getToken()));
     }
-    @PostMapping("/code") public ApiResponse<Map<String,Integer>> code(@Valid @RequestBody CodeRequest request) {
+    @PostMapping("/code") public ApiResponse<Map<String,Integer>> code(@Valid @RequestBody CodeRequest request,HttpServletRequest httpRequest) {
+        sourceLimiter.acquire(httpRequest.getRemoteAddr());
         auth.sendCode(request.email()); return ApiResponse.ok(Map.of("expiresIn",600,"retryAfter",60));
     }
     @PostMapping("/login") public ApiResponse<Profile> login(@Valid @RequestBody LoginRequest body,HttpServletRequest request,HttpServletResponse response) {

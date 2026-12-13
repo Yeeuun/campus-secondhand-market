@@ -23,6 +23,18 @@ import static org.assertj.core.api.Assertions.*;
 class M01HttpSmokeTest {
     @LocalServerPort int port;
     @Autowired ObjectMapper json;
+    @Autowired org.springframework.mail.javamail.JavaMailSender smtpTransport;
+    @Test void smtpTransportKeepsTlsAndFiniteTimeouts() {
+        assertThat(smtpTransport).isInstanceOf(org.springframework.mail.javamail.JavaMailSenderImpl.class);
+        var configured=(org.springframework.mail.javamail.JavaMailSenderImpl)smtpTransport;
+        assertThat(configured.getDefaultEncoding()).isEqualTo("UTF-8");
+        var settings=configured.getJavaMailProperties();
+        assertThat(settings.getProperty("mail.smtp.ssl.enable")).isEqualTo("true");
+        assertThat(settings.getProperty("mail.smtp.ssl.checkserveridentity")).isEqualTo("true");
+        assertThat(settings.getProperty("mail.smtp.connectiontimeout")).isEqualTo("3000");
+        assertThat(settings.getProperty("mail.smtp.timeout")).isEqualTo("5000");
+        assertThat(settings.getProperty("mail.smtp.writetimeout")).isEqualTo("5000");
+    }
     @Test void actualHttpCookiesCsrfLoginProfileLogout() throws Exception {
         CookieManager cookies=new CookieManager(null,CookiePolicy.ACCEPT_ALL);
         HttpClient client=HttpClient.newBuilder().cookieHandler(cookies).build();
