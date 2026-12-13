@@ -156,6 +156,20 @@
 
 回滚：`git revert` 本次提交，回到 fail-open 版本。
 
+## 2026-12-13 恢复在售契约与 C 对齐（返回处置结果、去掉反向回调）
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemTradePort.java` | `restoreOnSaleIfSold` 返回 `RestoreOutcome`；新增枚举 `RESTORED_ON_SALE` / `KEPT_UNAVAILABLE` | C 需要按结果区分普通订单取消与管理员取消 | C 的 `OrderItemPort` 适配需消费返回值 |
+| `m02item/service/ItemService.java` | 账号状态无法确认时改为**抛 503 `DEPENDENCY_UNAVAILABLE`**，不再转下架 | C 要求不静默降级，避免「订单已取消但商品状态被擅自改动」 | 调用方事务回滚后重试 |
+| `m02item/service/ItemService.java` | 恢复前新增审核驳回判断：`rejected` 不恢复，转下架；`pending` 按先发后审正常恢复 | C 提出审核状态需参与恢复判定 | 仅 B |
+| `m02item/service/ItemService.java` | `blockRestore` **移除 `notifyDownstream` 调用** | 本方法由 C 在取消订单事务内调用，再回调 `OrderClosePort` 会形成 C→B→C 循环调用 | 会话只读与订单关闭由 C 的取消流程负责 |
+| `m02item/support/ErrorCode.java` | 新增 `DEPENDENCY_UNAVAILABLE`（503） | 账号服务不可用需要明确错误码 | 仅新增，不影响既有码 |
+
+验证：JDK 17 编译通过。TC-P1-02-041（不回调下游）已通过代码核对。
+
+回滚：`git revert` 本次提交；恢复返回 `void` 需同步回退 C 的适配。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |

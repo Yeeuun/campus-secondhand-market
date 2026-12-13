@@ -19,8 +19,21 @@ public interface ItemTradePort {
     /** 卖家同意交易：在售 → 已售；未更新到行时抛 409。 */
     void markSold(Long itemId);
 
-    /** 订单取消后释放商品：仅已售 → 在售；管理员强制下架的商品保持下架（BR-P1-04-02）。 */
-    void restoreOnSaleIfSold(Long itemId);
+    /**
+     * 订单取消后释放商品：仅「已售且未被强制下架」恢复到在售（BR-P1-04-02）。
+     * 管理员强制下架、审核驳回、卖家账号停用、商品信息不全时保持不可售并返回 KEPT_UNAVAILABLE。
+     * 卖家账号状态无法确认时抛 503，由调用方事务回滚后重试，不会静默恢复在售。
+     * 本方法只改商品状态，<b>不回调订单关闭与会话服务</b>，避免与调用方的取消流程形成循环调用。
+     */
+    RestoreOutcome restoreOnSaleIfSold(Long itemId);
+
+    /** 订单取消后释放商品的处置结果。 */
+    enum RestoreOutcome {
+        /** 商品已处于在售，可继续交易。 */
+        RESTORED_ON_SALE,
+        /** 保持不可售：管理员下架、审核驳回、账号停用或信息不全，调用方无需再触发下架联动。 */
+        KEPT_UNAVAILABLE
+    }
 
     /** 商品是否处于管理员强制下架状态。 */
     boolean isForcedOffShelf(Long itemId);

@@ -78,6 +78,7 @@ class M04ItemAdapter implements OrderClosePort {
 | `PendingTradeQueryPort` | C → B | `findPendingTradeItemIds(sellerId)` | 卖家封禁时识别「待交易中的已售商品」一并下架；未实现时只下架在售商品 |
 | `ItemQueryPort` | B → C、A | `findStatus(itemId)` | 下单前校验在售、已售禁止未沟通用户发起新会话 |
 | `ItemTradePort` | B → C | `lockById(itemId)` → `ItemSnapshot(itemId, sellerId, title, price, status, coverUrl)` | 交易锁商品行并返回快照，`coverUrl` 供订单快照使用 |
+| `ItemTradePort` | B → C | `restoreOnSaleIfSold(itemId)` → `RESTORED_ON_SALE` / `KEPT_UNAVAILABLE` | 订单取消后释放商品；不回调订单与会话，避免循环调用 |
 
 两个会话接口职责分开：`ConversationAccessPort` 只查询，`ConversationPort` 只做下架回调。集成方按 A 的现有实现提供适配 Bean：
 
@@ -89,6 +90,27 @@ ConversationAccessPort conversationAccessPort(ConversationEligibilityService eli
 ```
 
 前端「确认下单」入口由 A 的 `GET /api/v1/conversations/by-item/{itemId}/me` 决定，返回 `{itemId, hasConversation, canOrder}`；B 的详情页只用 `canOrder` 控制按钮可用性，不自行拼接商品状态。
+
+## 订单取消与商品恢复契约
+
+`ItemTradePort.restoreOnSaleIfSold(itemId)` 返回 `RestoreOutcome`（`RESTORED_ON_SALE` / `KEPT_UNAVAILABLE`）：
+
+| 场景 | 处理 | 返回值 |
+|---|---|---|
+| 商品已在售 | 幂等，不改状态 | `RESTORED_ON_SALE` |
+| 商品不存在或已下架 | 不动 | `KEPT_UNAVAILABLE` |
+| 管理员强制下架 | 保持下架 | `KEPT_UNAVAILABLE` |
+| 审核驳回 | 转下架，原因「商品审核未通过，请修改后重新发布」 | `KEPT_UNAVAILABLE` |
+| 卖家账号停用 | 转下架，`source=admin`，原因「卖家账号已停用」 | `KEPT_UNAVAILABLE` |
+| 卖家账号无法确认（正式环境） | **抛 503 `DEPENDENCY_UNAVAILABLE`**，调用方事务回滚后重试 | — |
+| 商品信息或图片缺失 | 转下架，`source=seller` | `KEPT_UNAVAILABLE` |
+| 正常 | 恢复 `on_sale`，`off_shelf_source` 清空 | `RESTORED_ON_SALE` |
+
+三条约束：
+
+1. **审核状态**：`rejected` 不恢复；`pending` 按先发后审规则正常恢复在售。
+2. **不静默降级**：账号状态无法确认时抛 503 让调用方回滚，既不会错误恢复在售，也不会擅自下架商品。
+3. **不回调下游**：本方法只改商品状态，不调用 `OrderClosePort`、`ConversationPort`。它由 C 在取消订单事务内调用，反向回调 C 会形成循环调用；会话只读与订单关闭由 C 在自己的取消流程中处理。
 
 ## 并发与锁顺序约定
 

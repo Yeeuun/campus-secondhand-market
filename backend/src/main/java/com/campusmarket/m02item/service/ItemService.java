@@ -369,36 +369,43 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     }
 
     @Override
-    public void restoreOnSaleIfSold(Long itemId) {
+    public RestoreOutcome restoreOnSaleIfSold(Long itemId) {
         Item item = itemRepository.findById(itemId);
-        if (item == null || ItemStatus.ON_SALE.equals(item.status())) {
-            return;
+        if (item == null) {
+            return RestoreOutcome.KEPT_UNAVAILABLE;
+        }
+        if (ItemStatus.ON_SALE.equals(item.status())) {
+            return RestoreOutcome.RESTORED_ON_SALE;
         }
         // BR-P1-04-02：管理员强制下架的商品，订单取消后仍保持下架
         if (ItemStatus.SOURCE_ADMIN.equals(item.offShelfSource())) {
-            return;
+            return RestoreOutcome.KEPT_UNAVAILABLE;
         }
         if (!ItemStatus.SOLD.equals(item.status())) {
-            return;
+            return RestoreOutcome.KEPT_UNAVAILABLE;
         }
-        // V1.4 4.4.4：卖家账号失效时不恢复在售；商品信息或图片缺失时转下架，待卖家补充后重新上架
+        // 审核驳回的商品不得恢复；pending 按先发后审规则允许在售
+        if (ItemStatus.AUDIT_REJECTED.equals(item.auditStatus())) {
+            blockRestore(item, ItemStatus.SOURCE_SELLER, "商品审核未通过，请修改后重新发布");
+            return RestoreOutcome.KEPT_UNAVAILABLE;
+        }
         SellerState state = sellerState(item.sellerId());
         if (state == SellerState.INACTIVE) {
             blockRestore(item, ItemStatus.SOURCE_ADMIN, "卖家账号已停用");
-            return;
+            return RestoreOutcome.KEPT_UNAVAILABLE;
         }
         if (state == SellerState.UNKNOWN) {
-            // 正式环境 fail-closed：无法确认账号状态时不得恢复在售，但保留卖家自行重新上架的可能
-            blockRestore(item, ItemStatus.SOURCE_SELLER, "暂时无法校验卖家账号状态，请稍后重新上架");
-            return;
+            // 正式环境不静默降级：抛 503 让调用方事务回滚后重试
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "无法校验卖家账号状态，请稍后重试");
         }
         if (!isRestorable(item)) {
             blockRestore(item, ItemStatus.SOURCE_SELLER, "商品信息不完整，请补充后重新上架");
-            return;
+            return RestoreOutcome.KEPT_UNAVAILABLE;
         }
         if (itemRepository.updateStatusOnly(itemId, ItemStatus.ON_SALE) == 0) {
             throw new BizException(ErrorCode.ITEM_STATE_CONFLICT, "商品恢复在售失败，请刷新后重试");
         }
+        return RestoreOutcome.RESTORED_ON_SALE;
     }
 
     /** 卖家账号状态：确认有效、确认停用、无法确认。 */
@@ -439,9 +446,14 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         return !itemImageRepository.findUrlsByItemId(item.id()).isEmpty();
     }
 
+    /**
+     * 恢复受阻时转下架。这里只改商品状态，不回调订单关闭与会话服务：
+     * 本方法由 C 在取消订单事务内调用，再反向回调 C 会形成循环调用，
+     * 会话只读与订单关闭由 C 在取消流程内处理。
+     */
     private void blockRestore(Item item, String source, String reason) {
         itemRepository.updateStatus(item.id(), ItemStatus.OFF_SHELF, source, reason, item.auditStatus());
-        notifyDownstream(item.id());
+        log.info("商品恢复在售受阻并转下架: itemId={}, source={}, reason={}", item.id(), source, reason);
     }
 
     @Override
