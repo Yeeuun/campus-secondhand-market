@@ -6,11 +6,17 @@
 
 V1.3 取消信息字段为可空列，历史取消数据不回填。旧隔离库可先确认 `DB_URL` 指向 `campus_market_m04_dev`，再单独编译并运行 `CancellationSchemaUpgrade.java`；该脚本只对本机隔离库执行 `ALTER TABLE trade_order ADD cancel_reason ..., ADD cancelled_at ...`，已存在两列时不会重复变更，发现半完成结构会停止。正式迁移不得使用此脚本。
 
+V1.3 订单通知测试使用 `04_test_order_notice.sql` 定义**仅测试**事务记录表，外键随测试订单删除而级联清理。已有隔离库可运行 `OrderNoticeSchemaUpgrade.java`：程序只接受回环地址的 `campus_market_m04_dev`，要求 `trade_order` 当前为空，只创建测试表，不改订单结构或删除数据。运行程序前再次核对目标库及待保留订单；不得在共享或正式库执行。`OrderHttpCheck.MockDependencies` 的测试端口将 M04 通知写入该表，并支持在写入后注入异常以验证事务回滚；适配器不在 `backend/src/main`。
+
 ```powershell
 $cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
-javac --release 17 -cp $cp -d backend/target/m04-schema database/local-test/m04/CancellationSchemaUpgrade.java
+New-Item -ItemType Directory -Force backend/target/m04-schema | Out-Null
+javac --release 17 -cp $cp -d backend/target/m04-schema database/local-test/m04/CancellationSchemaUpgrade.java database/local-test/m04/OrderNoticeSchemaUpgrade.java
 java -cp "backend/target/m04-schema;$cp" CancellationSchemaUpgrade
+java -cp "backend/target/m04-schema;$cp" OrderNoticeSchemaUpgrade
 ```
+
+`OrderNoticeSchemaUpgrade` 会拒绝非目标数据库和非空订单表。执行后不要运行任何全库清理脚本；测试程序只删除自己创建的订单，并通过外键清理对应通知记录。
 
 使用本页已有的 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 和编译后的 classpath，在仓库根目录执行：
 
@@ -126,6 +132,8 @@ New-Item -ItemType Directory -Force backend/target/m04-auto-check | Out-Null
 & 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -cp $all -d backend/target/m04-auto-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderAutoCompletionCheck.java
 & 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-auto-check;$all" OrderAutoCompletionCheck
 ```
+
+启用通知记录表后，`OrderLifecycleCheck`、`OrderDecisionCheck`、`OrderCollaborationCheck` 和 `OrderAutoCompletionCheck` 同时断言事件、收件人和次数；生命周期检查还会在测试通知已写入当前事务后注入异常，验证通知、订单取消和商品恢复一起回滚。完整检查必须使用本目录 test-only `MockDependencies`；适配器不在正式运行包。M04 开启而缺少正式 `OrderNoticePort` 时应启动失败。
 
 2026-12-13 实测 16 项通过。直接调用覆盖固定 72 小时边界、每批 2 条、单条失败后继续、下一轮重试、重复扫描和并发；真正的 `@Scheduled` 线程在重启后处理了遗留到期单。默认门禁关闭的启动复核也通过：健康检查 200、订单 GET 503。此验证不代表正式 A/B 或 D 模块联调。
 

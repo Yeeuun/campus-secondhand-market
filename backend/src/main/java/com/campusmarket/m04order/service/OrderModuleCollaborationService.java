@@ -19,12 +19,14 @@ public class OrderModuleCollaborationService {
     private final TradeOrderRepository orders;
     private final OrderLockingService locking;
     private final OrderItemPort items;
+    private final OrderNoticePort notices;
 
     public OrderModuleCollaborationService(TradeOrderRepository orders, OrderLockingService locking,
-                                          OrderItemPort items) {
+                                          OrderItemPort items, OrderNoticePort notices) {
         this.orders = orders;
         this.locking = locking;
         this.items = items;
+        this.notices = notices;
     }
 
     /**
@@ -40,7 +42,9 @@ public class OrderModuleCollaborationService {
                 || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
             throw new IllegalStateException("B must call within a writable item-lock transaction");
         }
-        return orders.closePendingForItem(itemId, "商品已下架", OrderBusinessClock.now());
+        var closed = orders.closePendingForItem(itemId, "商品已下架", OrderBusinessClock.now());
+        closed.forEach(order -> send(order, order.getBuyerId(), OrderNoticeEventType.ITEM_OFF_SHELF_CLOSED));
+        return closed.size();
     }
 
     /**
@@ -76,6 +80,7 @@ public class OrderModuleCollaborationService {
                 OrderBusinessClock.now())) {
             throw new OrderApplicationService.OrderConflictException("Order status changed");
         }
+        sendBoth(order, OrderNoticeEventType.ADMIN_CANCELLED);
         return new OrderDecisionResponse(orderId, OrderStatus.CANCELLED.getValue());
     }
 
@@ -90,6 +95,16 @@ public class OrderModuleCollaborationService {
     private static OrderFact fact(TradeOrder order) {
         return new OrderFact(order.getId(), order.getStatus(), order.getBuyerId(),
                 order.getSellerId(), order.getCompletedAt());
+    }
+
+    private void send(TradeOrder order, long recipientId, OrderNoticeEventType event) {
+        notices.sendOrderNotice(new OrderNoticeCommand(order.getId(), order.getItemId(), order.getBuyerId(),
+                order.getSellerId(), recipientId, event));
+    }
+
+    private void sendBoth(TradeOrder order, OrderNoticeEventType event) {
+        send(order, order.getBuyerId(), event);
+        send(order, order.getSellerId(), event);
     }
 
     public record OrderFact(long orderId, OrderStatus status, long buyerId,

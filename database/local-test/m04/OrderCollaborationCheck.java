@@ -66,6 +66,8 @@ public final class OrderCollaborationCheck {
                 check(pendingCancelled.getCancelBy() == CancelBy.ADMIN
                         && "E 模块确认的违规申请".equals(pendingCancelled.getCancelReason())
                         && pendingCancelled.getCancelledAt() != null, "admin cancellation metadata persisted");
+                check(noticeTotal(jdbc, adminPending, "ADMIN_CANCELLED") == 2,
+                        "admin cancellation notifies both participants once");
                 expectInvalidAdminReason(collaboration, adminEligible, " ");
                 expectInvalidAdminReason(collaboration, adminEligible, "x".repeat(201));
 
@@ -74,6 +76,8 @@ public final class OrderCollaborationCheck {
                 check("on_sale".equals(itemStatus(jdbc))
                         && orders.findById(adminEligible).orElseThrow().getStatus() == OrderStatus.CANCELLED,
                         "eligible seller and item restore after admin cancellation");
+                check(noticeTotal(jdbc, adminEligible, "ADMIN_CANCELLED") == 2,
+                        "pending-trade admin cancellation notifies both participants");
 
                 jdbc.update("UPDATE item SET status='sold' WHERE id=?", ITEM);
                 OrderHttpCheck.ADMIN_RESTORE_BLOCKED_SELLERS.add(1L);
@@ -138,6 +142,9 @@ public final class OrderCollaborationCheck {
                 } catch (ExpectedRollback expected) { checks++; }
                 check("on_sale".equals(itemStatus(jdbc)) && countStatus(jdbc,"pending_confirm") == 2,
                         "B item and orders rolled back together");
+                check(noticeTotal(jdbc,pending1,"ITEM_OFF_SHELF_CLOSED") == 0
+                        && noticeTotal(jdbc,pending2,"ITEM_OFF_SHELF_CLOSED") == 0,
+                        "rolled-back off-shelf closure commits no notices");
                 tx.executeWithoutResult(status -> {
                     lockItem(jdbc);
                     jdbc.update("UPDATE item SET status='off_shelf' WHERE id=?", ITEM);
@@ -151,6 +158,9 @@ public final class OrderCollaborationCheck {
                         && "商品已下架".equals(offShelfOne.getCancelReason())
                         && offShelfOne.getCancelledAt() != null && offShelfTwo.getCancelledAt() != null,
                         "off-shelf closure persists system cancellation metadata");
+                check(noticeCount(jdbc,pending1,"ITEM_OFF_SHELF_CLOSED",2) == 1
+                        && noticeCount(jdbc,pending2,"ITEM_OFF_SHELF_CLOSED",2) == 1,
+                        "off-shelf sends one notice to each changed order buyer");
                 check(orders.findById(trading).orElseThrow().getStatus() == OrderStatus.PENDING_TRADE
                         && orders.findById(completed).orElseThrow().getStatus() == OrderStatus.COMPLETED
                         && orders.findById(rejected).orElseThrow().getStatus() == OrderStatus.REJECTED
@@ -162,6 +172,8 @@ public final class OrderCollaborationCheck {
                 });
                 check(collaboration.findOrderFact(pending1).orElseThrow().status() == OrderStatus.CANCELLED,
                         "D fact sees updated status");
+                check(noticeCount(jdbc,pending1,"ITEM_OFF_SHELF_CLOSED",2) == 1,
+                        "repeated off-shelf close does not duplicate notice");
                 System.out.println("PASS: " + checks + " M04 B/D collaboration MySQL checks");
             } finally {
                 for (Long id : ORDER_IDS) jdbc.update("DELETE FROM trade_order WHERE id=?", id);
@@ -193,6 +205,14 @@ public final class OrderCollaborationCheck {
     private static long countStatus(JdbcTemplate jdbc, String state) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM trade_order WHERE item_id=? AND status=?",
                 Long.class, ITEM, state);
+    }
+    private static long noticeTotal(JdbcTemplate jdbc,long order,String event) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM m04_test_order_notice WHERE order_id=? AND event_type=?",
+                Long.class,order,event);
+    }
+    private static long noticeCount(JdbcTemplate jdbc,long order,String event,long recipient) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM m04_test_order_notice WHERE order_id=? AND event_type=? AND recipient_id=?",
+                Long.class,order,event,recipient);
     }
     private static void expectInvalidAdminReason(OrderModuleCollaborationService service, long orderId, String reason) {
         try { service.cancelByAdmin(orderId, reason); throw new AssertionError("invalid admin reason accepted"); }

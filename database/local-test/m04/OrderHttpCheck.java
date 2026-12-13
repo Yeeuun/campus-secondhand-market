@@ -1,5 +1,6 @@
 import com.campusmarket.CampusMarketApplication;
 import com.campusmarket.m04order.service.OrderApplicationService;
+import com.campusmarket.m04order.service.OrderNoticePort;
 import com.campusmarket.m04order.service.OrderIdentityPort;
 import com.campusmarket.m04order.service.OrderItemPort;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -166,6 +167,20 @@ public final class OrderHttpCheck {
 
     @Configuration(proxyBeanMethods = false)
     public static class MockDependencies {
+        @Bean OrderNoticePort orderNoticePort(JdbcTemplate jdbc) {
+            return command -> {
+                var attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+                jdbc.update("INSERT INTO m04_test_order_notice(order_id,item_id,buyer_id,seller_id,recipient_id,event_type) VALUES (?,?,?,?,?,?)",
+                        command.orderId(), command.itemId(), command.buyerId(), command.sellerId(),
+                        command.recipientId(), command.eventType().name());
+                if (attributes != null && "true".equals(
+                        attributes.getRequest().getHeader("X-M04-Test-Fail-Notice"))) {
+                    throw new IllegalStateException("Injected test notice failure after transactional write");
+                }
+                return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+            };
+        }
+
         @Bean OrderIdentityPort orderIdentityPort(JdbcTemplate jdbc) {
             return new OrderIdentityPort() {
                 @Override public Long currentUserId() {

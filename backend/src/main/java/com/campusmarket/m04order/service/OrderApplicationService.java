@@ -23,13 +23,16 @@ public class OrderApplicationService {
     private final OrderItemPort items;
     private final TradeOrderRepository orders;
     private final OrderLockingService locking;
+    private final OrderNoticePort notices;
 
     public OrderApplicationService(OrderIdentityPort identity, OrderItemPort items,
-                                   TradeOrderRepository orders, OrderLockingService locking) {
+                                   TradeOrderRepository orders, OrderLockingService locking,
+                                   OrderNoticePort notices) {
         this.identity = identity;
         this.items = items;
         this.orders = orders;
         this.locking = locking;
+        this.notices = notices;
     }
 
     @Transactional
@@ -63,6 +66,7 @@ public class OrderApplicationService {
         order.setAppointTime(request.appointTime());
         order.setAppointPlace(request.appointPlace());
         long orderId = orders.insert(order);
+        notice(orderId, order, item.sellerId(), OrderNoticeEventType.ORDER_CREATED);
         return new CreateOrderResponse(orderId, OrderStatus.PENDING_CONFIRM.getValue());
     }
 
@@ -86,7 +90,11 @@ public class OrderApplicationService {
             throw new OrderConflictException("Order status changed");
         }
         items.markSold(locked.item().itemId());
-        orders.closeOtherPending(locked.item().itemId(), orderId, "同商品的其他申请已成交", now());
+        notice(orderId, locked.order(), locked.order().getBuyerId(), OrderNoticeEventType.ORDER_ACCEPTED);
+        List<TradeOrder> closed = orders.closeOtherPending(locked.item().itemId(), orderId,
+                "同商品的其他申请已成交", now());
+        closed.forEach(other -> notice(other.getId(), other, other.getBuyerId(),
+                OrderNoticeEventType.OTHER_REQUEST_CLOSED));
         return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
     }
 
@@ -104,6 +112,7 @@ public class OrderApplicationService {
         if (!orders.rejectPending(orderId)) {
             throw new OrderConflictException("Order status changed");
         }
+        notice(orderId, locked.order(), locked.order().getBuyerId(), OrderNoticeEventType.ORDER_REJECTED);
         return new OrderDecisionResponse(orderId, OrderStatus.REJECTED.getValue());
     }
 
@@ -132,6 +141,9 @@ public class OrderApplicationService {
         if (order.getStatus() == OrderStatus.PENDING_TRADE && "sold".equals(locked.item().status())) {
             items.restoreOnSaleIfSold(locked.item().itemId());
         }
+        notice(orderId, order, source == CancelBy.BUYER ? order.getSellerId() : order.getBuyerId(),
+                source == CancelBy.BUYER ? OrderNoticeEventType.BUYER_CANCELLED
+                        : OrderNoticeEventType.SELLER_CANCELLED);
         return new OrderDecisionResponse(orderId, OrderStatus.CANCELLED.getValue());
     }
 
@@ -155,24 +167,32 @@ public class OrderApplicationService {
         }
         boolean buyerConfirmed = order.getBuyerConfirmedAt() != null;
         boolean sellerConfirmed = order.getSellerConfirmedAt() != null;
+        boolean newlyConfirmed = false;
         LocalDateTime confirmedAt = now();
         if (buyer && !buyerConfirmed) {
             if (!orders.confirmBuyer(orderId, confirmedAt)) {
                 throw new OrderConflictException("Buyer confirmation changed");
             }
             buyerConfirmed = true;
+            newlyConfirmed = true;
         } else if (!buyer && !sellerConfirmed) {
             if (!orders.confirmSeller(orderId, confirmedAt)) {
                 throw new OrderConflictException("Seller confirmation changed");
             }
             sellerConfirmed = true;
+            newlyConfirmed = true;
         }
         if (buyerConfirmed && sellerConfirmed) {
             OrderStateRules.complete(order.getStatus());
             if (!orders.completeIfBothConfirmed(orderId, now())) {
                 throw new OrderConflictException("Order completion changed");
             }
+            noticeBoth(orderId, order, OrderNoticeEventType.ORDER_COMPLETED);
             return new OrderDecisionResponse(orderId, OrderStatus.COMPLETED.getValue());
+        }
+        if (newlyConfirmed) {
+            long otherParty = buyer ? order.getSellerId() : order.getBuyerId();
+            notice(orderId, order, otherParty, OrderNoticeEventType.ORDER_PARTY_CONFIRMED);
         }
         return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
     }
@@ -233,6 +253,16 @@ public class OrderApplicationService {
         return status == OrderStatus.PENDING_CONFIRM
                 ? actor + "取消待确认申请"
                 : actor + "取消线下交易";
+    }
+
+    private void notice(long orderId, TradeOrder order, long recipientId, OrderNoticeEventType event) {
+        notices.sendOrderNotice(new OrderNoticeCommand(orderId, order.getItemId(), order.getBuyerId(),
+                order.getSellerId(), recipientId, event));
+    }
+
+    private void noticeBoth(long orderId, TradeOrder order, OrderNoticeEventType event) {
+        notice(orderId, order, order.getBuyerId(), event);
+        notice(orderId, order, order.getSellerId(), event);
     }
 
     public static final class DuplicatePendingException extends RuntimeException {}

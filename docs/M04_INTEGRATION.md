@@ -23,7 +23,28 @@
 - **A 身份与账号**：实现 `OrderIdentityPort.currentUserId()` 和 `requireActiveAccount(userId)`，身份来自服务端 Session，账号状态在写请求中复查。需确定 Cookie、登录失效、CSRF token 来源和请求头名称；前端 `src/api/http.js` 已预留 `setCsrfHeader`，尚未接入正式方案。正式代码不得解析 `X-M04-Test-User` 或 `m04TestUser`。
 - **B 商品**：实现 `OrderItemPort.lockById`（锁内返回 itemId、sellerId、status、title、BigDecimal price、cover）、`markSold`、`restoreOnSaleIfSold`，与 M04 共用 DataSource 和事务。所有写操作按先锁商品、后锁订单执行；接单时将 `on_sale` 改为 `sold`，普通待交易取消只在商品仍为 `sold` 时恢复 `on_sale`，已下架商品保持 `off_shelf`。B 下架时由 B 持有商品锁及事务，更新 `off_shelf` 后调用 `OrderModuleCollaborationService.closePendingForOffShelf(itemId)`，同事务关闭待确认申请。管理员取消待交易订单时，B/A 组合适配器还须实现 `OrderItemPort.handleAdminCancellation(lockedItem)`：锁内检查商品状态、违规/审核处置及卖家在 A 中的账号状态；结果只能是明确恢复 `on_sale` 或保持不可售，缺少该适配器时默认失败关闭。M04 不直接改 B 表。
 - **D 评价**：调用 `OrderModuleCollaborationService.findOrderFact(orderId)` 获取订单 ID、状态、买卖双方 ID、`completedAt`；评价资格及七天规则由 D 自行判断。需确认读取范围和启用时序。
-- **E 管理员介入**：M04 提供内部 `OrderModuleCollaborationService.cancelByAdmin(orderId, reason)`，无管理员 REST。仅允许 `pending_confirm`/`pending_trade`；待确认不改商品，待交易按上述 B/A 端口结果恢复或保持不可售。E 必须负责管理员权限校验和审计归属。正式调用方、权限证明、审计字段、违规商品处置和错误语义须由 E/A/B/C 冻结；本阶段没有实现封禁批量取消或系统通知。
+- **E 管理员介入**：M04 提供内部 `OrderModuleCollaborationService.cancelByAdmin(orderId, reason)`，无管理员 REST。仅允许 `pending_confirm`/`pending_trade`；待确认不改商品，待交易按上述 B/A 端口结果恢复或保持不可售。E 必须负责管理员权限校验和审计归属。正式调用方、权限证明、审计字段、违规商品处置和错误语义须由 E/A/B/C 冻结；封禁批量取消仍未实现。
+
+## M05 订单通知
+
+M04 定义 `OrderNoticePort.sendOrderNotice(OrderNoticeCommand)`，返回 `long conversationId`；Command 字段顺序与 A 在 `origin/zc` 提交 `e4b795e420ee4fb8206ab9137c9057ead9a6af68` 的正式契约一致：`orderId,itemId,buyerId,sellerId,recipientId,eventType`。M04 自有 `OrderNoticeEventType` 与 A 的事件枚举同名兼容，但 M04 不依赖或复制 M05 存储实现。生产适配器应将端口字段映射到 `OrderNoticeService.sendOrderNotice(OrderNoticeCommand)`。
+
+| M04 已成功的事务节点 | 事件 | 收件人 |
+| --- | --- | --- |
+| 创建订单 | `ORDER_CREATED` | 卖家 |
+| 卖家接单 | `ORDER_ACCEPTED` | 买家 |
+| 卖家拒绝 | `ORDER_REJECTED` | 买家 |
+| 参与者取消待确认/待交易 | `BUYER_CANCELLED` / `SELLER_CANCELLED` | 对方 |
+| 接单关闭其他待确认申请 | `OTHER_REQUEST_CLOSED` | 各实际被关闭申请的买家 |
+| B 下架关闭待确认申请 | `ITEM_OFF_SHELF_CLOSED` | 各实际被关闭申请的买家 |
+| 首方确认且订单仍待交易 | `ORDER_PARTY_CONFIRMED` | 另一方 |
+| 第二方确认并完成 | `ORDER_COMPLETED` | 买卖双方各一条，不额外发送单方确认 |
+| 72 小时自动完成 | `ORDER_AUTO_COMPLETED` | 买卖双方各一条 |
+| E 授权调用内部管理员取消 | `ADMIN_CANCELLED` | 买卖双方各一条 |
+
+`ACCOUNT_BANNED_CANCELLED` 仅保留事件名，封禁批量取消未实现。通知只在条件更新实际成功后同步调用；重复确认、终态/无效操作、扫描重试和未变更的批量候选不产生通知。批量关闭先在商品锁已持有的前提下按订单 ID 锁定候选行，再逐条带状态条件更新，通知收件人来自成功更新的记录。
+
+M04 写服务在 `m04.order.enabled=true` 时要求存在 `OrderNoticePort` Bean；缺适配器会导致启动失败，没有生产空实现或静默丢弃路径。正式适配器须在 M04 原订单事务内同步调用 M05，使用同一 DataSource/事务管理器，M05 `MANDATORY` 接入，不得异步、`REQUIRES_NEW` 或提交后回调；异常必须传播以回滚订单、商品及通知写入。A 应提供并确认该适配器后才能启用 M04。A 当前通知说明的锁顺序为商品→按 ID 用户→会话→消息；M04 持商品→订单锁后才进入通知端口，未发现 A 通知回调 M04 的已知反向路径，但账号处置和聊天并发仍可能延长持锁时间或形成数据库等待/死锁。联调需确认商品锁一致、用户锁排序一致、无通知回调订单、统一事务管理器，并通过并发压测和死锁重试策略验收。
 
 `m04.order.enabled` 默认关闭。只有正式 A/B 适配器、共用事务、正式数据库迁移、Session/CSRF 方案均到位后才可开启；显式开启而缺少端口实现时启动失败。关闭时订单列表、创建及详情 GET 返回 503 `ORDER_UNAVAILABLE`；PUT 的 503 兜底尚未统一。前端 503 提示为“订单服务尚未接入，请稍后再试”。72 小时自动完成仅处理到期 `pending_trade`，不伪造双方确认时间；单实例调度、批量和间隔设置见模块 README。
 
@@ -53,4 +74,6 @@ B 商品详情页拿到真实商品 ID 后可引入：
 
 V1.3 取消信息及管理员业务核心定向验证：JdbcTemplate 仓储映射 18 项、取消/确认 HTTP 与 MySQL 51 项、B/D/E 内部协作和管理员取消 30 项、订单快照与详情 HTTP 28 项通过；覆盖买家/卖家/系统/下架取消元数据、重复取消不覆盖、管理员两种可取消状态、终态拒绝、商品合规可恢复/卖家不允许恢复/商品违规/已下架保持不可售、同事务故障回滚。详情对话框在开发演示模式下实测展示新取消的来源、原因和时间；种子中的空历史值不显示虚构原因或时间。`npm test` 4 项通过，Vite 8.4.2 `npm run build` 与 Maven 编译通过。隔离库升级前订单数为 0，仅增量添加两列可空字段；升级后测试均清理完毕，订单仍为 0，商品 100 为 `on_sale`。
 
-以上隔离测试不代表正式 Session、CSRF、团队 A/B/D/E 模块或正式迁移联调成功；身份、商品策略和管理员恢复政策使用本地测试适配器。A 的 Session/CSRF、B 的商品锁定与管理员取消资格校验、D 的评价、E 的管理员权限/审计归属及团队正式迁移仍待接入和确认。管理员取消当前只有受限的内部 Service，没有 REST 入口；默认商品端口在未接入 B/A 策略时失败关闭。
+2026-12-13 V1.3 通知触发定向验证：真实 Spring Boot HTTP + 本机独立 MySQL `campus_market_m04_dev`，使用只存在于 `database/local-test/m04` 的身份/商品/事务通知测试适配器。订单生命周期取消/确认 61 项、接单/拒绝及并发 34 项、B/D/E 协作（含下架批量关闭及管理员取消）35 项、固定时间自动完成/重试/重启 23 项通过。验证通知事件、实际收件人、双方完成通知、重复确认/重扫无重复，以及通知写入后注入异常时订单、商品和通知记录整体回滚。发现并修复待交易重复确认再次通知另一方的问题。测试后只读复核订单行 0、测试通知记录 0、商品 100 为 `on_sale`；临时商品由各测试程序清理。
+
+以上隔离测试不代表正式 Session、CSRF、团队 A/B/D/E/M05 模块或正式迁移联调成功；身份、商品策略和通知记录使用本地测试适配器。A 的 Session/CSRF 及正式通知适配器、B 的商品锁定与管理员取消资格校验、D 的评价、E 的管理员权限/审计归属及团队正式迁移仍待接入和确认。M05 锁策略仅按指定 zc 文档/源码做静态核对，未运行真实 M05；管理员取消当前只有受限的内部 Service，没有 REST 入口；默认商品端口在未接入 B/A 策略时失败关闭。

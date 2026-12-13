@@ -92,18 +92,38 @@ public class TradeOrderRepository {
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue()) == 1;
     }
 
-    public int closeOtherPending(long itemId, long acceptedOrderId, String reason, LocalDateTime cancelledAt) {
-        return jdbc.update(TradeOrderJdbcSchema.CLOSE_OTHER_PENDING,
-                com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
-                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), reason, Timestamp.valueOf(cancelledAt), itemId,
-                acceptedOrderId, com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+    public List<TradeOrder> closeOtherPending(long itemId, long acceptedOrderId, String reason, LocalDateTime cancelledAt) {
+        List<TradeOrder> candidates = jdbc.query(TradeOrderJdbcSchema.FIND_OTHER_PENDING_FOR_ITEM_UPDATE,
+                rowMapper, itemId, acceptedOrderId,
+                com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+        return closePendingCandidates(candidates, reason, cancelledAt);
     }
     /** B must lock the item first and call this in its withdrawal transaction. */
-    public int closePendingForItem(long itemId, String reason, LocalDateTime cancelledAt) {
-        return jdbc.update(TradeOrderJdbcSchema.CLOSE_PENDING_FOR_ITEM,
-                com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
-                com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), reason, Timestamp.valueOf(cancelledAt), itemId,
+    public List<TradeOrder> closePendingForItem(long itemId, String reason, LocalDateTime cancelledAt) {
+        List<TradeOrder> candidates = jdbc.query(TradeOrderJdbcSchema.FIND_PENDING_FOR_ITEM_UPDATE,
+                rowMapper, itemId,
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+        return closePendingCandidates(candidates, reason, cancelledAt);
+    }
+
+    private List<TradeOrder> closePendingCandidates(List<TradeOrder> candidates, String reason,
+                                                    LocalDateTime cancelledAt) {
+        var closed = new java.util.ArrayList<TradeOrder>();
+        for (TradeOrder order : candidates) {
+            int changed = jdbc.update(TradeOrderJdbcSchema.CANCEL,
+                    com.campusmarket.m04order.entity.OrderStatus.CANCELLED.getValue(),
+                    com.campusmarket.m04order.entity.CancelBy.SYSTEM.getValue(), reason,
+                    Timestamp.valueOf(cancelledAt), order.getId(),
+                    com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
+            if (changed == 1) {
+                order.setStatus(com.campusmarket.m04order.entity.OrderStatus.CANCELLED);
+                order.setCancelBy(com.campusmarket.m04order.entity.CancelBy.SYSTEM);
+                order.setCancelReason(reason);
+                order.setCancelledAt(cancelledAt);
+                closed.add(order);
+            }
+        }
+        return List.copyOf(closed);
     }
 
     public boolean cancel(long orderId, com.campusmarket.m04order.entity.OrderStatus expected,

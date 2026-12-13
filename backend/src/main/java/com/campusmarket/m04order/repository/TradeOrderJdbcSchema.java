@@ -21,8 +21,8 @@ final class TradeOrderJdbcSchema {
     static final String FIND_BY_ID_FOR_UPDATE = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ? FOR UPDATE";
     static final String ACCEPT_PENDING = "UPDATE trade_order SET status = ?, agreed_at = ? WHERE id = ? AND status = ?";
     static final String REJECT_PENDING = "UPDATE trade_order SET status = ? WHERE id = ? AND status = ?";
-    static final String CLOSE_OTHER_PENDING = "UPDATE trade_order SET status = ?, cancel_by = ?, cancel_reason = ?, cancelled_at = ? WHERE item_id = ? AND id <> ? AND status = ?";
-    static final String CLOSE_PENDING_FOR_ITEM = "UPDATE trade_order SET status = ?, cancel_by = ?, cancel_reason = ?, cancelled_at = ? WHERE item_id = ? AND status = ?";
+    static final String FIND_PENDING_FOR_ITEM_UPDATE = "SELECT " + COLUMNS + " FROM trade_order WHERE item_id = ? AND status = ? ORDER BY id FOR UPDATE";
+    static final String FIND_OTHER_PENDING_FOR_ITEM_UPDATE = "SELECT " + COLUMNS + " FROM trade_order WHERE item_id = ? AND id <> ? AND status = ? ORDER BY id FOR UPDATE";
     static final String CANCEL = "UPDATE trade_order SET status = ?, cancel_by = ?, cancel_reason = ?, cancelled_at = ? WHERE id = ? AND status = ?";
     static final String CONFIRM_BUYER = "UPDATE trade_order SET buyer_confirmed_at = ? WHERE id = ? AND status = ? AND buyer_confirmed_at IS NULL";
     static final String CONFIRM_SELLER = "UPDATE trade_order SET seller_confirmed_at = ? WHERE id = ? AND status = ? AND seller_confirmed_at IS NULL";

@@ -26,6 +26,9 @@ public final class OrderBrowserData {
                         try (var rows = statement.executeQuery("SELECT id,status FROM item WHERE id=100 OR id BETWEEN 301 AND 305 ORDER BY id")) {
                             while (rows.next()) System.out.printf("item=%d status=%s%n", rows.getLong(1), rows.getString(2));
                         }
+                        try (var rows = statement.executeQuery("SELECT COUNT(*) FROM m04_test_order_notice")) {
+                            rows.next(); System.out.printf("testNoticeRows=%d%n", rows.getLong(1));
+                        }
                     }
                     default -> throw new IllegalArgumentException("seed or inspect required");
                 }
