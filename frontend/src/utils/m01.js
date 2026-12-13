@@ -33,7 +33,7 @@ export function remainingSeconds(deadline, now = Date.now()) {
 }
 
 export function safeRedirect(value) {
-  return typeof value === 'string' && (/^\/me$/.test(value) || /^\/profiles\/[1-9]\d*$/.test(value)) ? value : '/me'
+  return typeof value === 'string' && (/^\/me$/.test(value) || /^\/profiles\/[1-9]\d*$/.test(value) || /^\/messages(?:\?(?:conversation|itemId)=[1-9]\d*)?$/.test(value)) ? value : '/me'
 }
 
 export function formatDate(value) {

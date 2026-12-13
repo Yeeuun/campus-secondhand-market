@@ -2,6 +2,7 @@
 import { session } from '../state/session.js'
 import AppIcon from './AppIcon.vue'
 import UserAvatar from './UserAvatar.vue'
+import MessageBadge from './MessageBadge.vue'
 </script>
 
 <template>
@@ -13,6 +14,7 @@ import UserAvatar from './UserAvatar.vue'
       </RouterLink>
       <nav v-if="session.user" class="nav" aria-label="个人中心导航">
         <RouterLink to="/me">个人中心</RouterLink>
+        <RouterLink to="/messages">站内消息<MessageBadge /></RouterLink>
         <RouterLink :to="`/profiles/${session.user.userId}`">公开主页</RouterLink>
       </nav>
       <RouterLink v-if="session.user" class="user-chip" to="/me">

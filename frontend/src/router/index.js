@@ -3,6 +3,7 @@ import { restoreSession, session } from '../state/session.js'
 import LoginView from '../views/LoginView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import PublicProfileView from '../views/PublicProfileView.vue'
+import MessagesView from '../views/MessagesView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -10,6 +11,7 @@ export const router = createRouter({
     { path: '/', redirect: '/me' },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/me', name: 'me', component: ProfileView, meta: { requiresAuth: true } },
+    { path: '/messages', name: 'messages', component: MessagesView, meta: { requiresAuth: true } },
     { path: '/profiles/:id(\\d+)', name: 'public-profile', component: PublicProfileView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/me' },
   ],

@@ -1,0 +1,22 @@
+export const textLength = text => Array.from(text).length
+export const validMessage = text => Boolean(text.trim()) && textLength(text) <= 500
+export function mergeMessages(current, incoming) {
+  return [...new Map([...current, ...incoming].map(message => [message.id, message])).values()].sort((a, b) => a.id - b.id)
+}
+export const readOnlyText = reason => ({
+  ITEM_OFF_SHELF: '商品已下架，会话只读，历史消息仍可查看。',
+  ACCOUNT_UNAVAILABLE: '一方账号不可用，会话只读。',
+  ITEM_UNAVAILABLE: '商品服务暂不可用，暂时无法发送，历史消息仍保留。',
+}[reason] || '当前会话只读。')
+
+// Non-overlapping polling, released on page leave. Hidden tabs do not issue requests.
+export function startPolling(work, visible = () => !document.hidden, delay = 5000) {
+  let stopped = false
+  let timer
+  async function tick() {
+    if (stopped) return
+    try { if (visible()) await work() } finally { if (!stopped) timer = setTimeout(tick, delay) }
+  }
+  timer = setTimeout(tick, delay)
+  return () => { stopped = true; clearTimeout(timer) }
+}
