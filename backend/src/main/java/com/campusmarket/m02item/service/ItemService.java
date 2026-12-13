@@ -285,24 +285,25 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     // ---------------- M04 交易协作 ----------------
 
     @Override
-    public ItemSnapshot lockForTrade(Long itemId) {
+    public ItemSnapshot lockById(Long itemId) {
         Item item = itemRepository.findByIdForUpdate(itemId);
         if (item == null) {
-            throw new BizException(ErrorCode.ITEM_NOT_FOUND, "商品不存在");
+            // 对齐 C 的 OrderItemPort：不存在返回 null，由 C 决定如何报错
+            return null;
         }
-        if (!ItemStatus.ON_SALE.equals(item.status())) {
-            throw new BizException(ErrorCode.ITEM_STATE_CONFLICT, "商品当前不可交易");
-        }
+        // 只负责加锁并返回状态，是否允许交易由 C 在同一事务内复核
         return new ItemSnapshot(item.id(), item.sellerId(), item.title(), item.price(), item.status());
     }
 
     @Override
     public void markSold(Long itemId) {
-        itemRepository.updateStatusOnly(itemId, ItemStatus.SOLD);
+        if (itemRepository.updateStatusOnly(itemId, ItemStatus.SOLD) == 0) {
+            throw new BizException(ErrorCode.ITEM_STATE_CONFLICT, "商品已售状态更新失败，请刷新后重试");
+        }
     }
 
     @Override
-    public void restoreOnSale(Long itemId) {
+    public void restoreOnSaleIfSold(Long itemId) {
         Item item = itemRepository.findById(itemId);
         if (item == null || ItemStatus.ON_SALE.equals(item.status())) {
             return;
@@ -311,8 +312,9 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         if (ItemStatus.SOURCE_ADMIN.equals(item.offShelfSource())) {
             return;
         }
-        if (ItemStatus.SOLD.equals(item.status())) {
-            itemRepository.updateStatusOnly(itemId, ItemStatus.ON_SALE);
+        if (ItemStatus.SOLD.equals(item.status())
+                && itemRepository.updateStatusOnly(itemId, ItemStatus.ON_SALE) == 0) {
+            throw new BizException(ErrorCode.ITEM_STATE_CONFLICT, "商品恢复在售失败，请刷新后重试");
         }
     }
 
@@ -443,7 +445,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private void notifyDownstream(Long itemId) {
         OrderClosePort orderPort = orderClose.getIfAvailable();
         if (orderPort != null) {
-            orderPort.closePendingByItem(itemId, "system");
+            orderPort.closePendingForOffShelf(itemId);
         }
         ConversationPort conversationPort = conversation.getIfAvailable();
         if (conversationPort != null) {
