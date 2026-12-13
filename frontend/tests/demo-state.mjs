@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { demoPage, demoCreate, demoOperate } from '../src/utils/demoOrders.js'
+import { appointmentExpired, availableActions } from '../src/utils/orderPresentation.js'
+
+test('expired seller request can only be rejected or cancelled', () => {
+  const expired = { status: 'pending_confirm', appointTime: '2020-01-01T10:00:00' }
+  assert.equal(appointmentExpired(expired), true)
+  assert.deepEqual(availableActions(expired, 'seller'), ['reject', 'cancel'])
+  assert.deepEqual(availableActions(expired, 'buyer'), ['cancel'])
+})
 
 test('isolated demo creates, cancels, confirms and protects terminal orders', () => {
   const initial = demoPage('buyer', 1, 3)

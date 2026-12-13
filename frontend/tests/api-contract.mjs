@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from '../src/api/http.js'
-import { listOrders, createOrder, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../src/api/orders.js'
+import { listOrders, getOrder, createOrder, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../src/api/orders.js'
 import { orderErrorMessage } from '../src/utils/orderErrors.js'
 
 const calls = []
@@ -10,18 +10,19 @@ http.defaults.adapter = async config => {
   return { config, status: 200, headers: {}, data: { code: 'OK', message: '操作成功', data: { orderId: 12, status: 'pending_confirm' } } }
 }
 
-test('six order methods use the actual routes and no identity header', async () => {
+test('order methods use the actual routes and no identity header', async () => {
   await listOrders({ role: 'buyer', page: 2, pageSize: 20 })
+  await getOrder(12)
   await createOrder({ itemId: 8, appointTime: '2026-12-20T12:00:00', appointPlace: '图书馆' })
   await acceptOrder(12)
   await rejectOrder(12)
   await cancelOrder(12)
   await completeOrder(12)
   assert.deepEqual(calls.map(({ method, url }) => `${method} ${url}`), [
-    'get /orders', 'post /orders', 'put /orders/12/accept', 'put /orders/12/reject', 'put /orders/12/cancel', 'put /orders/12/complete',
+    'get /orders', 'get /orders/12', 'post /orders', 'put /orders/12/accept', 'put /orders/12/reject', 'put /orders/12/cancel', 'put /orders/12/complete',
   ])
   assert.deepEqual(calls[0].params, { role: 'buyer', page: 2, pageSize: 20 })
-  assert.equal(JSON.parse(calls[1].data).itemId, 8)
+  assert.equal(JSON.parse(calls[2].data).itemId, 8)
   assert.equal(calls.every(call => call.withCredentials === true && !call.headers['X-M04-Test-User']), true)
 })
 

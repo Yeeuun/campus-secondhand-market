@@ -53,6 +53,10 @@ public final class OrderSnapshotCheck {
                 Response conflict = x.status == 409 ? x : y;
                 check("ORDER_DUPLICATE_PENDING".equals(conflict.json.path("code").asText()), "duplicate error code");
                 long first = id(x.status == 201 ? x : y);
+                check(call("GET", "/api/v1/orders/" + first, 2, false).status == 200, "buyer can view detail");
+                check(call("GET", "/api/v1/orders/" + first, 1, false).status == 200, "seller can view detail");
+                check(call("GET", "/api/v1/orders/" + first, 3, false).status == 403, "unrelated user forbidden");
+                check(call("GET", "/api/v1/orders/999999999", 2, false).status == 404, "missing order");
                 Response other = call("POST", "/api/v1/orders", 3, false);
                 check(other.status == 201, "different buyer accepted");
                 jdbc.update("UPDATE item SET title='新书',price=99.90,cover='/new.jpg' WHERE id=?", ITEM);
@@ -73,8 +77,12 @@ public final class OrderSnapshotCheck {
                 Response retry2 = call("POST", "/api/v1/orders", 2, false);
                 check(retry2.status == 201, "reapply after cancellation");
                 check(call("PUT", "/api/v1/orders/" + id(retry2) + "/accept", 1, false).status == 200, "seller accepts");
+                check(call("PUT", "/api/v1/orders/" + id(retry2) + "/complete", 1, false).status == 200, "seller confirms");
+                var single = call("GET", "/api/v1/orders/" + id(retry2), 2, false).json.path("data");
+                check(!single.path("sellerConfirmedAt").isNull() && single.path("buyerConfirmedAt").isNull(), "single confirmation detail");
                 check("新书".equals(jdbc.queryForObject("SELECT item_title_snapshot FROM trade_order WHERE id=?", String.class, id(retry2))), "accept preserves created snapshot");
                 check("cancelled".equals(jdbc.queryForObject("SELECT status FROM trade_order WHERE id=?", String.class, id(other))), "other buyer auto-cancelled");
+                check("system".equals(call("GET", "/api/v1/orders/" + id(other), 3, false).json.path("data").path("cancelBy").asText()), "detail exposes cancellation source");
                 check("原书".equals(jdbc.queryForObject("SELECT item_title_snapshot FROM trade_order WHERE id=?", String.class, first)), "terminal state preserves snapshot");
                 System.out.println("PASS: " + checks + " snapshot and duplicate HTTP/MySQL checks");
             } finally {

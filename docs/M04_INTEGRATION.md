@@ -9,13 +9,14 @@
 | 方法与路径 | 请求或参数 | 成功结果及规则 |
 | --- | --- | --- |
 | `POST /orders` | `{itemId,appointTime,appointPlace}` | 201，`{orderId,status:"pending_confirm"}`；商品在售、不可自购、预约时间须晚于当前时间，地点不超过 100 字符；同买家同商品仅允许一笔待确认申请，重复返回 409 `ORDER_DUPLICATE_PENDING` |
+| `GET /orders/{id}` | 无请求体 | 200，参与者详情含快照、预约、创建/接单/确认/完成/更新时间及取消来源；无关用户 403，不存在 404 |
 | `GET /orders` | `role=buyer\|seller&page=1&pageSize=20` | 200，`{items,total}`；仅查本人，`pageSize` 为 1–100 |
 | `PUT /orders/{id}/accept` | 无请求体 | 卖家接单，订单转 `pending_trade`，商品转已售，其他待确认申请转 `cancelled/system` |
 | `PUT /orders/{id}/reject` | 无请求体 | 卖家拒绝，订单转 `rejected` |
 | `PUT /orders/{id}/cancel` | 无请求体 | 买卖参与者取消待确认或待交易订单；后者按商品状态恢复在售 |
 | `PUT /orders/{id}/complete` | 无请求体 | 买卖双方分别确认；双确认后为 `completed`，重复确认目前幂等返回现状 |
 
-`OrderSummary` 包含 `orderId,itemId,itemTitleSnapshot,itemPriceSnapshot,itemCoverSnapshot,buyerId,sellerId,status,appointTime,appointPlace,buyerConfirmedAt,sellerConfirmedAt`；快照取自 B 锁定商品时的真实标题、BigDecimal 价格与封面，前端不能指定。状态字符串为 `pending_confirm`、`pending_trade`、`completed`、`rejected`、`cancelled`。交易对象资料、取消来源和完成时间不在列表 DTO 中；目前没有订单详情 REST 接口，前端不得补造字段。典型错误：400 `INVALID_INPUT`、401 `SESSION_EXPIRED`、403 `FORBIDDEN`/`SELF_PURCHASE_FORBIDDEN`、404 `ITEM_NOT_FOUND`/`ORDER_NOT_FOUND`、409 `ORDER_STATE_CONFLICT`。部分错误码待团队冻结。
+`OrderSummary` 包含 `orderId,itemId,itemTitleSnapshot,itemPriceSnapshot,itemCoverSnapshot,buyerId,sellerId,status,appointTime,appointPlace,buyerConfirmedAt,sellerConfirmedAt`；快照取自 B 锁定商品时的真实标题、BigDecimal 价格与封面，前端不能指定。状态字符串为 `pending_confirm`、`pending_trade`、`completed`、`rejected`、`cancelled`。交易对象资料、取消来源和完成时间不在列表 DTO 中；详情接口返回已记录的时间和取消来源，不返回未记录的拒绝时间、取消时间或原因。典型错误：400 `INVALID_INPUT`、401 `SESSION_EXPIRED`、403 `FORBIDDEN`/`SELF_PURCHASE_FORBIDDEN`、404 `ITEM_NOT_FOUND`/`ORDER_NOT_FOUND`、409 `ORDER_STATE_CONFLICT`。部分错误码待团队冻结。
 
 ## 模块接入条件
 
@@ -24,7 +25,7 @@
 - **D 评价**：调用 `OrderModuleCollaborationService.findOrderFact(orderId)` 获取订单 ID、状态、买卖双方 ID、`completedAt`；评价资格及七天规则由 D 自行判断。需确认读取范围和启用时序。
 - **E 管理员介入**：管理员取消待确认申请的内部契约尚未实现。须先确定管理员身份校验、可取消状态、`cancel_by=admin`、取消原因与审计归属、商品恢复及 B 的事务边界；目前不要调用不存在的管理员接口。
 
-`m04.order.enabled` 默认关闭。只有正式 A/B 适配器、共用事务、正式数据库迁移、Session/CSRF 方案均到位后才可开启；显式开启而缺少端口实现时启动失败。关闭时订单 GET/POST 返回 503 `ORDER_UNAVAILABLE`，PUT 的 503 兜底尚未统一。72 小时自动完成仅处理到期 `pending_trade`，不伪造双方确认时间；单实例调度、批量和间隔设置见模块 README。
+`m04.order.enabled` 默认关闭。只有正式 A/B 适配器、共用事务、正式数据库迁移、Session/CSRF 方案均到位后才可开启；显式开启而缺少端口实现时启动失败。关闭时订单列表、创建及详情 GET 返回 503 `ORDER_UNAVAILABLE`；PUT 的 503 兜底尚未统一。前端 503 提示为“订单服务尚未接入，请稍后再试”。72 小时自动完成仅处理到期 `pending_trade`，不伪造双方确认时间；单实例调度、批量和间隔设置见模块 README。
 
 ## 数据库与时间
 
@@ -34,7 +35,7 @@
 
 ## 前端接入
 
-`frontend/src/api/orders.js` 封装六个接口，`http.js` 处理统一响应、Cookie 和预留 CSRF 头；`src/views/orders/OrdersView.vue` 管理角色、分页及操作，`src/components/orders` 为卡片和申请弹窗，`src/utils` 为状态文案、错误文案和仅开发演示数据；`src/router`、`src/layouts`、`src/styles` 为公共骨架。依赖和启动命令见 `frontend/README.md`。默认 Vite 配置只代理 `/api`、`/uploads` 到本机 8080，未注入测试身份。开发服务器有明确标记的内存演示模式；生产构建默认真实接口且无演示入口。
+`frontend/src/api/orders.js` 封装七个接口，`http.js` 处理统一响应、Cookie 和预留 CSRF 头；`src/views/orders/OrdersView.vue` 管理角色、分页及操作，`src/components/orders` 为订单卡片、申请弹窗和 `OrderDetailDialog.vue` 详情弹窗，`src/utils` 为状态文案、错误文案和仅开发演示数据；`src/router`、`src/layouts`、`src/styles` 为公共骨架。依赖和启动命令见 `frontend/README.md`。默认 Vite 配置只代理 `/api`、`/uploads` 到本机 8080，未注入测试身份。开发服务器有明确标记的内存演示模式；生产构建默认真实接口且无演示入口。
 
 B 商品详情页拿到真实商品 ID 后可引入：
 
@@ -46,4 +47,8 @@ B 商品详情页拿到真实商品 ID 后可引入：
 
 ## 隔离验证与剩余边界
 
-`database/local-test/m04/README.md` 给出编译、测试启动、Vite 测试代理、身份切换及清理步骤。2026-12-13 以真实 Vue 页面、真实 HTTP 和真实 MySQL `campus_market_m04_dev`，配合**测试专用模拟 A/B**，验证五条链路：申请→接单→双方确认；卖家拒绝；买家取消待确认；接单后取消并恢复在售；同商品接受一笔后系统取消其他申请。还检查了刷新持久化、分页、提交时禁用、真实 403/409 和过期页面 409 自动刷新。申请弹窗的 409 列表刷新缺口已修复；本地测试数据已清理。此次验证**不代表**正式 Session、CSRF、团队 A/B/D/E 模块或正式迁移联调成功。
+`database/local-test/m04/README.md` 给出编译、测试启动、Vite 测试代理、身份切换及清理步骤。2026-12-13 以真实 Vue 页面、真实 HTTP 和真实 MySQL `campus_market_m04_dev`，配合**测试专用模拟 A/B**，验证五条链路：申请→接单→双方确认；卖家拒绝；买家取消待确认；接单后取消并恢复在售；同商品接受一笔后系统取消其他申请。还检查了刷新持久化、分页、提交时禁用、真实 403/409 和过期页面 409 自动刷新。申请弹窗的 409 列表刷新缺口已修复。
+
+同日完成订单详情浏览器联调：买家和卖家页面均能打开真实订单详情，页面中的商品快照、预约地点、创建和接单时间与 MySQL 一致；两张卖家页面先后操作同一待确认订单，旧页面再次接单收到 409 后，订单列表与已打开详情均刷新为 `pending_trade`，显示真实接单时间及双方未确认。默认关闭时新增详情路径也经 HTTP 检查返回 503 `ORDER_UNAVAILABLE`。本轮测试创建的订单 116 和临时商品 301–305 已按准确 ID 清理，复核后订单表为空、商品 100 保持 `on_sale`。前端锁文件及安装版本为 Vite 8.4.2。
+
+以上均不代表正式 Session、CSRF、团队 A/B/D/E 模块或正式迁移联调成功；身份和商品依赖来自本地隔离目录的测试代理及模拟适配器。A 的 Session/CSRF、B 的商品锁定与售出/恢复、D 的评价、E 的管理员取消契约及团队正式迁移仍待接入和确认。

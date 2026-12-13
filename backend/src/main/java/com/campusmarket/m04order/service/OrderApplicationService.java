@@ -5,6 +5,7 @@ import com.campusmarket.m04order.dto.CreateOrderResponse;
 import com.campusmarket.m04order.dto.OrderListResponse;
 import com.campusmarket.m04order.dto.OrderDecisionResponse;
 import com.campusmarket.m04order.dto.OrderSummary;
+import com.campusmarket.m04order.dto.OrderDetail;
 import com.campusmarket.m04order.entity.OrderStatus;
 import com.campusmarket.m04order.entity.CancelBy;
 import com.campusmarket.m04order.entity.TradeOrder;
@@ -176,6 +177,19 @@ public class OrderApplicationService {
         }
         return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
     }
+    @Transactional(readOnly = true)
+    public OrderDetail detail(long orderId) {
+        long userId = currentUserId();
+        if (orderId < 1) throw new IllegalArgumentException("Invalid order ID");
+        TradeOrder order = orders.findById(orderId).orElseThrow(OrderNotFoundException::new);
+        OrderParticipantRules.requireView(userId, order.getBuyerId(), order.getSellerId());
+        return new OrderDetail(order.getId(), order.getItemId(), order.getItemTitleSnapshot(),
+                order.getItemPriceSnapshot(), order.getItemCoverSnapshot(), order.getBuyerId(), order.getSellerId(),
+                order.getStatus().getValue(), order.getAppointTime(), order.getAppointPlace(), order.getCreatedAt(),
+                order.getAgreedAt(), order.getBuyerConfirmedAt(), order.getSellerConfirmedAt(), order.getCompletedAt(),
+                order.getCancelBy() == null ? null : order.getCancelBy().getValue(), order.getUpdatedAt());
+    }
+
     @Transactional(readOnly = true)
     public OrderListResponse list(String role, int page, int pageSize) {
         long userId = currentUserId();

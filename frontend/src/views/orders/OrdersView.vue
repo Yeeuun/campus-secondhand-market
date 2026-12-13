@@ -4,8 +4,9 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OrderCard from '../../components/orders/OrderCard.vue'
 import CreateOrderDialog from '../../components/orders/CreateOrderDialog.vue'
-import { listOrders, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../../api/orders.js'
-import { ACTION_LABEL } from '../../utils/orderPresentation.js'
+import OrderDetailDialog from '../../components/orders/OrderDetailDialog.vue'
+import { listOrders, getOrder, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../../api/orders.js'
+import { ACTION_LABEL, appointmentExpired } from '../../utils/orderPresentation.js'
 import { orderErrorMessage } from '../../utils/orderErrors.js'
 
 const route = useRoute()
@@ -24,6 +25,12 @@ const loading = ref(false)
 const error = ref(null)
 const pendingOrderId = ref(null)
 const createOpen = ref(false)
+const detailOpen = ref(false)
+const detailId = ref(null)
+const detail = ref(null)
+const detailLoading = ref(false)
+const detailError = ref(null)
+let detailSequence = 0
 let sequence = 0
 
 const title = computed(() => role.value === 'buyer' ? '我的购买' : '我的出售')
@@ -67,6 +74,20 @@ function changeMode(next) {
   mode.value = next
   page.value = 1
 }
+async function loadDetail() {
+  if (!detailOpen.value || !detailId.value) return
+  const current = ++detailSequence
+  detailLoading.value = true
+  detailError.value = null
+  try {
+    const data = mode.value === 'demo' ? (await demoStore()).demoDetail(detailId.value) : await getOrder(detailId.value)
+    if (current === detailSequence) detail.value = data
+  } catch (failure) {
+    if (current === detailSequence) { detail.value = null; detailError.value = failure }
+  } finally { if (current === detailSequence) detailLoading.value = false }
+}
+function openDetail(id) { detailId.value = id; detail.value = null; detailOpen.value = true; loadDetail() }
+async function refreshOrdersAndDetail() { await Promise.all([loadOrders(), loadDetail()]) }
 async function onCreated() {
   const needsRoleChange = role.value !== 'buyer' || page.value !== 1
   role.value = 'buyer'
@@ -76,6 +97,11 @@ async function onCreated() {
 
 async function handleAction({ order, action }) {
   if (pendingOrderId.value !== null) return
+  if (action === 'accept' && appointmentExpired(order)) {
+    ElMessage.warning('预约时间已过，不能接单；可拒绝或取消申请')
+    await refreshOrdersAndDetail()
+    return
+  }
   pendingOrderId.value = order.orderId
   try {
     await ElMessageBox.confirm(`确定要${ACTION_LABEL[action]}吗？`, '请确认订单操作', {
@@ -90,14 +116,16 @@ async function handleAction({ order, action }) {
       await calls[action](order.orderId)
     }
     ElMessage.success(mode.value === 'demo' ? '演示订单已更新' : '订单已更新')
-    await loadOrders()
+    await refreshOrdersAndDetail()
   } catch (failure) {
     if (failure === 'cancel' || failure === 'close') return
     ElMessage.error(orderErrorMessage(failure))
-    if (failure?.status === 409) await loadOrders()
+    if (failure?.status === 409) await refreshOrdersAndDetail()
   } finally { pendingOrderId.value = null }
 }
 watch([mode, role, page], loadOrders)
+watch([mode, role], () => { detailOpen.value = false; detailSequence++ })
+watch(detailOpen, open => { if (!open) detailSequence++ })
 onMounted(loadOrders)
 </script>
 
@@ -117,11 +145,12 @@ onMounted(loadOrders)
         <div v-if="loading" class="loading-stack" aria-label="订单加载中"><el-skeleton v-for="n in 3" :key="n" :rows="4" animated /></div>
         <div v-else-if="error" class="state-box error-box"><div class="state-icon">!</div><h3>订单暂时无法加载</h3><p>{{ orderErrorMessage(error) }}</p><el-button @click="loadOrders">重新加载</el-button></div>
         <div v-else-if="items.length === 0" class="state-box"><div class="state-icon empty-icon">○</div><h3>这里还没有订单</h3><p>新的交易，从一件心仪的闲置开始。</p></div>
-        <div v-else class="cards-stack"><OrderCard v-for="order in items" :key="order.orderId" :order="order" :role="role" :busy="pendingOrderId !== null" @operate="handleAction" /></div>
+        <div v-else class="cards-stack"><OrderCard v-for="order in items" :key="order.orderId" :order="order" :role="role" :busy="pendingOrderId !== null" @operate="handleAction" @detail="openDetail" /></div>
       </div>
       <div v-if="!loading && !error && total > pageSize" class="pagination-row"><span>共 {{ total }} 笔，当前第 {{ page }} 页</span><el-pagination background layout="prev, pager, next" :total="total" :page-size="pageSize" :current-page="page" @current-change="page = $event" /></div>
     </section>
-    <p class="page-footnote">当前订单列表未提供商品名称、价格或图片；请以服务端最新订单状态为准。</p>
+    <p class="page-footnote">商品信息为下单时的快照；请以服务端最新订单状态为准。</p>
     <CreateOrderDialog v-if="createItemId" v-model="createOpen" :item-id="createItemId" :demo-mode="mode === 'demo'" @created="onCreated" @conflict="loadOrders" />
+    <OrderDetailDialog v-model="detailOpen" :order="detail" :role="role" :loading="detailLoading" :error="detailError" :busy="pendingOrderId !== null" @operate="handleAction" @retry="loadDetail" />
   </div>
 </template>

@@ -52,6 +52,11 @@ public class OrderController {
     public ApiResponse<OrderDecisionResponse> complete(@PathVariable long id) {
         return ApiResponse.ok(orders.complete(id));
     }
+    @GetMapping("/{id}")
+    public ApiResponse<com.campusmarket.m04order.dto.OrderDetail> detail(@PathVariable long id) {
+        return ApiResponse.ok(orders.detail(id));
+    }
+
     @GetMapping
     public ApiResponse<OrderListResponse> list(@RequestParam(defaultValue = "buyer") String role,
                                                 @RequestParam(defaultValue = "1") int page,
