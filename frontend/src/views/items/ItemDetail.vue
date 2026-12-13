@@ -33,9 +33,9 @@
 
             <h1 class="b-title">{{ item.title }}</h1>
             <div class="b-price">¥{{ Number(item.price).toFixed(2) }}</div>
-            <p class="b-desc">{{ item.description || '卖家未填写描述' }}</p>
+            <p v-if="!item.restricted" class="b-desc">{{ item.description || '卖家未填写描述' }}</p>
 
-            <RouterLink :to="`/profiles/${item.sellerId}`" class="b-seller b-seller-link">
+            <RouterLink v-if="!item.restricted" :to="`/profiles/${item.sellerId}`" class="b-seller b-seller-link">
               <img v-if="item.seller && item.seller.avatarUrl" :src="item.seller.avatarUrl" class="b-avatar" />
               <div v-else class="b-avatar b-avatar--fallback">{{ sellerInitial }}</div>
               <div class="b-seller-meta">
@@ -44,23 +44,26 @@
               </div>
             </RouterLink>
 
-            <p v-if="item.status !== 'on_sale'" class="b-notice">
+            <p v-if="item.restricted" class="b-notice">
+              该商品已由卖家下架，仅可查看基础信息。
+            </p>
+            <p v-else-if="item.status !== 'on_sale'" class="b-notice">
               该商品当前{{ statusText }}，不可下单；历史会话与评价仍可查看。
             </p>
           </div>
 
-          <div class="b-actions">
+          <div v-if="!item.restricted" class="b-actions">
             <button class="b-btn b-btn--ghost" @click="toggleFavorite">
               {{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}
             </button>
 
             <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
 
-            <button
-              v-if="item.status === 'on_sale'"
-              class="b-btn b-btn--primary"
-              @click="order"
-            >咨询后下单</button>
+            <template v-if="item.status === 'on_sale'">
+              <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
+              <span v-if="needConsult" class="b-hint">请先点击「站内咨询」与卖家沟通，约定时间地点后再下单</span>
+              <span v-else-if="!eligibility" class="b-hint">下单资格暂不可用，请稍后刷新</span>
+            </template>
             <span v-else class="b-hint">当前状态不可下单</span>
 
             <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
@@ -75,7 +78,7 @@
       </div>
 
       <!-- 评价区 -->
-      <div class="b-reviews">
+      <div v-if="!item.restricted" class="b-reviews">
         <h3 class="b-reviews-title">商品已买评价</h3>
         <p v-if="!item.reviewsAvailable" class="b-review-empty">评价服务暂不可用，稍后再试</p>
         <p v-else-if="!item.reviews.length" class="b-review-empty">暂无已买评价（订单完成后 7 天内可评，超 7 天默认好评）</p>
@@ -100,7 +103,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getItem, addFavorite, removeFavorite, changeItemStatus } from '../../api/m02/index.js'
+import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
 
@@ -112,6 +115,8 @@ const error = ref('')
 const actionError = ref('')
 const imageIndex = ref(0)
 const me = ref(null)
+/** A 的会话资格结果：{ itemId, hasConversation, canOrder }；null 表示未取到 */
+const eligibility = ref(null)
 
 const activeImage = computed(() => {
   if (!item.value) return ''
@@ -127,12 +132,32 @@ const sellerName = computed(() => {
 })
 const sellerInitial = computed(() => (sellerName.value || '用').slice(0, 1))
 
+/** V1.4 强制先聊后买：资格查询失败时关闭入口；C 后端仍须独立校验。 */
+const canOrder = computed(() => {
+  if (!item.value || item.value.status !== 'on_sale') return false
+  return Boolean(eligibility.value?.canOrder)
+})
+const needConsult = computed(() => Boolean(
+  item.value && item.value.status === 'on_sale' && eligibility.value && !eligibility.value.hasConversation
+))
+
+async function loadEligibility() {
+  eligibility.value = null
+  if (!item.value || item.value.restricted || item.value.status !== 'on_sale') return
+  try {
+    eligibility.value = await getConversationEligibility(item.value.id)
+  } catch (e) {
+    eligibility.value = null
+  }
+}
+
 async function load() {
   loading.value = true
   error.value = ''
   try {
     item.value = await getItem(route.params.id)
     imageIndex.value = 0
+    await loadEligibility()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -156,7 +181,8 @@ async function toggleFavorite() {
 }
 
 function order() {
-  router.push({ path: '/messages', query: { itemId: item.value.id } })
+  if (!canOrder.value) return
+  router.push({ path: '/orders', query: { itemId: item.value.id } })
 }
 
 function consult() {
@@ -451,8 +477,12 @@ onMounted(async () => {
   box-shadow: 0 6px 16px rgba(79, 70, 229, 0.22);
 }
 
-.b-btn--primary:hover {
+.b-btn--primary:hover:not(:disabled) {
   background: linear-gradient(90deg, #4338ca, #1d4ed8);
+}
+
+.b-btn--primary:disabled {
+  box-shadow: none;
 }
 
 .b-btn--plain-danger {

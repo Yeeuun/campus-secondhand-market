@@ -56,6 +56,11 @@ export function listFavorites(params) {
   return http.get('/favorites', { params }).then(r => r.data.data)
 }
 
+/** A（M05）提供的会话资格查询：{ itemId, hasConversation, canOrder }；只查询，不创建会话 */
+export function getConversationEligibility(itemId) {
+  return http.get(`/conversations/by-item/${itemId}/me`).then(r => r.data.data)
+}
+
 /** E 模块提供；B 页面只读消费 */
 export function listCategories() {
   return http.get('/categories').then(r => r.data.data)

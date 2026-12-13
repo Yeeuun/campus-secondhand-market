@@ -64,6 +64,41 @@
 
 新增 64 个文件：`backend/src/main/java/com/campusmarket/m02item/**`、`m03search/**`、`database/migrations/V0xx__m02_m03_item.sql`（后移入 drafts）、`database/seed/m02_m03_demo.sql`、`frontend/**`。技术栈由 MyBatis 改为团队统一的 `JdbcTemplate`，业务规则保持 SRS 三态口径。团队原有文件 0 修改。回滚：`git revert 2370901`。
 
+## 2026-12-13 V1.4 详情可见性调整
+
+依据 SRS V1.4 的 FR-P1-05-01、FR-P1-05-04 与 4.4.4，改动如下（只涉及 B 自己的文件）：
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemService.java` | `isVisible` 改为 `visibility()` 三值判定（`NONE`/`BASIC`/`FULL`）；已售增加会话参与者；自主下架给参与者基础详情；管理员下架对参与者拒绝 | V1.4 按下架来源区分可见性，并要求会话参与者可看已售详情 | 仅 B；`detail()` 行为变化 |
+| `m02item/service/ItemService.java` | `detail()` 在 `BASIC` 级别裁剪描述、卖家资料、其余图片、收藏态、评价，并置 `restricted=true` | 「基础详情」字段范围由产品负责人确认：保留标题/价格/成色/封面/状态/下架提示 | 仅 B |
+| `m02item/service/ItemService.java` | 新增 `findStatus(itemId)` | 供 C 下单前校验在售、A 的「已售禁止未沟通用户发起新会话」使用 | 新增契约，不影响已有方法 |
+| `m02item/service/ConversationPort.java` | 新增 `isParticipant(itemId, userId)` | 判定原会话参与者；B 不 import A 的包，由 A 在集成分支提供适配 Bean | A 需实现适配；未提供时降级为不可见 |
+| `m02item/dto/ItemDetailVO.java` | 新增 `restricted` 字段 | 前端据此切换基础详情渲染 | 仅 B |
+| `frontend/src/views/items/ItemDetail.vue` | `restricted=true` 时隐藏描述、卖家卡、评价区与全部操作按钮，显示下架提示 | 与后端裁剪保持一致 | 仅 B |
+| `database/migrations/drafts/V003__m02_m03_item.sql` | 改名为 `V006__m02_m03_item.sql`，SQL 与头部说明同步更新 | A 已占用 `V003=m01_bio`、`V004=m05_system_notice`、`V005=m01_m05_timestamps`，顺延取 `V006` 消除同号歧义 | 执行路径变化，待全组统一编号 |
+| `docs/M02_M03_TEST_CASES.md` | 新增 8 条 V1.4 用例 | 留档 | — |
+
+验证：后端以 JDK 17 + 团队 pom 编译通过；前端以 A 的骨架 + B 片段生产构建通过（133 modules）。会话相关用例待 A 的 `ConversationPort` 接入后联调。
+
+未改动：`CurrentUser`、`UploadController`、`UploadService`、`UploadWebConfig`（按 A 的要求暂缓，等他推 `integration/ab` 后按实际代码对齐）。
+
+回滚：`git revert` 本次提交；迁移可用 `git mv` 改回原名。
+
+## 2026-12-13 会话接口按 A 的实际实现拆分，前端接入先聊后买
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ConversationAccessPort.java` | 新增，方法 `hasConversationForItem(itemId, userId)` | A 的 `MessageItemAccessAdapter` 实现的是 `ConversationAccessPort.hasConversationForItem`；它与负责下架回调的 `ConversationPort` 是两个接口 | 仅 B；A 的现有适配器可直接对接，无需改动 |
+| `m02item/service/ConversationPort.java` | 移除 `isParticipant`，恢复只负责 `markReadOnlyByItem(itemId)` | 同上，职责分离 | 仅 B |
+| `m02item/service/ItemService.java` | 注入 `ObjectProvider<ConversationAccessPort>`，可见性判定改调 `hasConversationForItem` | 同上 | 仅 B，行为不变 |
+| `frontend/src/api/m02/index.js` | 新增 `getConversationEligibility(itemId)`，调 `GET /api/v1/conversations/by-item/{id}/me` | V1.4 强制先聊后买，接口由 A 提供（zc `05fdd3f`） | 仅新增函数，不改 A 的 api 模块 |
+| `frontend/src/views/items/ItemDetail.vue` | 「确认下单」受 `canOrder` 控制；无会话时置灰并提示先咨询；`restricted` 详情不请求会话接口 | 同上 | 仅 B |
+
+验证：后端编译通过；前端生产构建通过。A 的会话资格接口请求失败时，按钮回到按商品状态判断，最终由 C 后端强制校验。
+
+回滚：`git revert` 本次提交。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |

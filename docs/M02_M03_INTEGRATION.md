@@ -57,9 +57,40 @@ class M04ItemAdapter implements OrderClosePort {
 
 反向同理：C 侧适配器把 `OrderItemPort` 的三个方法委托给 B 的 `ItemTradePort`。C 合入 main 后，也可以让 `ItemService` 直接 `implements OrderItemPort` 并删除适配器。锁顺序统一为**先锁商品行、再处理订单行**，下架与接单共用该顺序以避免死锁。
 
+## 详情可见性与会话协作（V1.4）
+
+`ItemService.visibility()` 按下表判定，`detail()` 依据级别裁剪返回内容：
+
+| 商品状态 | 可见者 | 返回形态 |
+|---|---|---|
+| `on_sale` | 所有登录用户 | 完整详情 |
+| `sold` | 卖家、管理员、关联订单用户、会话参与者 | 完整详情 |
+| `off_shelf` + `off_shelf_source=seller` | 卖家、管理员、原会话参与者 | 参与者为**基础详情** |
+| `off_shelf` + `off_shelf_source=admin` | 卖家（含下架原因）、管理员 | 会话参与者**禁止**（403） |
+
+基础详情 `restricted=true`，只返回标题、价格、成色、封面图、状态与下架来源；描述、卖家资料、其余图片、收藏态、评价均不下发，前端隐藏对应区域并提示「该商品已由卖家下架，仅可查看基础信息」。
+
+跨模块端口：
+
+| 端口 | 方向 | 方法 | 用途 |
+|---|---|---|---|
+| `ConversationAccessPort` | A → B | `hasConversationForItem(itemId, userId)` | 会话访问查询（只读），判定原会话参与者；未实现时降级为不可见 |
+| `ConversationPort` | A → B | `markReadOnlyByItem(itemId)` | 下架回调；A 按实时商品和账号状态判断普通消息是否只读，不写永久标记 |
+| `ItemQueryPort` | B → C、A | `findStatus(itemId)` | 下单前校验在售、已售禁止未沟通用户发起新会话 |
+
+两个会话接口职责分开：`ConversationAccessPort` 只查询，`ConversationPort` 只做下架回调。集成工程已有 `MessageItemAccessAdapter`，委托 A 的 `ConversationEligibilityService.isParticipant`；无需再注册第二个同类 Bean：
+
+```java
+public boolean hasConversationForItem(Long itemId, Long userId) {
+    return eligibility.isParticipant(itemId, userId);
+}
+```
+
+前端「确认下单」入口由 A 的 `GET /api/v1/conversations/by-item/{itemId}/me` 决定，返回 `{itemId, hasConversation, canOrder}`；B 的详情页只用 `canOrder` 控制按钮可用性，不自行拼接商品状态。
+
 ## 数据库与配置
 
-- 迁移：`database/migrations/drafts/V003__m02_m03_item.sql`。放在 `drafts/` 是因为正式迁移编号尚未统一；A 也有 V003 草案，因此该版本号仍须全组协调。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，不建物理外键（`seller_id`、`category_id` 为逻辑引用）。回滚语句只可用于新建的隔离测试库，不得用于已有数据库。
+- 迁移：`database/migrations/drafts/V006__m02_m03_item.sql`。B 已从 V003 草案改为 V006，正式编号仍待团队确认。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，跨模块 ID 暂为逻辑引用。删除表仅限可丢弃的隔离库，不得用于已有业务库。
 - 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
 - 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
 - 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。
@@ -88,14 +119,14 @@ A/B 集成路由已在 `frontend/src/router/index.js` 配置以下真实路径�
 
 ### 给 A 的联调申请单（以当前集成分支为准）
 
-1. **样式依赖：无**。5 个页面与 2 个组件均使用自包含 `<style scoped>`，不依赖 Tailwind 或任何 UI 库；A 的 package 文件保持原有 Vue/Vite 版本。
-2. **CSRF 覆盖**：`POST /items`、`PUT /items/{id}`、`PUT /items/{id}/status`、`POST /favorites`、`DELETE /favorites`、`POST /uploads` 由 A 的 CSRF 过滤器和 `frontend/src/api/m01/http.js` 统一处理；B 的 `src/api/m02/index.js` 直接复用该 Axios 实例，不再保留独立 `src/api/http.js`。
-3. **上传返回结构**：`POST /uploads` 返回 `{code:'OK', data:{url:'/uploads/...'}}`。B 的 `uploadImage` 返回 `r.data.data.url`；集成上传入口按 `usage=avatar|item|review` 分发并保留对应业务校验。
-4. **当前用户**：B 详情页调用 A 的 `getMe({ silent: true })` 判断卖家身份，字段兼容 `userId` 或 `id`；卖家链接使用 `/profiles/{userId}`。
-5. **已售可见性**：联调分支同时接入 A/M05 的合法会话参与者查询。V1.4 卖家自主下架详情权限仍需 B 按 `offShelfSource` 区分实现；管理员违规下架不能使用会话关系授权，见 `docs/INTEGRATION_AB.md`。
-6. **封禁联动缺口（V1.4 FR-P1-08-04）**：卖家封禁要求下架名下在售与待交易中的已售商品。C 需提供待交易商品 ID 查询；B 负责调用同一商品状态服务下架，E 负责封禁审批及审计，避免误伤已完成订单。
+1. **样式**：B 的 5 个页面和 2 个组件使用自包含 `<style scoped>`，不依赖 Tailwind；C 的订单页面使用已声明的 Element Plus。
+2. **认证与 CSRF**：B 的 `src/api/m02/index.js` 复用 `src/api/m01/http.js`，写请求统一携带 Cookie 与 `X-CSRF-TOKEN`。
+3. **上传**：共享入口返回 `{code:'OK', data:{url:'/uploads/...'}}`；B 的 `uploadImage` 提取 URL，A 的头像上传提取 data 对象后读取 `url`。
+4. **身份与会话**：详情页使用 A 的本人资料和 `GET /api/v1/conversations/by-item/{itemId}/me`。资格查询失败时前端关闭下单入口，C 后端仍须独立验证会话。卖家资料链接使用 `/profiles/{userId}`。
+5. **V1.4 详情权限**：B 已按 sold、卖家自主下架和管理员下架区分访问级别；A 的 `MessageItemAccessAdapter` 提供只读会话参与者判断，尚需真实联调。
+6. **封禁联动**：待交易中的已售商品 ID 需 C 提供 `findPendingTradeItemIds(sellerId)` 一类查询契约；B 负责状态变更，E 负责封禁编排和审计。
 
-最新 B 交付中的 `_zc_backend.zip` 未被代码或启动配置引用。本次未打开、解压或执行该压缩包，也不依赖它运行；因其内容无法审计，集成版本不应携带该二进制。请 B 通过可审查的源码提交说明其用途或替代它。
+这 5 个 B 页面已在 A 维护的 `frontend/src/router/index.js` 挂载，路径为 `/items`、`/items/:id`、`/items/publish`、`/my/items`、`/my/favorites`。构建验收须检查页面进入依赖图及产物，不能只看构建退出码。
 
 ## 已验证与边界
 
