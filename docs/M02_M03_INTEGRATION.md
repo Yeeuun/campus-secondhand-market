@@ -72,8 +72,7 @@ class M04ItemAdapter implements OrderClosePort {
 | `frontend/src/api/m02/index.js` | 复用 `../m01/http.js`（自动带 Cookie 与 `X-CSRF-TOKEN`），统一取 `data.data` |
 | `frontend/src/views/items/{ItemList,ItemDetail,ItemPublish,MyItems,Favorites}.vue` | 检索列表、详情、发布/编辑、我的发布、收藏 |
 | `frontend/src/components/items/{ItemCard,ImageUploader}.vue` | 商品卡片、多图上传 |
-| `frontend/src/utils/items.js` | 商品状态与成色字典 |
-| `frontend/src/styles.css`、`tailwind.config.js`、`postcss.config.js` | Tailwind 样式，采纳与否见下方申请单第 1 条 |
+| `frontend/src/utils/items.js` | 商品状态与成色字典（`STATUS_CLASS` 为语义类名） |
 
 A 只需在路由表挂 5 条（`/publish` 必须排在 `/:id` 之前）：
 
@@ -87,7 +86,7 @@ A 只需在路由表挂 5 条（`/publish` 必须排在 `/:id` 之前）：
 
 ### 给 A 的联调申请单（B 不代改）
 
-1. **Tailwind 依赖**：B 的 5 个页面使用 Tailwind 类名。若采纳，在 `package.json` 增加 `tailwindcss`、`postcss`、`autoprefixer` 到 devDependencies，并在 `src/main.js` 加 `import './styles.css'`；若不采纳，B 改为自包含 `<style scoped>`。
+1. **样式依赖：无**。5 个页面与 2 个组件均使用自包含 `<style scoped>`，不依赖 Tailwind 或任何 UI 库，A 的 `package.json` 不需要新增依赖，也不需要额外引入全局样式。
 2. **CSRF 覆盖**：`POST /items`、`PUT /items/{id}`、`PUT /items/{id}/status`、`POST /favorites`、`DELETE /favorites`、`POST /uploads` 需要 A 的 CSRF 过滤器覆盖，B 不自校验 CSRF；前端已由 `m01/http.js` 自动附 `X-CSRF-TOKEN`。
 3. **上传返回结构**：`POST /uploads` 返回 `201 {code:'OK', data:{url:'/uploads/...'}}`。A 的 `uploadAvatar` 目前取 `.data.data`，需要改为 `.data.data.url`。
 4. **当前用户**：B 详情页调用 A 的 `getMe({ silent: true })` 判断卖家身份，字段兼容 `userId` 或 `id`。

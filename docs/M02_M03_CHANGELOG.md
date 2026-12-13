@@ -16,9 +16,19 @@
 | `frontend/src/components/{ItemCard,ImageUploader}.vue` | 移到 `src/components/items/` | 同上 | 仅 B |
 | `frontend/src/utils/dict.js` | 改名为 `src/utils/items.js` | 与 A 的 `utils/m01.js` 等命名一致 | 仅 B |
 | `frontend/src/views/items/ItemDetail.vue` | `/users/me` 由自建 http 改为 A 的 `getMe({ silent: true })`；卖家判定兼容 `userId`/`id` | 当前用户接口属 M01，不应由 B 重复实现 | 仅 B |
-| `frontend/src/styles.css`、`frontend/tailwind.config.js`、`frontend/postcss.config.js` | 保留 | B 页面使用 Tailwind 类名；是否采纳由 A 决定（申请单第 1 条） | 不冲突，待 A 决策 |
+| `frontend/src/styles.css`、`frontend/tailwind.config.js`、`frontend/postcss.config.js` | 已删除（见下条） | B 页面改为自包含样式，不再依赖 Tailwind | 不冲突，A 无需加依赖 |
 
 回滚：`git reset --hard 3eb246f`（该提交是已推送的稳定点）。
+
+## 2026-12-13 前端改为自包含样式，移除 Tailwind 依赖（未提交）
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `frontend/src/views/items/*.vue`（5 个）、`frontend/src/components/items/*.vue`（2 个） | Tailwind 原子类全部替换为 `b-*` 语义类，每个组件自带 `<style scoped>` | A 的前端骨架没有 Tailwind，且约定不改 A 的 `package.json`/`main.js`，由 B 侧适配 | 仅 B；A 只需挂路由，零新增依赖 |
+| `frontend/src/utils/items.js` | `STATUS_CLASS` 改为 `badge-on-sale`/`badge-sold`/`badge-off-shelf`，由各页面 scoped 样式定义 | 原值指向 Tailwind 类名 | 仅 B |
+| `frontend/tailwind.config.js`、`frontend/postcss.config.js`、`frontend/src/styles.css` | 删除 | 自包含样式后不再需要，也避免 A 的构建因缺 `tailwindcss` 包而失败 | 仅 B |
+
+样式全部限定在 `<style scoped>` 内，类名前缀 `b-`，不会泄漏到 A 的页面。回滚：`git revert` 本次提交；若需恢复 Tailwind 版，见上一节记录。
 
 ## 2026-12-13 迁移脚本移入 drafts 并改编号（未提交）
 

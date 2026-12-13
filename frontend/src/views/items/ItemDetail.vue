@@ -1,107 +1,95 @@
 <template>
-  <div>
-    <button
-      class="mb-4 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition"
-      @click="router.back()"
-    >← 返回</button>
+  <div class="b-page">
+    <button class="b-back" @click="router.back()">← 返回</button>
 
-    <div v-if="loading" class="bg-white rounded-3xl border border-slate-200/70 py-20 text-center text-sm text-slate-400">加载中…</div>
-    <div v-else-if="error" class="bg-white rounded-3xl border border-slate-200/70 py-20 text-center text-sm text-rose-600">{{ error }}</div>
+    <div v-if="loading" class="b-state">加载中…</div>
+    <div v-else-if="error" class="b-state is-error">{{ error }}</div>
 
     <template v-else-if="item">
-      <div class="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-8 mb-6">
+      <div class="b-detail">
         <!-- 图片区 -->
         <div>
-          <img
-            :src="activeImage"
-            :alt="item.title"
-            class="w-full h-80 object-cover rounded-2xl border border-slate-100 bg-slate-50"
-          />
-          <div v-if="item.images.length > 1" class="flex flex-wrap gap-2 mt-3">
+          <img :src="activeImage" :alt="item.title" class="b-main-img" />
+          <div v-if="item.images.length > 1" class="b-thumbs">
             <img
               v-for="(url, i) in item.images"
               :key="url"
               :src="url"
-              class="w-16 h-16 rounded-xl object-cover cursor-pointer border-2 transition"
-              :class="i === imageIndex ? 'border-indigo-600' : 'border-transparent hover:border-slate-300'"
+              class="b-thumb"
+              :class="{ 'is-active': i === imageIndex }"
               @click="imageIndex = i"
             />
           </div>
         </div>
 
         <!-- 信息区 -->
-        <div class="flex flex-col justify-between">
+        <div class="b-info">
           <div>
-            <div class="flex flex-wrap items-center gap-2 mb-3">
-              <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold" :class="statusClass">{{ statusText }}</span>
-              <span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full font-medium">{{ item.categoryName || '未分类' }}</span>
-              <span class="text-xs bg-indigo-50 text-indigo-600 px-2.5 py-0.5 rounded-full font-medium">{{ conditionText(item.condition) }}</span>
+            <div class="b-badges">
+              <span class="b-badge" :class="statusClass">{{ statusText }}</span>
+              <span class="b-badge b-badge--muted">{{ item.categoryName || '未分类' }}</span>
+              <span class="b-badge b-badge--condition">{{ conditionText(item.condition) }}</span>
             </div>
 
-            <h1 class="text-2xl font-bold text-slate-900 mb-2">{{ item.title }}</h1>
-            <div class="text-3xl font-bold text-rose-600 mb-4">¥{{ Number(item.price).toFixed(2) }}</div>
-            <p class="text-sm text-slate-600 leading-relaxed mb-5 whitespace-pre-wrap">{{ item.description || '卖家未填写描述' }}</p>
+            <h1 class="b-title">{{ item.title }}</h1>
+            <div class="b-price">¥{{ Number(item.price).toFixed(2) }}</div>
+            <p class="b-desc">{{ item.description || '卖家未填写描述' }}</p>
 
-            <div class="flex items-center gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
-              <img v-if="item.seller && item.seller.avatarUrl" :src="item.seller.avatarUrl" class="w-10 h-10 rounded-full object-cover" />
-              <div v-else class="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-600 to-cyan-500 text-white flex items-center justify-center font-bold">{{ sellerInitial }}</div>
-              <div class="text-xs">
-                <div class="font-semibold text-slate-800">卖家：{{ sellerName }}</div>
-                <div class="text-slate-400 mt-0.5">发布于 {{ item.createdAt }} · 仅限校内当面交易</div>
+            <div class="b-seller">
+              <img v-if="item.seller && item.seller.avatarUrl" :src="item.seller.avatarUrl" class="b-avatar" />
+              <div v-else class="b-avatar b-avatar--fallback">{{ sellerInitial }}</div>
+              <div class="b-seller-meta">
+                <div class="b-seller-name">卖家：{{ sellerName }}</div>
+                <div class="b-seller-sub">发布于 {{ item.createdAt }} · 仅限校内当面交易</div>
               </div>
             </div>
 
-            <p v-if="item.status !== 'on_sale'" class="mt-4 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+            <p v-if="item.status !== 'on_sale'" class="b-notice">
               该商品当前{{ statusText }}，不可下单；历史会话与评价仍可查看。
             </p>
           </div>
 
-          <div class="flex flex-wrap gap-2.5 pt-5 mt-5 border-t border-slate-100">
-            <button
-              class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 transition"
-              @click="toggleFavorite"
-            >{{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}</button>
+          <div class="b-actions">
+            <button class="b-btn b-btn--ghost" @click="toggleFavorite">
+              {{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}
+            </button>
 
-            <button
-              :disabled="item.status !== 'on_sale'"
-              class="px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600 text-sm font-semibold hover:bg-indigo-100 transition disabled:opacity-40 disabled:cursor-not-allowed"
-              @click="consult"
-            >站内咨询</button>
+            <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
 
             <button
               v-if="item.status === 'on_sale'"
-              class="flex-1 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-sm font-semibold shadow-md shadow-indigo-500/20 transition"
+              class="b-btn b-btn--primary"
               @click="order"
             >确认下单</button>
-            <span v-else class="text-xs text-slate-400 self-center">当前状态不可下单</span>
+            <span v-else class="b-hint">当前状态不可下单</span>
 
-            <button class="px-3 py-2.5 rounded-xl text-xs text-rose-600 hover:bg-rose-50 font-medium transition" @click="report">举报</button>
+            <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
 
             <template v-if="isOwner">
-              <button v-if="item.status !== 'sold'" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 transition" @click="edit">编辑</button>
-              <button v-if="item.status === 'on_sale'" class="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 text-sm font-medium hover:bg-rose-50 transition" @click="offShelf">下架</button>
+              <button v-if="item.status !== 'sold'" class="b-btn b-btn--ghost" @click="edit">编辑</button>
+              <button v-if="item.status === 'on_sale'" class="b-btn b-btn--danger" @click="offShelf">下架</button>
             </template>
           </div>
-          <p v-if="actionError" class="mt-2 text-xs text-rose-600">{{ actionError }}</p>
+          <p v-if="actionError" class="b-error">{{ actionError }}</p>
         </div>
       </div>
 
       <!-- 评价区 -->
-      <div class="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-sm">
-        <h3 class="text-base font-bold text-slate-900 mb-3">商品已买评价</h3>
-        <p v-if="!item.reviewsAvailable" class="text-xs text-slate-400 py-6 text-center">评价服务暂不可用，稍后再试</p>
-        <p v-else-if="!item.reviews.length" class="text-xs text-slate-400 py-6 text-center">暂无已买评价（订单完成后 7 天内可评，超 7 天默认好评）</p>
+      <div class="b-reviews">
+        <h3 class="b-reviews-title">商品已买评价</h3>
+        <p v-if="!item.reviewsAvailable" class="b-review-empty">评价服务暂不可用，稍后再试</p>
+        <p v-else-if="!item.reviews.length" class="b-review-empty">暂无已买评价（订单完成后 7 天内可评，超 7 天默认好评）</p>
         <div v-else>
-          <div v-for="(r, i) in item.reviews" :key="i" class="border-t border-slate-100 py-3.5 text-sm first:border-t-0">
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-semibold text-slate-800">
+          <div v-for="(r, i) in item.reviews" :key="i" class="b-review">
+            <div class="b-review-head">
+              <span class="b-review-name">
                 {{ r.reviewerNickname || '匿名用户' }}
-                <span class="ml-2 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">{{ r.level }}</span>
-                <span v-if="r.autoDefault" class="ml-1.5 text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">系统默认好评</span>
+                <span class="b-level">{{ r.level }}</span>
+                <span v-if="r.autoDefault" class="b-auto">系统默认好评</span>
               </span>
-              <span class="text-xs text-slate-400">{{ r.createdAt }}</span>
+              <span class="b-review-time">{{ r.createdAt }}</span>
             </div>
-            <p class="text-slate-600 text-xs">{{ r.content || '（无文字评价）' }}</p>
+            <p class="b-review-body">{{ r.content || '（无文字评价）' }}</p>
           </div>
         </div>
       </div>
@@ -204,3 +192,370 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+.b-page {
+  --b-primary: #4f46e5;
+  --b-text: #0f172a;
+  --b-muted: #64748b;
+  --b-line: #e2e8f0;
+  --b-danger: #e11d48;
+  color: var(--b-text);
+}
+
+.b-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  margin-bottom: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.b-back:hover {
+  color: var(--b-primary);
+}
+
+.b-state {
+  padding: 78px 16px;
+  font-size: 14px;
+  color: #94a3b8;
+  text-align: center;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+}
+
+.b-state.is-error {
+  color: var(--b-danger);
+}
+
+.b-detail {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+  padding: 22px;
+  margin-bottom: 22px;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-main-img {
+  width: 100%;
+  height: 300px;
+  object-fit: cover;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 16px;
+}
+
+.b-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.b-thumb {
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.b-thumb:hover {
+  border-color: #cbd5e1;
+}
+
+.b-thumb.is-active {
+  border-color: var(--b-primary);
+}
+
+.b-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.b-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.b-badge {
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.b-badge--muted {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.b-badge--condition {
+  color: #4f46e5;
+  background: #eef2ff;
+}
+
+.badge-on-sale {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.badge-sold {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.badge-off-shelf {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.b-title {
+  margin: 0 0 8px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.b-price {
+  margin-bottom: 16px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--b-danger);
+}
+
+.b-desc {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #475569;
+  white-space: pre-wrap;
+}
+
+.b-seller {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 16px;
+}
+
+.b-avatar {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.b-avatar--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #4f46e5, #06b6d4);
+}
+
+.b-seller-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.b-seller-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.b-notice {
+  padding: 10px 14px;
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+}
+
+.b-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 18px;
+  margin-top: 18px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.b-btn {
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.b-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.b-btn--ghost:hover:not(:disabled) {
+  background: #f8fafc;
+}
+
+.b-btn--consult {
+  font-weight: 600;
+  color: var(--b-primary);
+  background: #eef2ff;
+  border-color: #c7d2fe;
+}
+
+.b-btn--consult:hover:not(:disabled) {
+  background: #e0e7ff;
+}
+
+.b-btn--primary {
+  flex: 1;
+  min-width: 140px;
+  padding: 10px 20px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(90deg, #4f46e5, #2563eb);
+  border: none;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.22);
+}
+
+.b-btn--primary:hover {
+  background: linear-gradient(90deg, #4338ca, #1d4ed8);
+}
+
+.b-btn--plain-danger {
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--b-danger);
+  border: none;
+}
+
+.b-btn--plain-danger:hover {
+  background: #fff1f2;
+}
+
+.b-btn--danger {
+  color: var(--b-danger);
+  border-color: #fecdd3;
+}
+
+.b-btn--danger:hover {
+  background: #fff1f2;
+}
+
+.b-hint {
+  align-self: center;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.b-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--b-danger);
+}
+
+.b-reviews {
+  padding: 22px;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-reviews-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.b-review-empty {
+  padding: 24px 0;
+  margin: 0;
+  font-size: 12px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.b-review {
+  padding: 14px 0;
+  border-top: 1px solid #f1f5f9;
+}
+
+.b-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.b-review-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.b-level {
+  padding: 2px 8px;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #047857;
+  background: #ecfdf5;
+  border-radius: 999px;
+}
+
+.b-auto {
+  padding: 2px 8px;
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-radius: 999px;
+}
+
+.b-review-time {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.b-review-body {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+@media (min-width: 768px) {
+  .b-detail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

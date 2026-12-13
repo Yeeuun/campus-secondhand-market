@@ -1,56 +1,52 @@
 <template>
-  <div class="bg-white rounded-3xl border border-slate-200/70 shadow-sm p-6">
-    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-4">
-      <div>
-        <h2 class="text-base font-bold text-slate-900">我的发布（三态管理）</h2>
-        <p class="text-[11px] text-slate-400 mt-0.5">在售可下架；卖家自主下架可重新上架；已售与管理员强制下架不可重上</p>
+  <div class="b-card">
+    <div class="b-head">
+      <div class="b-head-text">
+        <h2 class="b-head-title">我的发布（三态管理）</h2>
+        <p class="b-head-hint">在售可下架；卖家自主下架可重新上架；已售与管理员强制下架不可重上</p>
       </div>
-      <div class="flex gap-1.5 text-xs">
+      <div class="b-tabs">
         <button
           v-for="t in tabs"
           :key="t.value"
-          class="px-3.5 py-1.5 rounded-full font-semibold transition"
-          :class="status === t.value ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+          class="b-tab"
+          :class="{ 'is-active': status === t.value }"
           @click="switchTab(t.value)"
         >{{ t.label }}</button>
       </div>
     </div>
 
-    <p v-if="error" class="text-xs text-rose-600 mb-3">{{ error }}</p>
-    <div v-if="loading" class="py-16 text-center text-sm text-slate-400">加载中…</div>
-    <div v-else-if="!items.length" class="py-16 text-center text-sm text-slate-400">该状态下暂无发布商品</div>
+    <p v-if="error" class="b-error">{{ error }}</p>
+    <div v-if="loading" class="b-state">加载中…</div>
+    <div v-else-if="!items.length" class="b-state">该状态下暂无发布商品</div>
 
-    <div v-else class="space-y-3">
-      <div
-        v-for="it in items"
-        :key="it.id"
-        class="rounded-2xl border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-3 hover:border-indigo-200 hover:shadow-sm transition"
-      >
-        <div class="flex items-center gap-3.5 min-w-0">
-          <img v-if="it.coverUrl" :src="it.coverUrl" :alt="it.title" class="w-16 h-12 rounded-xl object-cover bg-slate-50" />
-          <div v-else class="w-16 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-[10px] text-slate-300">无图</div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold" :class="statusClass(it.status)">{{ statusText(it.status) }}</span>
-              <span class="font-semibold text-sm text-slate-800 truncate max-w-[280px]">{{ it.title }}</span>
+    <div v-else class="b-list">
+      <div v-for="it in items" :key="it.id" class="b-row">
+        <div class="b-row-main">
+          <img v-if="it.coverUrl" :src="it.coverUrl" :alt="it.title" class="b-thumb" />
+          <div v-else class="b-thumb b-thumb--empty">无图</div>
+          <div class="b-row-body">
+            <div class="b-row-titleline">
+              <span class="b-badge" :class="statusClass(it.status)">{{ statusText(it.status) }}</span>
+              <span class="b-row-title">{{ it.title }}</span>
             </div>
-            <div class="text-rose-600 text-sm font-bold mt-1">¥{{ Number(it.price).toFixed(2) }}</div>
+            <div class="b-price">¥{{ Number(it.price).toFixed(2) }}</div>
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-2">
-          <button class="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition" @click="open(it.id)">查看</button>
-          <button v-if="it.status !== 'sold'" class="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition" @click="edit(it.id)">编辑</button>
-          <button v-if="it.status === 'on_sale'" class="px-3.5 py-1.5 rounded-xl border border-rose-200 text-xs font-medium text-rose-600 hover:bg-rose-50 transition" @click="off(it.id)">下架</button>
-          <button v-if="it.status === 'off_shelf'" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition" @click="on(it.id)">重新上架</button>
+        <div class="b-row-actions">
+          <button class="b-btn" @click="open(it.id)">查看</button>
+          <button v-if="it.status !== 'sold'" class="b-btn" @click="edit(it.id)">编辑</button>
+          <button v-if="it.status === 'on_sale'" class="b-btn b-btn--danger" @click="off(it.id)">下架</button>
+          <button v-if="it.status === 'off_shelf'" class="b-btn b-btn--success" @click="on(it.id)">重新上架</button>
         </div>
       </div>
     </div>
 
-    <div v-if="total > pageSize" class="flex justify-center items-center gap-3 mt-8 text-sm">
-      <button :disabled="page <= 1" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition" @click="load(page - 1)">上一页</button>
-      <span class="text-slate-500 text-xs">{{ page }} / {{ Math.ceil(total / pageSize) }}</span>
-      <button :disabled="page * pageSize >= total" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition" @click="load(page + 1)">下一页</button>
+    <div v-if="total > pageSize" class="b-pager">
+      <button class="b-pager-btn" :disabled="page <= 1" @click="load(page - 1)">上一页</button>
+      <span class="b-pager-info">{{ page }} / {{ Math.ceil(total / pageSize) }}</span>
+      <button class="b-pager-btn" :disabled="page * pageSize >= total" @click="load(page + 1)">下一页</button>
     </div>
   </div>
 </template>
@@ -130,3 +126,248 @@ function edit(id) {
 
 onMounted(() => load(1))
 </script>
+
+<style scoped>
+.b-card {
+  --b-primary: #4f46e5;
+  --b-line: #e2e8f0;
+  --b-danger: #e11d48;
+  padding: 22px;
+  color: #0f172a;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.b-head-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.b-head-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.b-tabs {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.b-tab {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  background: #f1f5f9;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.b-tab:hover {
+  background: #e2e8f0;
+}
+
+.b-tab.is-active {
+  color: #fff;
+  background: #0f172a;
+}
+
+.b-error {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--b-danger);
+}
+
+.b-state {
+  padding: 60px 16px;
+  font-size: 14px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.b-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.b-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 16px;
+}
+
+.b-row:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+.b-row-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.b-thumb {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  background: #f8fafc;
+  border-radius: 12px;
+}
+
+.b-thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #cbd5e1;
+  background: #f1f5f9;
+}
+
+.b-row-body {
+  min-width: 0;
+}
+
+.b-row-titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.b-row-title {
+  max-width: 280px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.b-badge {
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.badge-on-sale {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.badge-sold {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.badge-off-shelf {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.b-price {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--b-danger);
+}
+
+.b-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.b-btn {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #475569;
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.b-btn:hover {
+  background: #f8fafc;
+}
+
+.b-btn--danger {
+  color: var(--b-danger);
+  border-color: #fecdd3;
+}
+
+.b-btn--danger:hover {
+  background: #fff1f2;
+}
+
+.b-btn--success {
+  font-weight: 600;
+  color: #fff;
+  background: #059669;
+  border-color: #059669;
+}
+
+.b-btn--success:hover {
+  background: #047857;
+}
+
+.b-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.b-pager-btn {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: #475569;
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.b-pager-btn:hover:not(:disabled) {
+  background: #f8fafc;
+}
+
+.b-pager-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.b-pager-info {
+  font-size: 12px;
+  color: #64748b;
+}
+</style>

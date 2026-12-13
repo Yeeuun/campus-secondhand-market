@@ -1,30 +1,24 @@
 <template>
-  <div>
-    <div class="grid grid-cols-[repeat(auto-fill,96px)] gap-3">
-      <div v-for="(url, idx) in urls" :key="url" class="relative w-24 h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 group">
-        <img :src="url" alt="商品图" class="w-full h-full object-cover" />
-        <span v-if="idx === 0" class="absolute left-1 bottom-1 text-[10px] px-1.5 py-0.5 rounded-md bg-slate-900/70 text-white">封面</span>
-        <button
-          type="button"
-          class="absolute right-1 top-1 w-5 h-5 rounded-full bg-black/55 text-white text-xs leading-none opacity-0 group-hover:opacity-100 transition"
-          @click="remove(idx)"
-        >×</button>
+  <div class="b-uploader">
+    <div class="b-grid">
+      <div v-for="(url, idx) in urls" :key="url" class="b-tile">
+        <img :src="url" alt="商品图" class="b-tile-img" />
+        <span v-if="idx === 0" class="b-cover-tag">封面</span>
+        <button type="button" class="b-remove" @click="remove(idx)">×</button>
       </div>
 
-      <label
-        v-if="urls.length < max"
-        class="w-24 h-24 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center cursor-pointer text-indigo-600 hover:border-indigo-400 hover:bg-indigo-50/50 transition"
-        :class="{ 'opacity-60 pointer-events-none': uploading }"
-      >
-        <input type="file" accept="image/jpeg,image/png" multiple :disabled="uploading" class="hidden" @change="onPick" />
-        <span v-if="!uploading" class="text-xl leading-none">＋</span>
-        <span v-if="!uploading" class="text-[11px] text-slate-400 mt-1">{{ urls.length }}/{{ max }}</span>
-        <span v-else class="text-[11px]">上传中…</span>
+      <label v-if="urls.length < max" class="b-add" :class="{ 'is-uploading': uploading }">
+        <input type="file" accept="image/jpeg,image/png" multiple :disabled="uploading" class="b-hidden" @change="onPick" />
+        <template v-if="!uploading">
+          <span class="b-plus">＋</span>
+          <span class="b-count">{{ urls.length }}/{{ max }}</span>
+        </template>
+        <span v-else class="b-uploading">上传中…</span>
       </label>
     </div>
 
-    <p v-if="error" class="mt-2 text-xs text-rose-600">{{ error }}</p>
-    <p class="mt-2 text-[11px] text-slate-400">支持 JPG / PNG，单张不超过 5MB，最多 {{ max }} 张，第一张为封面</p>
+    <p v-if="error" class="b-error">{{ error }}</p>
+    <p class="b-hint">支持 JPG / PNG，单张不超过 5MB，最多 {{ max }} 张，第一张为封面</p>
   </div>
 </template>
 
@@ -94,3 +88,121 @@ function remove(idx) {
   sync()
 }
 </script>
+
+<style scoped>
+.b-uploader {
+  --b-primary: #4f46e5;
+  --b-line: #e2e8f0;
+  --b-danger: #e11d48;
+}
+
+.b-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 96px);
+  gap: 12px;
+}
+
+.b-tile {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  background: #f8fafc;
+  border: 1px solid var(--b-line);
+  border-radius: 14px;
+}
+
+.b-tile-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.b-cover-tag {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  padding: 1px 6px;
+  font-size: 10px;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.7);
+  border-radius: 6px;
+}
+
+.b-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  font-size: 13px;
+  line-height: 1;
+  color: #fff;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.55);
+  border: none;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.b-tile:hover .b-remove {
+  opacity: 1;
+}
+
+.b-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  color: var(--b-primary);
+  cursor: pointer;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 14px;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.b-add:hover {
+  background: #eef2ff;
+  border-color: #a5b4fc;
+}
+
+.b-add.is-uploading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.b-plus {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.b-count {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.b-uploading {
+  font-size: 11px;
+}
+
+.b-hidden {
+  display: none;
+}
+
+.b-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--b-danger);
+}
+
+.b-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: #94a3b8;
+}
+</style>
