@@ -31,19 +31,22 @@ public class TradeOrderRepository {
             PreparedStatement statement = connection.prepareStatement(
                     TradeOrderJdbcSchema.INSERT, Statement.RETURN_GENERATED_KEYS);
             statement.setLong(1, order.getItemId());
-            statement.setLong(2, order.getBuyerId());
-            statement.setLong(3, order.getSellerId());
-            statement.setString(4, order.getStatus().getValue());
-            setTime(statement, 5, order.getAppointTime());
-            statement.setString(6, order.getAppointPlace());
-            setTime(statement, 7, order.getAgreedAt());
-            setTime(statement, 8, order.getBuyerConfirmedAt());
-            setTime(statement, 9, order.getSellerConfirmedAt());
-            setTime(statement, 10, order.getCompletedAt());
+            statement.setString(2, order.getItemTitleSnapshot());
+            statement.setBigDecimal(3, order.getItemPriceSnapshot());
+            statement.setString(4, order.getItemCoverSnapshot());
+            statement.setLong(5, order.getBuyerId());
+            statement.setLong(6, order.getSellerId());
+            statement.setString(7, order.getStatus().getValue());
+            setTime(statement, 8, order.getAppointTime());
+            statement.setString(9, order.getAppointPlace());
+            setTime(statement, 10, order.getAgreedAt());
+            setTime(statement, 11, order.getBuyerConfirmedAt());
+            setTime(statement, 12, order.getSellerConfirmedAt());
+            setTime(statement, 13, order.getCompletedAt());
             if (order.getCancelBy() == null) {
-                statement.setNull(11, java.sql.Types.VARCHAR);
+                statement.setNull(14, java.sql.Types.VARCHAR);
             } else {
-                statement.setString(11, order.getCancelBy().getValue());
+                statement.setString(14, order.getCancelBy().getValue());
             }
             return statement;
         }, keyHolder);
@@ -52,6 +55,11 @@ public class TradeOrderRepository {
             throw new IllegalStateException("Insert did not return an order ID");
         }
         return key.longValue();
+    }
+
+    public boolean hasPendingForUpdate(long itemId, long buyerId) {
+        return !jdbc.query(TradeOrderJdbcSchema.FIND_PENDING_FOR_UPDATE, (rs, row) -> rs.getLong(1),
+                itemId, buyerId, "pending_confirm").isEmpty();
     }
 
     public Optional<TradeOrder> findById(long id) {

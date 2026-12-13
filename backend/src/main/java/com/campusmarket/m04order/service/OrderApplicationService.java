@@ -50,8 +50,14 @@ public class OrderApplicationService {
             throw new OrderConflictException("Item is not on sale");
         }
         OrderAppointmentRules.validateForCreation(request.appointTime(), request.appointPlace(), now());
+        if (orders.hasPendingForUpdate(item.itemId(), buyerId)) {
+            throw new DuplicatePendingException();
+        }
         TradeOrder order = new TradeOrder();
         order.setItemId(item.itemId());
+        order.setItemTitleSnapshot(item.title());
+        order.setItemPriceSnapshot(item.price());
+        order.setItemCoverSnapshot(item.cover());
         order.setBuyerId(buyerId);
         order.setSellerId(item.sellerId());
         order.setStatus(OrderStatus.PENDING_CONFIRM);
@@ -189,7 +195,7 @@ public class OrderApplicationService {
         }
         List<OrderSummary> summaries = rows.stream().map(row -> {
             OrderParticipantRules.requireView(userId, row.getBuyerId(), row.getSellerId());
-            return new OrderSummary(row.getId(), row.getItemId(), row.getBuyerId(),
+            return new OrderSummary(row.getId(), row.getItemId(), row.getItemTitleSnapshot(), row.getItemPriceSnapshot(), row.getItemCoverSnapshot(), row.getBuyerId(),
                     row.getSellerId(), row.getStatus().getValue(), row.getAppointTime(),
                     row.getAppointPlace(), row.getBuyerConfirmedAt(), row.getSellerConfirmedAt());
         }).toList();
@@ -208,6 +214,7 @@ public class OrderApplicationService {
         return LocalDateTime.now(PROJECT_ZONE);
     }
 
+    public static final class DuplicatePendingException extends RuntimeException {}
     public static final class OrderItemNotFoundException extends RuntimeException {}
     public static final class OrderNotFoundException extends RuntimeException {}
     public static final class SelfPurchaseException extends RuntimeException {}

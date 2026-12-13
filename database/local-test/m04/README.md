@@ -1,5 +1,21 @@
 # M04 本机隔离测试脚本
 
+## 商品快照与重复申请检查
+
+本目录 SQL 为新建隔离测试表提供三个必填快照列、模拟商品字段及 `(item_id,buyer_id,status)` 索引。已有专用 `campus_market_m04_dev` 如使用旧结构，可在确认订单表为空、商品 100 在售且没有待保留数据后，运行 `SnapshotSchemaUpgrade` 执行一次增量升级；程序会检查目标库和原有数据，不删除或重建库。MySQL DDL 会自动提交，升级异常应先检查两张表的实际结构，不能盲目重跑。
+
+使用本页已有的 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 和编译后的 classpath，在仓库根目录执行：
+
+```powershell
+$cp = (Get-Content backend/target/m04-classpath.txt -Raw).Trim()
+$all = "backend/target/classes;$cp"
+New-Item -ItemType Directory -Force backend/target/m04-http-check | Out-Null
+& 'D:\1\Java\jdk-21\bin\javac.exe' --release 17 -encoding UTF-8 -cp $all -d backend/target/m04-http-check database/local-test/m04/OrderHttpCheck.java database/local-test/m04/OrderSnapshotCheck.java
+& 'D:\1\Java\jdk-21\bin\java.exe' -cp "backend/target/m04-http-check;$all" OrderSnapshotCheck
+```
+
+`OrderSnapshotCheck` 预检专用临时商品 ID 无记录后创建并清理，覆盖快照、篡改价格、同买家并发、不同买家、重试及快照写入失败回滚；请勿在共享库运行。旧测试数据的快照须按真实历史数据回填，不能对正式数据库使用本测试升级程序。
+
 ## 浏览器真实 HTTP/MySQL 联调（测试 A/B 依赖）
 
 `OrderBrowserServer.java` 启动真实 Spring Boot 和 M04 路由，但只装配本目录 `OrderHttpCheck.MockDependencies`。服务端和测试 Vite 均只绑定 `127.0.0.1`。`vite.browser.config.mjs` 是测试专用 Vite 配置：它只从本机页面 URL 的 `m04TestUser=1|2|3` 向 `/api` 代理请求添加 `X-M04-Test-User`。1 是商品卖家，2、3 是买家。正式前后端代码均无该入口；此验证不覆盖正式 Session、CSRF 或团队 A/B 实现。

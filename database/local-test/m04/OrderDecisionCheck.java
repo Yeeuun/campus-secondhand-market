@@ -45,9 +45,9 @@ public final class OrderDecisionCheck {
             String future = LocalDateTime.now().plusDays(2).withNano(0).toString();
             long rejected = create(2, future);
             long accepted = create(3, future);
-            long autoCancelled = create(2, future);
             expect(call("PUT", rejected, "reject", 2, false), 403, "FORBIDDEN");
             expect(call("PUT", rejected, "reject", 1, false), 200, "OK");
+            long autoCancelled = create(2, future);
             check(status(jdbc, rejected).equals("rejected"), "rejected state");
             check(status(jdbc, accepted).equals("pending_confirm"), "reject leaves other request");
             check(itemStatus(jdbc).equals("on_sale"), "reject leaves item on sale");
@@ -67,6 +67,7 @@ public final class OrderDecisionCheck {
             expect(call("PUT", expired, "accept", 1, false), 409, "ORDER_STATE_CONFLICT");
             check(status(jdbc, expired).equals("pending_confirm") && itemStatus(jdbc).equals("on_sale"),
                     "expired appointment changes nothing");
+            expect(call("PUT", expired, "reject", 1, false), 200, "OK");
             long candidateA = create(2, future);
             long candidateB = create(3, future);
             CompletableFuture<Response> a = CompletableFuture.supplyAsync(() -> uncheckedCall(candidateA, "a"));
@@ -112,6 +113,7 @@ public final class OrderDecisionCheck {
 
     private static long directPending(TradeOrderRepository repository, LocalDateTime appointment) {
         TradeOrder order = new TradeOrder();
+        order.setItemTitleSnapshot("测试商品"); order.setItemPriceSnapshot(new java.math.BigDecimal("12.50")); order.setItemCoverSnapshot("/uploads/test.jpg");
         order.setItemId(100L); order.setBuyerId(2L); order.setSellerId(1L);
         order.setStatus(OrderStatus.PENDING_CONFIRM); order.setAppointTime(appointment);
         order.setAppointPlace("图书馆门口");

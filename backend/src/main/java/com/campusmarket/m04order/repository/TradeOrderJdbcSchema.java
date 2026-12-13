@@ -9,12 +9,13 @@ final class TradeOrderJdbcSchema {
     }
 
     static final String ID_COLUMN = "id";
-    static final String COLUMNS = "id, item_id, buyer_id, seller_id, status, appoint_time, "
+    static final String COLUMNS = "id, item_id, item_title_snapshot, item_price_snapshot, item_cover_snapshot, buyer_id, seller_id, status, appoint_time, "
             + "appoint_place, agreed_at, buyer_confirmed_at, seller_confirmed_at, "
             + "completed_at, cancel_by, created_at, updated_at";
-    static final String INSERT = "INSERT INTO trade_order (item_id, buyer_id, seller_id, status, "
+    static final String INSERT = "INSERT INTO trade_order (item_id, item_title_snapshot, item_price_snapshot, item_cover_snapshot, buyer_id, seller_id, status, "
             + "appoint_time, appoint_place, agreed_at, buyer_confirmed_at, "
-            + "seller_confirmed_at, completed_at, cancel_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            + "seller_confirmed_at, completed_at, cancel_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    static final String FIND_PENDING_FOR_UPDATE = "SELECT id FROM trade_order WHERE item_id = ? AND buyer_id = ? AND status = ? LIMIT 1 FOR UPDATE";
     static final String FIND_ITEM_ID = "SELECT item_id FROM trade_order WHERE id = ?";
     static final String FIND_BY_ID_FOR_UPDATE = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ? FOR UPDATE";
     static final String ACCEPT_PENDING = "UPDATE trade_order SET status = ?, agreed_at = ? WHERE id = ? AND status = ?";

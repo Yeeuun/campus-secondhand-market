@@ -97,6 +97,7 @@ public final class OrderCollaborationCheck {
 
     private static long insert(TradeOrderRepository orders, OrderStatus status) {
         TradeOrder order = new TradeOrder();
+        order.setItemTitleSnapshot("测试商品"); order.setItemPriceSnapshot(new java.math.BigDecimal("12.50")); order.setItemCoverSnapshot("/uploads/test.jpg");
         order.setItemId(ITEM); order.setBuyerId(2L); order.setSellerId(1L);
         order.setStatus(status); order.setAppointTime(LocalDateTime.of(2026, 12, 20, 12, 0));
         order.setAppointPlace("Library");

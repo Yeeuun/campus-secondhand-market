@@ -48,6 +48,11 @@ public class OrderExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> orderNotFound() {
         return response(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "订单不存在");
     }
+    @ExceptionHandler(OrderApplicationService.DuplicatePendingException.class)
+    public ResponseEntity<ApiResponse<Void>> duplicatePending() {
+        return response(HttpStatus.CONFLICT, "ORDER_DUPLICATE_PENDING", "该商品已有待确认申请");
+    }
+
     @ExceptionHandler(OrderApplicationService.OrderConflictException.class)
     public ResponseEntity<ApiResponse<Void>> conflict() {
         return response(HttpStatus.CONFLICT, "ORDER_STATE_CONFLICT", "商品状态已变化，请刷新后重试");

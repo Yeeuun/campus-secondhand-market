@@ -64,6 +64,7 @@ public final class RepositoryJdbcCheck {
     private static TradeOrder order(long buyer, OrderStatus status, CancelBy source,
                                     LocalDateTime buyerConfirmedAt, LocalDateTime appointment) {
         TradeOrder order = new TradeOrder();
+        order.setItemTitleSnapshot("测试商品"); order.setItemPriceSnapshot(new java.math.BigDecimal("12.50")); order.setItemCoverSnapshot("/uploads/test.jpg");
         order.setItemId(100L);
         order.setBuyerId(buyer);
         order.setSellerId(1L);

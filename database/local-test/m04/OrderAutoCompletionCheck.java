@@ -142,7 +142,7 @@ public final class OrderAutoCompletionCheck {
     private static long insert(TradeOrderRepository repository,long item,OrderStatus status,
                                LocalDateTime appointment,LocalDateTime buyerConfirmed,
                                LocalDateTime sellerConfirmed,LocalDateTime completedAt) {
-        TradeOrder order=new TradeOrder(); order.setItemId(item); order.setBuyerId(2L); order.setSellerId(1L);
+        TradeOrder order=new TradeOrder(); order.setItemTitleSnapshot("测试商品"); order.setItemPriceSnapshot(new java.math.BigDecimal("12.50")); order.setItemCoverSnapshot("/uploads/test.jpg"); order.setItemId(item); order.setBuyerId(2L); order.setSellerId(1L);
         order.setStatus(status); order.setAppointTime(appointment); order.setAppointPlace("图书馆门口");
         order.setBuyerConfirmedAt(buyerConfirmed); order.setSellerConfirmedAt(sellerConfirmed);
         order.setCompletedAt(completedAt);
