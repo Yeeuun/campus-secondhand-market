@@ -1,17 +1,27 @@
 <script setup>
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { session, restoreSession } from './state/session.js'
 import AppHeader from './components/AppHeader.vue'
 import AppIcon from './components/AppIcon.vue'
 const router = useRouter()
-async function retry() { await restoreSession(true); if (session.phase === 'ready') await router.replace(session.user ? '/me' : '/login') }
+const route = useRoute()
+async function retry() {
+  await restoreSession(true)
+  if (session.phase === 'ready') await router.replace(session.user ? '/me' : '/login')
+}
 </script>
 <template>
   <div class="m01-shell">
-    <AppHeader />
-    <main v-if="session.phase === 'idle' || session.phase === 'loading'" class="connection" aria-live="polite"><span class="m01-spinner large"></span><h1>正在确认登录状态</h1><p>正在与校园集市连接，请稍候。</p></main>
-    <main v-else-if="session.phase === 'error'" class="connection"><AppIcon name="info" :size="36" /><h1>暂时无法连接</h1><p role="alert">{{ session.error }}</p><button class="m01-button primary" @click="retry"><AppIcon name="refresh" :size="17" /> 重试连接</button></main>
-    <RouterView v-else />
+    <AppHeader v-if="session.user" />
+    <main v-if="session.phase === 'idle' || session.phase === 'loading'" class="connection" aria-live="polite">
+      <span class="m01-spinner large"></span><h1>正在确认登录状态</h1><p>正在与校园集市连接，请稍候。</p>
+    </main>
+    <main v-else-if="session.phase === 'error'" class="connection">
+      <AppIcon name="info" :size="36" /><h1>暂时无法连接</h1><p role="alert">{{ session.error }}</p>
+      <button class="m01-button primary" @click="retry"><AppIcon name="refresh" :size="17" /> 重试连接</button>
+    </main>
+    <RouterView v-else-if="session.user || route.name === 'login'" />
+    <main v-else class="connection" aria-live="polite"><span class="m01-spinner large"></span><p>正在前往登录界面…</p></main>
     <footer class="footer">校园集市 <span>·</span> 让闲置流转，让校园更有温度</footer>
   </div>
 </template>

@@ -11,6 +11,7 @@ import ItemPublish from '../views/items/ItemPublish.vue'
 import MyItems from '../views/items/MyItems.vue'
 import Favorites from '../views/items/Favorites.vue'
 import Placeholder from '../views/Placeholder.vue'
+import { createAuthGuard } from './authGuard.js'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -32,9 +33,4 @@ export const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
-router.beforeEach(async to => {
-  await restoreSession()
-  if (session.phase === 'error') return true
-  if (to.meta.requiresAuth && !session.user) return { name: 'login', query: { redirect: to.fullPath } }
-  if (to.name === 'login' && session.user) return { name: 'me' }
-})
+router.beforeEach(createAuthGuard(restoreSession, session))
