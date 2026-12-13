@@ -1,0 +1,213 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { adminApi, adminApiMode } from './api/adminApi.js'
+
+const navItems = [
+  { id: 'overview', label: '工作台', icon: '◫' },
+  { id: 'products', label: '商品审核', icon: '▧' },
+  { id: 'reports', label: '举报处置', icon: '⚑' },
+  { id: 'categories', label: '分类管理', icon: '▦' },
+  { id: 'users', label: '用户治理', icon: '♙' },
+  { id: 'logs', label: '审计日志', icon: '≡' },
+]
+const page = ref('overview')
+const busy = ref(false)
+const toast = ref('')
+const summary = ref({ pendingProducts: 0, pendingReports: 0, activeCategories: 0, restrictedUsers: 0 })
+const products = ref([])
+const reports = ref([])
+const categories = ref([])
+const users = ref([])
+const logs = ref([])
+const filters = reactive({ products: 'all', reports: 'all', users: '', logs: '' })
+const dialog = reactive({ open: false, kind: '', row: null })
+const form = reactive({ name: '', parentId: null, sort: 10, enabled: true, decision: '', action: '', reason: '' })
+
+const pageTitle = computed(() => navItems.find((item) => item.id === page.value)?.label ?? '工作台')
+const filteredProducts = computed(() => products.value.filter((x) => filters.products === 'all' || x.auditStatus === filters.products))
+const filteredReports = computed(() => reports.value.filter((x) => filters.reports === 'all' || x.status === filters.reports))
+const filteredUsers = computed(() => users.value.filter((x) => `${x.name} ${x.email} ${x.id}`.toLowerCase().includes(filters.users.toLowerCase())))
+const filteredLogs = computed(() => logs.value.filter((x) => `${x.actor} ${x.action} ${x.target} ${x.reason}`.toLowerCase().includes(filters.logs.toLowerCase())))
+
+function notify(message) {
+  toast.value = message
+  window.setTimeout(() => { if (toast.value === message) toast.value = '' }, 2800)
+}
+function statusLabel(status) {
+  return ({ pending: '待处理', upheld: '已成立', rejected: '已驳回', active: '正常', banned: '已封禁', muted: '已禁言', on_sale: '在售', sold: '已售', off_shelf: '已下架', approved: '已通过', rejectedAudit: '已驳回', pendingAudit: '待审核' })[status] || status
+}
+function actionLabel(action) {
+  return ({ CATEGORY_CREATED: '新增分类', CATEGORY_UPDATED: '修改分类', CATEGORY_ENABLED: '启用分类', CATEGORY_DISABLED: '停用分类' })[action] || action
+}
+function openDialog(kind, row = null, decision = '') {
+  dialog.open = true
+  dialog.kind = kind
+  dialog.row = row
+  form.name = row?.name ?? ''
+  form.parentId = row?.parentId ?? null
+  form.sort = row?.sort ?? (categories.value.length + 1) * 10
+  form.enabled = row?.enabled ?? true
+  form.decision = decision
+  form.action = row?.targetType === '商品' ? '违规下架商品' : row?.targetType === '用户' ? '封禁用户' : '取消违规订单'
+  form.reason = ''
+}
+function closeDialog() { dialog.open = false }
+async function loadAll() {
+  const [s, p, r, c, u, l] = await Promise.all([adminApi.getSummary(), adminApi.listProducts(), adminApi.listReports(), adminApi.listCategories(), adminApi.listUsers(), adminApi.listAuditLogs()])
+  summary.value = s; products.value = p; reports.value = r; categories.value = c; users.value = u; logs.value = l
+}
+async function run(action) {
+  if (busy.value) return false
+  busy.value = true
+  try { await action(); await loadAll(); closeDialog(); return true }
+  catch (error) { notify(error?.message || '操作失败，请稍后重试。'); return false }
+  finally { busy.value = false }
+}
+async function saveCategory() {
+  if (!form.name.trim()) return notify('请填写分类名称。')
+  if (!form.reason.trim()) return notify('请填写本次分类操作的理由。')
+  const succeeded = await run(() => adminApi.saveCategory({
+    id: dialog.row?.id,
+    name: form.name.trim(),
+    parentId: form.parentId,
+    sort: Number(form.sort),
+    enabled: form.enabled,
+    reason: form.reason.trim(),
+  }))
+  if (succeeded) notify('分类已保存，审计日志已记录。')
+}
+async function submitProductReview() {
+  if (form.decision === 'remove' && !form.reason.trim()) return notify('强制下架请填写处置理由。')
+  const title = form.decision === 'approve' ? '审核通过' : '违规强制下架'
+  const succeeded = await run(() => adminApi.reviewProduct(dialog.row.id, form.decision, form.reason.trim() || '审核通过'))
+  if (succeeded) notify(`${title}完成，审计日志已记录。`)
+}
+async function submitReportDecision() {
+  if (!form.reason.trim()) return notify('请填写处置理由。')
+  if (form.decision === 'uphold' && !form.action) return notify('请选择处置动作。')
+  const succeeded = await run(() => adminApi.resolveReport(dialog.row.id, form.decision, form.action, form.reason.trim()))
+  if (succeeded) notify('举报处置完成，审计日志已记录。')
+}
+async function submitUserStatus() {
+  if (!form.reason.trim()) return notify('请填写操作理由。')
+  const status = form.decision === 'ban' ? 'banned' : 'active'
+  const succeeded = await run(() => adminApi.setUserStatus(dialog.row.id, status, form.reason.trim()))
+  if (succeeded) notify(status === 'banned' ? '已封禁该用户。' : '已解除用户封禁。')
+}
+async function quickCategoryEnabled(row) {
+  openDialog('category', row)
+  form.enabled = !row.enabled
+}
+onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检查接口和登录状态。')))
+</script>
+
+<template>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">集</div>
+        <div><strong>校园集市</strong><span>管理控制台</span></div>
+      </div>
+      <div class="side-caption">平台管理</div>
+      <nav class="side-nav" aria-label="后台导航">
+        <button v-for="item in navItems" :key="item.id" class="nav-item" :class="{ active: page === item.id }" @click="page = item.id">
+          <span class="nav-icon">{{ item.icon }}</span><span>{{ item.label }}</span>
+          <span v-if="item.id === 'reports' && summary.pendingReports" class="nav-count">{{ summary.pendingReports }}</span>
+        </button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="admin-card"><div class="avatar">管</div><div><strong>平台管理员</strong><span>管理员账号</span></div><span class="online-dot"></span></div>
+        <div class="sidebar-note">Sprint 1 · 人工治理</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div><div class="breadcrumb">管理后台 <span>/</span> {{ pageTitle }}</div><h1>{{ pageTitle }}</h1></div>
+        <div class="top-actions"><span class="mock-indicator"><i></i>{{ adminApiMode === 'mock' ? '模拟数据' : adminApiMode === 'category-http' ? '分类接口联调 · 其他模块演示数据' : '真实接口' }}</span><button class="icon-button" title="刷新数据" @click="loadAll">↻</button><div class="top-avatar">管</div></div>
+      </header>
+
+      <div class="content-area">
+        <section v-if="page === 'overview'" class="page-content">
+          <div class="welcome-panel"><div><div class="eyebrow">CAMPUS MARKET · SPRINT 1</div><h2>你好，管理员</h2><p>从这里处理商品审核、用户举报与平台分类。</p></div><div class="welcome-graphic"><span>盾</span><i></i><b></b></div></div>
+          <div class="stat-grid">
+            <button class="stat-card" @click="page = 'products'"><span class="stat-icon purple">▧</span><span class="stat-label">待审核商品</span><strong>{{ summary.pendingProducts }}</strong><small>查看审核队列 <b>→</b></small></button>
+            <button class="stat-card" @click="page = 'reports'"><span class="stat-icon coral">⚑</span><span class="stat-label">待处理举报</span><strong>{{ summary.pendingReports }}</strong><small>查看举报队列 <b>→</b></small></button>
+            <button class="stat-card" @click="page = 'categories'"><span class="stat-icon teal">▦</span><span class="stat-label">启用中的分类</span><strong>{{ summary.activeCategories }}</strong><small>维护商品分类 <b>→</b></small></button>
+            <button class="stat-card" @click="page = 'users'"><span class="stat-icon amber">♙</span><span class="stat-label">受限用户</span><strong>{{ summary.restrictedUsers }}</strong><small>查看用户治理 <b>→</b></small></button>
+          </div>
+          <div class="two-column">
+            <section class="panel"><div class="panel-heading"><div><h3>待处理事项</h3><p>优先处理队列中的审核与举报</p></div><span class="soft-tag">需要关注</span></div>
+              <button class="task-row" @click="page = 'products'"><span class="task-icon purple">▧</span><span><strong>商品审核</strong><small>{{ summary.pendingProducts }} 个商品等待审核</small></span><b>→</b></button>
+              <button class="task-row" @click="page = 'reports'"><span class="task-icon coral">⚑</span><span><strong>举报处置</strong><small>{{ summary.pendingReports }} 条举报等待核实</small></span><b>→</b></button>
+            </section>
+            <section class="panel"><div class="panel-heading"><div><h3>最近操作</h3><p>最新的后台处置记录</p></div><button class="text-button" @click="page = 'logs'">查看全部 →</button></div>
+              <div v-for="log in logs.slice(0, 3)" :key="log.id" class="mini-log"><span class="log-dot"></span><div><strong>{{ actionLabel(log.action) }}</strong><small>{{ log.target }} · {{ log.time }}</small></div></div>
+            </section>
+          </div>
+          <div class="notice-strip"><span>i</span><p>所有后台处置均应填写理由并留下审计记录。{{ adminApiMode === 'mock' ? '当前页面使用模拟数据。' : adminApiMode === 'category-http' ? '分类与分类审计使用真实接口，其他模块仍使用演示数据。' : '当前页面使用真实接口。' }}</p></div>
+        </section>
+
+        <section v-else-if="page === 'products'" class="page-content">
+          <div class="page-intro"><div><h2>商品审核</h2><p>检查商品信息，审核通过或对违规商品执行强制下架。</p></div><span class="count-pill">{{ filteredProducts.length }} 条记录</span></div>
+          <div class="panel table-panel"><div class="toolbar"><div class="segmented"><button v-for="f in [{id:'all',label:'全部'},{id:'pending',label:'待审核'},{id:'approved',label:'已通过'},{id:'rejected',label:'已驳回'}]" :key="f.id" :class="{ selected: filters.products === f.id }" @click="filters.products = f.id">{{ f.label }}</button></div><span class="toolbar-hint">审核通过只更新审核状态</span></div>
+            <div class="table-wrap"><table><thead><tr><th>商品信息</th><th>发布者</th><th>价格</th><th>商品状态</th><th>审核状态</th><th>发布时间</th><th class="align-right">操作</th></tr></thead><tbody>
+              <tr v-for="row in filteredProducts" :key="row.id"><td><div class="product-cell"><div class="product-thumb">物</div><div><strong>{{ row.title }}</strong><small>{{ categories.find((category) => category.id === row.categoryId)?.name || row.category }} · {{ row.detail }}</small></div></div></td><td>{{ row.seller }}</td><td class="price">¥{{ row.price.toFixed(2) }}</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td><span class="status" :class="`status-${row.auditStatus}`">{{ row.auditStatus === 'pending' ? '待审核' : statusLabel(row.auditStatus) }}</span></td><td class="muted">{{ row.createdAt }}</td><td class="align-right"><div v-if="row.auditStatus === 'pending'" class="row-actions"><button class="button button-quiet" @click="openDialog('product', row, 'approve')">通过</button><button class="button button-danger-light" @click="openDialog('product', row, 'remove')">强制下架</button></div><span v-else class="muted">已处理</span></td></tr>
+              <tr v-if="!filteredProducts.length"><td colspan="7"><div class="empty-state">没有符合条件的商品</div></td></tr>
+            </tbody></table></div>
+          </div>
+        </section>
+
+        <section v-else-if="page === 'reports'" class="page-content">
+          <div class="page-intro"><div><h2>举报处置</h2><p>核实举报信息，查看关联对象，并记录处置结果。</p></div><span class="count-pill">{{ filteredReports.length }} 条记录</span></div>
+          <div class="panel table-panel"><div class="toolbar"><div class="segmented"><button v-for="f in [{id:'all',label:'全部'},{id:'pending',label:'待处理'},{id:'upheld',label:'已成立'},{id:'rejected',label:'已驳回'}]" :key="f.id" :class="{ selected: filters.reports === f.id }" @click="filters.reports = f.id">{{ f.label }}</button></div><span class="toolbar-hint">处置会写入审计日志</span></div>
+            <div class="table-wrap"><table><thead><tr><th>举报对象</th><th>举报人</th><th>原因与说明</th><th>关联订单</th><th>提交时间</th><th>状态</th><th class="align-right">操作</th></tr></thead><tbody>
+              <tr v-for="row in filteredReports" :key="row.id"><td><div class="target-cell"><strong>{{ row.target }}</strong><small>举报单 #{{ row.id }} · {{ row.targetType }}</small></div></td><td>{{ row.reporter }}</td><td><div class="reason-cell"><span class="reason-tag">{{ row.reason }}</span><small>{{ row.description }}</small></div></td><td>{{ row.linkedOrderId ? `#${row.linkedOrderId}` : '—' }}</td><td class="muted">{{ row.createdAt }}</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><div v-if="row.status === 'pending'" class="row-actions"><button class="button button-quiet" @click="openDialog('report', row, 'reject')">驳回</button><button class="button button-primary" @click="openDialog('report', row, 'uphold')">成立并处置</button></div><span v-else class="muted">{{ row.resolution }}</span></td></tr>
+              <tr v-if="!filteredReports.length"><td colspan="7"><div class="empty-state">没有符合条件的举报</div></td></tr>
+            </tbody></table></div>
+          </div>
+        </section>
+
+        <section v-else-if="page === 'categories'" class="page-content">
+          <div class="page-intro"><div><h2>分类管理</h2><p>维护商品和求购共用的两级分类；停用会保留历史关联，不物理删除。</p></div><button class="button button-primary" @click="openDialog('category')"><span>＋</span> 新增分类</button></div>
+          <div class="panel table-panel"><div class="panel-heading inner-heading"><div><h3>商品与求购分类</h3><p>同级分类名称唯一；仅启用的叶子分类可用于新发布。</p></div><span class="count-pill">{{ categories.length }} 个分类</span></div>
+            <div class="table-wrap"><table><thead><tr><th>分类名称</th><th>父分类</th><th>层级</th><th>排序值</th><th>状态</th><th class="align-right">操作</th></tr></thead><tbody>
+              <tr v-for="row in categories.slice().sort((a,b) => (a.level ?? 1) - (b.level ?? 1) || a.sort-b.sort)" :key="row.id"><td><div class="category-name"><span class="category-icon">▦</span><strong>{{ row.name }}</strong></div></td><td>{{ categories.find((item) => item.id === row.parentId)?.name || '—' }}</td><td>{{ row.parentId == null ? '一级' : '二级' }}</td><td>{{ row.sort }}</td><td><span class="status" :class="row.enabled ? 'status-active' : 'status-disabled'">{{ row.enabled ? '启用中' : '已停用' }}</span></td><td class="align-right"><div class="row-actions"><button class="text-button" @click="openDialog('category', row)">编辑</button><button class="text-button" @click="quickCategoryEnabled(row)">{{ row.enabled ? '停用' : '启用' }}</button></div></td></tr>
+              <tr v-if="!categories.length"><td colspan="6"><div class="empty-state">暂无分类，请先新增分类</div></td></tr>
+            </tbody></table></div>
+          </div>
+        </section>
+
+        <section v-else-if="page === 'users'" class="page-content">
+          <div class="page-intro"><div><h2>用户治理</h2><p>查看违规用户并执行封禁或解封；实际账号联动将在接入 A 模块时完成。</p></div><span class="count-pill">{{ filteredUsers.length }} 位用户</span></div>
+          <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.users" placeholder="搜索昵称、邮箱或用户 ID" /></label></div><div class="table-wrap"><table><thead><tr><th>用户</th><th>注册时间</th><th>举报记录</th><th>账号状态</th><th class="align-right">操作</th></tr></thead><tbody>
+            <tr v-for="row in filteredUsers" :key="row.id"><td><div class="user-cell"><span class="user-avatar">{{ row.name.slice(0,1) }}</span><div><strong>{{ row.name }}</strong><small>{{ row.email }} · #{{ row.id }}</small></div></div></td><td class="muted">{{ row.joinedAt }}</td><td>{{ row.reports }} 条</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><button v-if="row.status === 'active'" class="button button-danger-light" @click="openDialog('user', row, 'ban')">封禁用户</button><button v-else class="button button-quiet" @click="openDialog('user', row, 'unban')">解除封禁</button></td></tr>
+            <tr v-if="!filteredUsers.length"><td colspan="5"><div class="empty-state">没有找到用户</div></td></tr>
+          </tbody></table></div></div>
+        </section>
+
+        <section v-else class="page-content">
+          <div class="page-intro"><div><h2>审计日志</h2><p>查看后台处置记录。日志为只读列表，操作人、对象、理由和时间用于追溯。</p></div><span class="count-pill">{{ filteredLogs.length }} 条记录</span></div>
+          <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.logs" placeholder="搜索操作人、动作、对象或理由" /></label><span class="read-only-tag">只读</span></div><div class="table-wrap"><table><thead><tr><th>操作时间</th><th>操作人</th><th>操作动作</th><th>操作对象</th><th>处置理由</th></tr></thead><tbody>
+            <tr v-for="row in filteredLogs" :key="row.id"><td class="muted nowrap">{{ row.time }}</td><td>{{ row.actor }}</td><td><span class="action-label">{{ actionLabel(row.action) }}</span></td><td>{{ row.target }}</td><td class="reason-text">{{ row.reason }}</td></tr>
+            <tr v-if="!filteredLogs.length"><td colspan="5"><div class="empty-state">暂无审计记录</div></td></tr>
+          </tbody></table></div></div>
+        </section>
+      </div>
+      <footer class="footer"><span>校园集市管理后台</span><span>{{ adminApiMode === 'mock' ? '前端演示版本 · 使用模拟数据' : adminApiMode === 'category-http' ? '分类接口联调版本 · 其他模块仍为演示数据' : '管理后台接口模式' }}</span></footer>
+    </main>
+
+    <div v-if="toast" class="toast-message" role="status">{{ toast }}</div>
+
+    <div v-if="dialog.open" class="modal-backdrop" @click.self="closeDialog">
+      <section class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-heading"><div><span class="modal-eyebrow">{{ dialog.kind === 'category' ? '分类管理' : dialog.kind === 'product' ? '商品审核' : dialog.kind === 'report' ? '举报处置' : '用户治理' }}</span><h3>{{ dialog.kind === 'category' ? (dialog.row ? '编辑分类' : '新增分类') : dialog.kind === 'product' ? (form.decision === 'approve' ? '确认审核通过' : '强制下架商品') : dialog.kind === 'report' ? (form.decision === 'reject' ? '驳回举报' : '举报成立并处置') : (form.decision === 'ban' ? '封禁用户' : '解除用户封禁') }}</h3></div><button class="modal-close" @click="closeDialog">×</button></div>
+        <template v-if="dialog.kind === 'category'"><label class="field-label">分类名称<input v-model="form.name" maxlength="40" placeholder="例如：教材书籍" /></label><div class="form-grid"><label class="field-label">父分类<select v-model="form.parentId"><option :value="null">一级分类</option><option v-for="parent in categories.filter((item) => item.parentId == null && item.id !== dialog.row?.id)" :key="parent.id" :value="parent.id">{{ parent.name }}</option></select></label><label class="field-label">排序值<input v-model.number="form.sort" type="number" min="0" /></label><label class="field-label">分类状态<select v-model="form.enabled"><option :value="true">启用</option><option :value="false">停用</option></select></label></div><label class="field-label">操作理由 <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="说明新增、修改或启停分类的理由，记录会进入审计日志"></textarea></label><p class="form-hint">最多两级；禁止创建交友、约会类目。停用只影响后续选择，不删除已关联数据。</p></template>
+        <template v-else-if="dialog.kind === 'product'"><div class="decision-context"><strong>{{ dialog.row?.title }}</strong><span>商品 #{{ dialog.row?.id }} · {{ dialog.row?.seller }}</span></div><label v-if="form.decision === 'remove'" class="field-label">处置理由 <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="说明违规原因，便于发布者查看与后续追溯"></textarea></label><p v-else class="form-hint">审核通过只更新审核状态；不会改变商品当前的在售、已售或下架状态。</p></template>
+        <template v-else-if="dialog.kind === 'report'"><div class="decision-context"><strong>{{ dialog.row?.target }}</strong><span>举报人：{{ dialog.row?.reporter }} · 原因：{{ dialog.row?.reason }}</span><p>{{ dialog.row?.description }}</p></div><label v-if="form.decision === 'uphold'" class="field-label">处置动作<select v-model="form.action"><option value="违规下架商品">违规下架商品</option><option value="封禁用户">封禁用户</option><option value="取消违规订单">取消违规订单</option></select></label><label class="field-label">{{ form.decision === 'reject' ? '驳回理由' : '处置理由' }} <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="填写处理依据"></textarea></label><p class="form-hint">实际执行下架、封禁或取消订单，需要等待对应业务模块接口接入。</p></template>
+        <template v-else><div class="decision-context"><strong>{{ dialog.row?.name }}</strong><span>{{ dialog.row?.email }} · 用户 #{{ dialog.row?.id }}</span></div><label class="field-label">操作理由 <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="填写操作依据"></textarea></label><p class="form-hint">接入后端后，封禁还需使已有会话失效，并下架该用户在售商品。</p></template>
+        <div class="modal-actions"><button class="button button-quiet" :disabled="busy" @click="closeDialog">取消</button><button class="button button-primary" :disabled="busy" @click="dialog.kind === 'category' ? saveCategory() : dialog.kind === 'product' ? submitProductReview() : dialog.kind === 'report' ? submitReportDecision() : submitUserStatus()">{{ busy ? '处理中…' : '确认提交' }}</button></div>
+      </section>
+    </div>
+  </div>
+</template>
