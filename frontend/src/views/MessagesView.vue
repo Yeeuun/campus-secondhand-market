@@ -12,7 +12,7 @@ const route = useRoute(), router = useRouter()
 const threads = ref([]), current = ref(null), messages = ref([]), draft = ref('')
 const error = ref(''), loading = ref(true), sending = ref(false), switching = ref(false)
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
-const dismissedRisk = ref(false), orderNotice = ref(false)
+const dismissedRisk = ref(false), orderNotice = ref(false), productNotice = ref(false)
 const historyContainer = ref(null), hasNewMessages = ref(false)
 const risk = computed(() => assessMessage(draft.value))
 watch(draft, (value, previous) => {
@@ -41,7 +41,7 @@ async function readVisible(thread, rows) {
 async function select(id) {
   const selected = ++generation
   switching.value = true; error.value = ''; messages.value = []; current.value = null; draft.value = ''
-  dismissedRisk.value = false; orderNotice.value = false
+  dismissedRisk.value = false; orderNotice.value = false; productNotice.value = false
   hasNewMessages.value = false
   try {
     const data = await api.history(id)
@@ -152,7 +152,7 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
     <section class="messenger" aria-label="站内消息">
       <aside class="threads"><h2>会话列表</h2><p v-if="loading">正在加载会话…</p><p v-else-if="!threads.length" class="empty">暂无会话。B 商品详情的咨询入口待接入；接入后从商品详情发起沟通。</p>
         <button v-for="thread in threads" :key="thread.id" class="thread" :class="{ selected: thread.id === current?.id }" :disabled="sending" @click="select(thread.id)">
-          <strong>{{ thread.peer?.nickname || '账号不可用' }} <b v-if="thread.unreadCount">{{ thread.unreadCount }}</b></strong><span>{{ thread.itemTitle }}</span><small>{{ thread.readOnly ? '只读会话' : '站内沟通' }}</small>
+          <strong>{{ thread.peer?.nickname || '账号不可用' }} <b v-if="thread.unreadCount">{{ thread.unreadCount }}</b></strong><span>{{ thread.itemTitle }}</span><small>{{ thread.lastMessagePreview || (thread.readOnly ? '只读会话' : '站内沟通') }}</small>
         </button>
         <button v-if="listBefore" class="m01-button" @click="loadList(true).catch(e => error = e.message)">更多会话</button>
       </aside>
@@ -160,7 +160,8 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
         <header>
           <RouterLink v-if="current.peer" class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="40" /><h2>{{ current.peer.nickname }}</h2></RouterLink>
           <h2 v-else>账号不可用</h2>
-          <div class="product"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><div><strong>{{ current.itemTitle }}</strong><p>商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</p></div><button v-if="canOpenOrder(current)" class="m01-button" @click="orderNotice = true">确认下单</button></div>
+          <div class="product"><button type="button" class="product-link" @click="productNotice = true"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderNotice = true">确认下单</button></div>
+          <p v-if="productNotice" role="status">商品详情路由尚待 B 模块确认，商品 ID：{{ current.itemId }}。</p>
           <p v-if="orderNotice" role="status">订单服务尚未接入，请等待 C 模块提供下单入口。</p>
         </header>
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
@@ -174,6 +175,8 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 </template>
 
 <style scoped>
+.product-link { flex:1; min-width:0; border:0; background:transparent; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; }
+.product-meta { display:block; font-size:12px; color:#64748b; margin-top:5px; }
 .messages-page { width: min(1120px,100%); margin: 32px auto; padding: 0 24px; }
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 20px; }
 .page-heading p { color: #64748b; font-size: 12px; } h1 { font-size: 25px; margin: 6px 0; } h1 span { font-size: 12px; color: #4f46e5; } h2 { font-size: 16px; margin: 0 0 10px; }
@@ -186,5 +189,7 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 .history { flex: 1; padding: 15px 24px; max-height: 440px; min-height: 240px; overflow-y: auto; }.composer { padding: 20px 24px; border-top: 1px solid #edf0f5; }.composer label { display: block; font-size: 12px; margin-bottom: 9px; color: #64748b; }.composer textarea { width: 100%; border: 1px solid #dce2ec; border-radius: 12px; padding: 12px; font: inherit; resize: vertical; }.composer > div { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }.composer small { color: #64748b; }.composer .over { color: #be123c; }
 .new-messages { align-self:center; border:1px solid #c7d2fe; border-radius:18px; background:#eef2ff; color:#4338ca; padding:7px 14px; font-size:12px; }
 .empty,.choose p { color: #64748b; font-size: 13px; line-height: 1.8; }.choose { display: grid; place-content: center; padding: 30px; text-align: center; }.error { background: #fff1f2; color: #9f1239; padding: 14px; border-radius: 12px; font-size: 14px; }.readonly,.consult { padding: 14px 24px; background: #fffbeb; color: #92400e; font-size: 13px; }.consult { margin-bottom: 16px; border-radius: 14px; }
-@media(max-width:700px) { .messages-page { padding: 0 12px; margin: 20px auto; }.messenger { grid-template-columns: 1fr; }.threads { max-height: 230px; overflow-y: auto; border-bottom: 1px solid #edf0f5; }.chat header,.composer,.history { padding: 16px; }.page-heading { align-items: flex-start; }h1 { font-size: 21px; } }
+@media(max-width:700px) { .product-link { flex:1; min-width:0; border:0; background:transparent; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; }
+.product-meta { display:block; font-size:12px; color:#64748b; margin-top:5px; }
+.messages-page { padding: 0 12px; margin: 20px auto; }.messenger { grid-template-columns: 1fr; }.threads { max-height: 230px; overflow-y: auto; border-bottom: 1px solid #edf0f5; }.chat header,.composer,.history { padding: 16px; }.page-heading { align-items: flex-start; }h1 { font-size: 21px; } }
 </style>

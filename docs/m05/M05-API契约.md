@@ -37,3 +37,6 @@ V1.1 微信／QQ等单纯平台词和先款等为软提示，不影响发送。�
 readOnlyReason 为 ITEM_OFF_SHELF、ACCOUNT_UNAVAILABLE 或 ITEM_UNAVAILABLE。所有错误沿用统一响应，不返回 SQL 或内部异常。发送不自动重试；网络中断后的人工重发可能重复，消息幂等令牌未纳入本轮基线。
 
 B 前端入口：成功调用 createConversation(itemId) 后跳转 `/messages?conversation=返回ID`；也可链接 `/messages?itemId=商品ID` 由用户确认咨询。M01 登录后保留白名单内的消息路由。没有模拟商品详情页。
+
+## V1.2 系统通知
+历史消息增加 `msgType`（`text` 或 `system_notice`）。系统通知 `senderId` 为 null，只有指定接收方可读取和计入未读；会话列表的 `lastMessagePreview` 仅取当前用户可见消息。普通 HTTP 发消息只能创建 text；显式提交 `msgType` 或 `msg_type` 会被拒绝。通知由可信的服务端 Java 接口写入，详见模块协作说明。

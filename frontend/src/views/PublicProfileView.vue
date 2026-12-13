@@ -39,7 +39,8 @@ onUnmounted(() => generation++)
       <div v-else-if="error" class="error-block"><StatusMessage kind="error">{{ error }}</StatusMessage><button class="m01-button" @click="load">重新加载</button></div>
       <template v-else-if="profile">
         <div class="public-identity"><UserAvatar :url="profile.user.avatarUrl" :nickname="profile.user.nickname" :size="76" /><div><h2>{{ profile.user.nickname }}</h2><p>注册于 {{ formatDate(profile.user.registeredAt) }}</p></div><span class="public-badge"><AppIcon name="globe" :size="14" /> 公开资料</span></div>
-        <p class="privacy-caption">这里仅展示公开昵称、头像及注册时间，不展示校园邮箱或登录信息。</p>
+        <p v-if="profile.user.bio" class="public-bio">{{ profile.user.bio }}</p>
+        <p class="privacy-caption">这里仅展示公开昵称、头像、简介及注册时间，不展示校园邮箱或登录信息。</p>
         <button class="m01-button" @click="reportNotice = true">举报该用户</button><p v-if="reportNotice" role="status">举报服务尚未接入，请等待 D 模块提供举报组件。</p>
         <div class="sections"><section v-for="section in sections" :key="section.key" class="dependency"><h3>{{ section.label }}</h3><div v-if="profile[section.key]?.status !== 'AVAILABLE'" class="empty"><AppIcon :name="section.key === 'reviews' ? 'book' : 'globe'" :size="25" /><p>数据服务尚未接入</p></div><p v-else-if="!profile[section.key].items.length" class="empty">暂无{{ section.label }}</p><article v-for="entry in profile[section.key]?.status === 'AVAILABLE' ? profile[section.key].items : []" :key="entry.id" class="entry"><strong>{{ section.key === 'reviews' ? (entry.reviewerNickname || '用户评价') : (entry.title || '商品') }}</strong><p>{{ section.key === 'reviews' ? entry.content : (entry.price == null ? '价格暂未提供' : `¥${entry.price}`) }}</p></article></section></div>
       </template>
@@ -58,6 +59,7 @@ onUnmounted(() => generation++)
 .public-identity > div { min-width: 0; }
 .public-identity p { font-size: 12px; color: #64748b; margin: 0; }
 .public-badge { margin-left: auto; font-size: 11px; display: flex; align-items: center; gap: 6px; color: #4f46e5; flex-shrink: 0; }
+.public-bio { white-space:pre-wrap; overflow-wrap:anywhere; }
 .privacy-caption { margin: 18px 0 30px; font-size: 11px; color: #64748b; line-height: 1.8; }
 .sections { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
 .dependency { border: 1px solid #e7ecf3; border-radius: 16px; padding: 18px; }

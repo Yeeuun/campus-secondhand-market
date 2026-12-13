@@ -35,6 +35,8 @@ abstract class MessageAcceptance {
     }
     static final AtomicLong ITEM_IDS=new AtomicLong(System.currentTimeMillis());
     @Autowired MessageService messages;
+    @Autowired OrderNotificationService notifications;
+    @Autowired org.springframework.transaction.support.TransactionTemplate transaction;
     @Autowired AccountRepository accounts;
     @Autowired AccountStatusService statuses;
     @Autowired FakeItems items;
@@ -79,6 +81,42 @@ abstract class MessageAcceptance {
         Set<Long> ids=new HashSet<>(parallel(8,()->{as(buyer);return messages.create(itemId).id();}));
         assertThat(ids).hasSize(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM conversation WHERE item_id=? AND buyer_id=?",Long.class,itemId,buyer.id())).isEqualTo(1);
+    }
+    @Test void trustedOrderNoticeIsPrivateIdempotentAndTransactional() throws Exception {
+        var event=new OrderNotificationService.OrderNotice(itemId,buyer.id(),seller.id(),seller.id(),"event:"+UUID.randomUUID(),"合成订单通知");
+        assertThatThrownBy(()->notifications.notifyOrderEvent(event)).isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        long id=transaction.execute(status->notifications.notifyOrderEvent(event));
+        assertThat((Long) transaction.execute(status->notifications.notifyOrderEvent(event))).isEqualTo(id);
+        as(seller); var received=messages.history(id,null,null,30).items();
+        assertThat(received).hasSize(1); assertThat(received.get(0).msgType()).isEqualTo("system_notice"); assertThat(received.get(0).senderId()).isNull();
+        assertThat(messages.list(null,30).totalUnread()).isEqualTo(1);
+        as(buyer); assertThat(messages.history(id,null,null,30).items()).isEmpty(); assertThat(messages.list(null,30).totalUnread()).isZero();
+        var rolled=new OrderNotificationService.OrderNotice(itemId,buyer.id(),seller.id(),buyer.id(),"event:"+UUID.randomUUID(),"回滚通知");
+        transaction.execute(status->{ notifications.notifyOrderEvent(rolled); status.setRollbackOnly(); return null; });
+        assertThat(messages.history(id,null,null,30).items()).isEmpty();
+        mvc.perform(post("/api/v1/conversations/"+id+"/messages").with(authentication(token(buyer))).with(csrf()).contentType("application/json").content("{\"content\":\"test\",\"msgType\":\"system_notice\"}"))
+            .andExpect(status().isBadRequest());
+    }
+    @Test void concurrentRepeatedNoticeUsesOneConversationAndOneEvent() throws Exception {
+        var event=new OrderNotificationService.OrderNotice(itemId,buyer.id(),seller.id(),seller.id(),"event:"+UUID.randomUUID(),"并发通知");
+        var ids=new HashSet<>(parallel(6,()->transaction.execute(status->notifications.notifyOrderEvent(event))));
+        assertThat(ids).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE event_key=?",Integer.class,event.eventKey())).isEqualTo(1);
+        as(seller); assertThat(messages.list(null,30).totalUnread()).isEqualTo(1);
+    }
+    @Test void noticesReuseExistingAndIsolateBuyersEvenWhenReadOnly() {
+        long first=conversation(); as(other); long second=messages.create(itemId).id();
+        state("off_shelf");
+        jdbc.update("UPDATE `user` SET status='banned' WHERE id=?",seller.id());
+        var event=new OrderNotificationService.OrderNotice(itemId,buyer.id(),seller.id(),buyer.id(),"event:"+UUID.randomUUID(),"只给买家的通知");
+        assertThat((Long) transaction.execute(status->notifications.notifyOrderEvent(event))).isEqualTo(first);
+        as(buyer); assertThat(messages.history(first,null,null,30).items()).hasSize(1);
+        code(()->messages.send(first,"普通消息"),"CONVERSATION_READ_ONLY");
+        as(other); assertThat(messages.history(second,null,null,30).items()).isEmpty();
+        var conflict=new OrderNotificationService.OrderNotice(itemId,other.id(),seller.id(),other.id(),event.eventKey(),"不同内容");
+        assertThatThrownBy(()->transaction.execute(status->notifications.notifyOrderEvent(conflict))).isInstanceOf(IllegalArgumentException.class);
+        var invalid=new OrderNotificationService.OrderNotice(itemId,buyer.id(),other.id(),buyer.id(),"event:"+UUID.randomUUID(),"无效卖家");
+        assertThatThrownBy(()->transaction.execute(status->notifications.notifyOrderEvent(invalid))).isInstanceOf(IllegalArgumentException.class);
     }
     @Test void textIsPersistedAndXssRemainsLiteral() {
         long id=conversation(); var message=messages.send(id,"<img src=x onerror=alert('x')>");

@@ -12,7 +12,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/conversations")
 public class MessageController {
     public record Create(@Positive long itemId) {}
-    public record Send(@NotNull String content) {}
+    public record Send(@NotNull String content) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter
+        public void unknown(String name,Object value) { if("msgType".equals(name) || "msg_type".equals(name)) throw new IllegalArgumentException("Message type is server controlled"); }
+    }
     public record Read(@Positive long messageId) {}
     private final MessageService messages;
     public MessageController(MessageService messages) { this.messages=messages; }

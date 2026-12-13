@@ -13,7 +13,7 @@ public class AccountRepository {
     private final JdbcTemplate jdbc;
     private static final RowMapper<Account> MAPPER = (rs, n) -> new Account(rs.getLong("id"),
             rs.getString("email"), rs.getString("nickname"), rs.getString("avatar_url"),
-            rs.getString("role"), rs.getString("status"), rs.getTimestamp("registered_at").toInstant());
+            rs.getString("role"), rs.getString("status"), rs.getTimestamp("registered_at").toInstant(), rs.getString("bio"));
     public AccountRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public Optional<Account> find(long id) {
         return jdbc.query("SELECT * FROM `user` WHERE id=?", MAPPER, id).stream().findFirst();
@@ -29,8 +29,8 @@ public class AccountRepository {
                 email, email.substring(0, email.indexOf('@')), Timestamp.from(now), Timestamp.from(now));
         return lockByEmail(email).orElseThrow();
     }
-    public void updateProfile(long id, String nickname, String avatar, Instant now) {
-        jdbc.update("UPDATE `user` SET nickname=?,avatar_url=?,updated_at=? WHERE id=?", nickname, avatar, Timestamp.from(now), id);
+    public void updateProfile(long id, String nickname, String avatar, String bio, Instant now) {
+        jdbc.update("UPDATE `user` SET nickname=?,avatar_url=?,bio=?,updated_at=? WHERE id=?", nickname, avatar, bio, Timestamp.from(now), id);
     }
     public boolean updateStatus(long id, String status, Instant now) {
         return jdbc.update("UPDATE `user` SET status=?,updated_at=? WHERE id=?", status, Timestamp.from(now), id) == 1;

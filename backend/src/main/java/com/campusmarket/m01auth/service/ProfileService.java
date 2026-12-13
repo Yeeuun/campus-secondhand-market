@@ -28,13 +28,13 @@ public class ProfileService {
     public SelfProfile me() { return SelfProfile.from(current.requireCurrentUser()); }
     @Transactional
     public SelfProfile patch(Map<String,JsonNode> fields) {
-        if(fields==null || fields.isEmpty() || !Set.of("nickname","avatarUrl").containsAll(fields.keySet())) {
-            throw M01Exception.invalid("仅允许修改 nickname 和 avatarUrl，且至少提供一项");
+        if(fields==null || fields.isEmpty() || !Set.of("nickname","avatarUrl","bio").containsAll(fields.keySet())) {
+            throw M01Exception.invalid("仅允许修改 nickname、avatarUrl 和 bio，且至少提供一项");
         }
         long id=current.requireCurrentUserId();
         var account=accounts.lock(id).orElseThrow();
         if(!"active".equals(account.status())) throw new M01Exception(403,"ACCOUNT_BANNED","账号已被封禁");
-        String nickname=account.nickname(), avatar=account.avatarUrl();
+        String nickname=account.nickname(), avatar=account.avatarUrl(), bio=account.bio();
         if(fields.containsKey("nickname")) {
             JsonNode node=fields.get("nickname");
             if(node==null || !node.isTextual()) throw M01Exception.invalid("昵称必须为字符串");
@@ -49,7 +49,14 @@ public class ProfileService {
             avatar=node==null || node.isNull()?null:node.textValue();
             avatars.requireOwned(id,avatar);
         }
-        accounts.updateProfile(id,nickname,avatar,clock.instant());
+        if(fields.containsKey("bio")) {
+            JsonNode node=fields.get("bio");
+            if(node!=null && !node.isNull() && !node.isTextual()) throw M01Exception.invalid("简介必须为字符串或 null");
+            bio=node==null || node.isNull()?null:node.textValue();
+            if(bio!=null && bio.codePointCount(0,bio.length())>100) throw M01Exception.invalid("简介不能超过 100 个字符");
+            if(bio!=null && bio.isEmpty()) bio=null;
+        }
+        accounts.updateProfile(id,nickname,avatar,bio,clock.instant());
         return SelfProfile.from(accounts.find(id).orElseThrow());
     }
     public PublicProfile profile(long id) {

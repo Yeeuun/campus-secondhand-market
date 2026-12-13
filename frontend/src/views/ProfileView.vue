@@ -9,6 +9,7 @@ import StatusMessage from '../components/StatusMessage.vue'
 import ProfileSidebar from '../components/ProfileSidebar.vue'
 
 const nickname = ref('')
+const bio = ref('')
 const stagedAvatar = ref(null)
 const preview = ref('')
 const uploading = ref(false)
@@ -22,7 +23,7 @@ const input = ref(null)
 let fileGeneration = 0
 const nicknameIssue = computed(() => nicknameError(nickname.value))
 const busy = computed(() => uploading.value || saving.value)
-const changed = computed(() => session.user && (nickname.value.trim() !== session.user.nickname || stagedAvatar.value !== session.user.avatarUrl))
+const changed = computed(() => session.user && (nickname.value.trim() !== session.user.nickname || stagedAvatar.value !== session.user.avatarUrl || bio.value !== (session.user.bio || '')))
 
 function revokePreview() {
   if (preview.value) URL.revokeObjectURL(preview.value)
@@ -32,6 +33,7 @@ function revokePreview() {
 function resetDraft() {
   fileGeneration++
   nickname.value = session.user?.nickname || ''
+  bio.value = session.user?.bio || ''
   stagedAvatar.value = session.user?.avatarUrl || null
   revokePreview()
   selectedName.value = ''
@@ -72,11 +74,12 @@ async function chooseAvatar(event) {
 async function save() {
   if (busy.value || !changed.value) return
   touched.value = true; error.value = ''; success.value = ''
-  if (nicknameIssue.value) return
+  if (nicknameIssue.value || [...bio.value].length > 100) return
   saving.value = true
   try {
     const fields = {}
     if (nickname.value.trim() !== session.user.nickname) fields.nickname = nickname.value.trim()
+    if (bio.value !== (session.user.bio || '')) fields.bio = bio.value
     if (stagedAvatar.value !== session.user.avatarUrl) fields.avatarUrl = stagedAvatar.value
     await patchMe(fields)
     await reloadUser()
@@ -116,10 +119,11 @@ onUnmounted(() => { fileGeneration++; revokePreview() })
               <div id="nickname-help" class="field-meta"><span>你在校园集市展示的名字，1–64 个字符。</span><span :class="{ 'too-long': [...nickname.trim()].length > 64 }">{{ [...nickname.trim()].length }}/64</span></div>
               <p v-if="touched && nicknameIssue" id="nickname-error" class="field-error">{{ nicknameIssue }}</p>
             </div>
+            <div class="field"><label for="bio">个人简介 <span>选填</span></label><textarea id="bio" v-model="bio" class="m01-input bio-input" :disabled="busy" aria-describedby="bio-help"></textarea><div id="bio-help" class="field-meta"><span>公开展示，可留空。</span><span :class="{ 'too-long': [...bio].length > 100 }">{{ [...bio].length }}/100</span></div></div>
             <div v-if="session.user.email" class="field"><label>校园邮箱</label><div class="read-only">{{ session.user.email }}</div></div>
             <div class="field"><label>注册时间</label><div class="read-only"><AppIcon name="book" :size="16" /><time :datetime="session.user.registeredAt">{{ formatDate(session.user.registeredAt) }}</time><span class="readonly-label">不可修改</span></div></div>
           </div>
-          <div class="privacy-note"><AppIcon name="shield" :size="17" /><p>昵称和头像将展示在你的公开主页中。校园邮箱及账号安全信息不会公开。</p></div>
+          <div class="privacy-note"><AppIcon name="shield" :size="17" /><p>昵称、头像和简介将展示在你的公开主页中。校园邮箱及账号安全信息不会公开。</p></div>
           <div class="form-actions"><button class="m01-button primary" type="submit" :disabled="busy || !changed"><span v-if="saving" class="m01-spinner"></span><AppIcon v-else name="check" :size="17" />{{ saving ? '正在保存' : '保存修改' }}</button><button class="m01-button" type="button" :disabled="busy" @click="cancel">取消</button><span v-if="!changed" class="saved-status">资料已同步</span></div>
         </form>
       </section>
@@ -151,6 +155,7 @@ onUnmounted(() => { fileGeneration++; revokePreview() })
 .avatar-options .avatar-help { margin: 10px 0 0; }
 .selected-file { overflow-wrap: anywhere; color: #047857 !important; }
 .form-fields { max-width: 510px; display: flex; flex-direction: column; gap: 25px; padding: 28px 0; }
+.bio-input { width:100%; min-height:90px; resize:vertical; }
 .field label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 10px; }
 .field label > span { color: #64748b; font-size: 10px; font-weight: 400; margin-left: 6px; }
 .field-meta { display: flex; justify-content: space-between; gap: 10px; color: #64748b; font-size: 10px; margin-top: 9px; line-height: 1.7; }
