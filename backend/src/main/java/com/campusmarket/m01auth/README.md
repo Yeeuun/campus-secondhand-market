@@ -12,16 +12,18 @@
 - `entity/`：本模块持久化实体。
 - `repository/`：本模块数据访问。
 
-已实现校园邮箱验证码、自动注册／复用账号、Session／CSRF、本人资料、公开主页聚合边界、头像上传和封禁会话失效。没有开发 M05、前端或其他业务模块。契约与测试记录在仓库 docs/m01/。
+已实现校园邮箱验证码、自动注册／复用账号、Session／CSRF、本人资料、公开主页聚合边界、头像上传和封禁会话失效。本模块只负责后端，配套 Vue 页面见 frontend/README.md，不包含 M05 或其他业务模块。契约与测试记录在仓库 docs/m01/。
 
 ## 本机 MySQL 启动
 
-1. 确认 MySQL 服务运行；只在本机终端设置 DB_USERNAME、DB_PASSWORD，不把口令发到聊天或写进仓库。
+1. 确认 MySQL 服务运行；设置 DB_URL、DB_USERNAME、DB_PASSWORD，或按数据库设计文档将本项目密码用 Windows DPAPI 保存到已忽略的 target。不要把口令发到聊天或写进仓库。
 2. 仓库根目录执行 `./backend/scripts/Inspect-M01Database.ps1`，只读检查 campus_market 与现有表。
 3. 无库时按 docs/DATABASE_ACCESS.md 建库；先协调编号，再应用 database/migrations/drafts/V001__m01_auth.sql。它是草案，应用不会自动执行；已有表不要重复运行。
-4. 执行 `./backend/scripts/Start-M01Dev.ps1`。脚本显式启用 dev＋Mock，为当前终端生成随机内存 HMAC key，默认仅监听 127.0.0.1:8080。
+4. 执行 `./backend/scripts/Start-M01Dev.ps1`。脚本显式启用 dev＋Mock，使用真实 MySQL，默认仅监听 127.0.0.1:8080。导入脚本先使用进程变量，再补用户级 URL／用户名与本项目 DPAPI 密码，不猜测密码；仅允许本机 campus_market 地址。
 
-生成的 key 只用于本机，终端退出会丢失，新 key 使旧验证码失效。也可自行安全设置 M01_VERIFICATION_SECRET（至少 32 字节随机材料），然后在 backend 下设置 SPRING_PROFILES_ACTIVE=dev、M01_MOCK_MAIL_ENABLED=true，执行 `mvn spring-boot:run`。HTTPS 必须设置 SESSION_COOKIE_SECURE=true；正式启动不能使用开发脚本。
+未提供 M01_VERIFICATION_SECRET 时，开发脚本生成随机 32 字节材料，用当前 Windows 用户 DPAPI 加密保存在 backend/target/m01-verification-secret.dpapi，重启复用，不输出明文。新 key 使旧验证码失效。target 下的文件仅为本机开发配置，mvn clean 会移除，届时需重新配置。也可自行安全设置 key 后运行 Maven。HTTPS 必须设置 SESSION_COOKIE_SECURE=true；正式启动不能使用开发脚本或开发 Mock。
+
+真实 MySQL 验收：仓库根目录执行 `./backend/scripts/Test-M01MySql.ps1`。需先核对／应用两表迁移；它显式启用 M01MySqlAcceptanceTest，使用真实 MySQL、可控时钟与本地 Mock，以唯一 m01-it- 邮箱追加合成记录，不清空或删除表。测试结束保留数据和 target/mysql-acceptance-mailbox 收件文件；测试头像在 target/mysql-acceptance-uploads，与手工运行的 uploads 分开。默认 mvn test 未启用该变量时会跳过此套件，不能视为 MySQL 已验收。
 
 ## 无凭据的临时前端联调
 

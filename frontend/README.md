@@ -4,7 +4,9 @@ Vue 3 + Vite + JavaScript + Vue Router + Axios。只实现 M01 登录、个人�
 
 ## 启动
 
-需要 Node.js 22.12+（本轮 Node 24.14.0 / npm 11.9.0）。在两个终端分别启动：
+需要 Node.js 22.12+（本轮 Node 24.14.0 / npm 11.9.0）。Day 2 已通过真实 MySQL 联调：先在仓库根目录执行 `./backend/scripts/Start-M01Dev.ps1`，再在另一个终端进入 frontend 执行 `npm run dev`。安全配置见 docs/m01/M01-数据库设计.md；MySQL dev 的收件目录为 backend/target/m01-mailbox/。
+
+以下仅为缺少 MySQL 凭据时的备用 H2 测试启动方式，不能代替 MySQL 验收。在两个终端分别启动：
 
 ```powershell
 # 终端一：在仓库根目录执行。已有后端服务时不要重复启动。

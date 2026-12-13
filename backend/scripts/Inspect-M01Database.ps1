@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'Import-M01LocalEnvironment.ps1') -DatabaseOnly
 if (-not $env:DB_PASSWORD) { throw 'Set DB_PASSWORD locally. This script does not guess credentials.' }
 $dbUser = if ($env:DB_USERNAME) { $env:DB_USERNAME } else { 'campus_market' }
 $previousPassword = $env:MYSQL_PWD
