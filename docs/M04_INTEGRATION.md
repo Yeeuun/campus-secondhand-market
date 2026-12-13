@@ -81,6 +81,8 @@ A 的 V001 `user.id`、B 的 V006 `item.id` 草案都是有符号 BIGINT 主键�
 
 `frontend/src/api/orders.js` 封装七个用户接口，`http.js` 处理统一响应、Cookie 和预留 CSRF 头；`src/views/orders/OrdersView.vue` 管理角色、分页及操作，`src/components/orders` 为订单卡片、申请弹窗和 `OrderDetailDialog.vue` 详情弹窗。详情取消区只展示真实 `cancelBy`、`cancelReason`、`cancelledAt`；字段为空时不补造历史节点。`src/utils` 为状态文案、错误文案和仅开发演示数据；`src/router`、`src/layouts`、`src/styles` 为公共骨架。依赖和启动命令见 `frontend/README.md`。默认 Vite 配置只代理 `/api`、`/uploads` 到本机 8080，未注入测试身份。开发服务器有明确标记的内存演示模式；生产构建默认真实接口且无演示入口。
 
+ABC 第四阶段：B 商品详情先调用会话资格接口，符合条件后跳转 `/orders?itemId=...`；订单页接受正十进制安全整数并自动打开对应申请弹窗，关闭或成功后移除 `itemId` 并保留其余查询参数和 hash，非法或缺失参数只显示列表。商品 ID 改变时重建弹窗以清空旧表单；成功后切换到买家首页并刷新，409 保留准确提示并刷新列表。聊天页仍使用原有弹窗 props 和事件。基于测试专用 API mock 的 Vue 组件检查已覆盖入口、关闭、切换、成功、会话和重复申请 409；前端测试 25 项及 Vite 7.3.8 生产构建通过。真实 Session/CSRF、商品资格、聊天跳转和订单写入仍需浏览器及正式模块联调，本次未连接数据库。
+
 B 商品详情页拿到真实商品 ID 后可引入：
 
 ```vue

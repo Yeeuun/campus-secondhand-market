@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OrderCard from '../../components/orders/OrderCard.vue'
 import CreateOrderDialog from '../../components/orders/CreateOrderDialog.vue'
@@ -10,6 +10,7 @@ import { ACTION_LABEL, appointmentExpired } from '../../utils/orderPresentation.
 import { orderErrorMessage } from '../../utils/orderErrors.js'
 
 const route = useRoute()
+const router = useRouter()
 const demoAllowed = false
 const mode = ref(demoAllowed ? 'demo' : 'live')
 async function demoStore() {
@@ -36,10 +37,21 @@ let sequence = 0
 const title = computed(() => role.value === 'buyer' ? '我的购买' : '我的出售')
 const subtitle = computed(() => role.value === 'buyer' ? '你发起的每一次交易，都在这里有迹可循。' : '查看收到的申请，和下一位同学约好见面。')
 const requestedItemId = computed(() => {
-  const id = Number(route.query.itemId)
+  const raw = route.query.itemId
+  if (typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw)) return null
+  const id = Number(raw)
   return Number.isSafeInteger(id) && id > 0 ? id : null
 })
 const createItemId = computed(() => mode.value === 'demo' ? requestedItemId.value || 218 : requestedItemId.value)
+
+watch(requestedItemId, id => { createOpen.value = id !== null }, { immediate: true })
+function onCreateOpenChange(open) {
+  createOpen.value = open
+  if (!open && requestedItemId.value !== null) {
+    const { itemId, ...query } = route.query
+    router.replace({ path: route.path, query, hash: route.hash })
+  }
+}
 
 async function loadOrders() {
   const current = ++sequence
@@ -150,7 +162,7 @@ onMounted(loadOrders)
       <div v-if="!loading && !error && total > pageSize" class="pagination-row"><span>共 {{ total }} 笔，当前第 {{ page }} 页</span><el-pagination background layout="prev, pager, next" :total="total" :page-size="pageSize" :current-page="page" @current-change="page = $event" /></div>
     </section>
     <p class="page-footnote">商品信息为下单时的快照；请以服务端最新订单状态为准。</p>
-    <CreateOrderDialog v-if="createItemId" v-model="createOpen" :item-id="createItemId" :demo-mode="mode === 'demo'" @created="onCreated" @conflict="loadOrders" />
+    <CreateOrderDialog v-if="createItemId" :key="createItemId" :model-value="createOpen" :item-id="createItemId" :demo-mode="mode === 'demo'" @update:model-value="onCreateOpenChange" @created="onCreated" @conflict="loadOrders" />
     <OrderDetailDialog v-model="detailOpen" :order="detail" :role="role" :loading="detailLoading" :error="detailError" :busy="pendingOrderId !== null" @operate="handleAction" @retry="loadDetail" />
   </div>
 </template>
