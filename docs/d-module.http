@@ -1,0 +1,39 @@
+@base = http://localhost:8080
+@session = 替换为A模块SessionCookie
+@csrf = 替换为A模块CSRF令牌
+
+### 评价资格（参与人）
+GET {{base}}/api/v1/reviews/eligibility?orderId=100
+Cookie: JSESSIONID={{session}}
+
+### 提交文字评价；返图先通过共享上传获取
+POST {{base}}/api/v1/reviews
+Cookie: JSESSIONID={{session}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"orderId":100,"level":"good","content":"面交顺利","images":[]}
+
+### 商品评价
+GET {{base}}/api/v1/reviews?itemId=10&page=1&pageSize=10
+Cookie: JSESSIONID={{session}}
+
+### 用户收到的评价
+GET {{base}}/api/v1/reviews?userId=2&page=1&pageSize=10
+Cookie: JSESSIONID={{session}}
+
+### 举报商品；相同用户24小时内复用记录
+POST {{base}}/api/v1/reports
+Cookie: JSESSIONID={{session}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"targetType":"item","targetId":10,"reason":"false_information","description":"图片与描述不符"}
+
+### 举报订单（必须为参与人）
+POST {{base}}/api/v1/reports
+Cookie: JSESSIONID={{session}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"targetType":"order","targetId":100,"orderId":100,"reason":"trade_dispute","description":"请核实交易问题"}

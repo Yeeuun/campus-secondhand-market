@@ -1,0 +1,329 @@
+openapi: 3.0.3
+info:
+  title: CampusMarket D · M06/M07
+  version: 1.0.0-draft
+  description: |
+    根据 Sprint1 正式基线实现。路径、响应外壳、分页遵循设计稿。
+    资格辅助接口、Session键、CSRF头、原因/状态枚举、截止瞬间及上传限制需团队冻结。
+    普通读取与写入均要求 A 模块 Session；写操作还要求 A 的 CSRF 令牌。
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - sessionCookie: []
+paths:
+  /reviews:
+    post:
+      operationId: submitReview
+      summary: 提交一次评价
+      description: 已完成订单的参与人，完成后7天内；接收方由订单推导。不可修改追评。
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+      responses:
+        '201':
+          description: 已提交
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/Review'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: listReviews
+      summary: 按商品或收评用户查询
+      description: itemId 与 userId 必须且只能传一个；按 createdAt、id 倒序。
+      parameters:
+        - name: itemId
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: userId
+          in: query
+          description: 被评价用户ID
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 评价分页
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data:
+                        type: object
+                        required: [items, total]
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/Review'
+                          total:
+                            type: integer
+                            format: int64
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /reviews/eligibility:
+    get:
+      operationId: reviewEligibility
+      summary: 评价入口状态（D 新增辅助接口）
+      parameters:
+        - name: orderId
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: 仅订单参与人可查询
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data:
+                        type: object
+                        required: [orderId, canReview, reason, deadline, review]
+                        properties:
+                          orderId:
+                            $ref: '#/components/schemas/Id'
+                          canReview:
+                            type: boolean
+                          reason:
+                            type: string
+                            enum: [AVAILABLE, REVIEW_EXISTS, ORDER_NOT_COMPLETED, REVIEW_EXPIRED]
+                          deadline:
+                            type: string
+                            nullable: true
+                            description: 北京时间本地时间，例2026-12-13T12:00:00；不带UTC偏移。
+                          review:
+                            $ref: '#/components/schemas/Review'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /reports:
+    post:
+      operationId: submitReport
+      summary: 举报商品、用户或订单
+      description: 相同举报人和对象24小时内返回原记录（仍返回201），不重置原时间和处理结果。
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+      responses:
+        '201':
+          description: 提交或复用原举报
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-TOKEN
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000000
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+  responses:
+    Error:
+      description: code/message/data；具体错误码见联调说明。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Envelope'
+          example: {code: FORBIDDEN, message: 没有操作权限, data: null}
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Envelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          type: string
+          example: OK
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+    ReviewInput:
+      type: object
+      additionalProperties: false
+      required: [orderId, level]
+      properties:
+        orderId:
+          $ref: '#/components/schemas/Id'
+        level:
+          type: string
+          enum: [good, medium, bad]
+        content:
+          type: string
+          nullable: true
+          maxLength: 200
+        images:
+          type: array
+          nullable: true
+          maxItems: 3
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^/uploads/[A-Za-z0-9_-]+\.(jpg|jpeg|png)$'
+            description: 必须来自当前用户且usage=review，服务端核实凭据。
+    Review:
+      type: object
+      nullable: true
+      required: [id, orderId, itemId, fromUserId, toUserId, level, content, images, isAutoGood, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        orderId:
+          $ref: '#/components/schemas/Id'
+        itemId:
+          $ref: '#/components/schemas/Id'
+        fromUserId:
+          $ref: '#/components/schemas/Id'
+        toUserId:
+          $ref: '#/components/schemas/Id'
+        level:
+          type: string
+          enum: [good, medium, bad]
+        content:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        isAutoGood:
+          type: boolean
+        createdAt:
+          type: string
+          description: Asia/Shanghai 本地时间；例2026-12-06T12:00:00，不带UTC偏移。
+    ReportInput:
+      type: object
+      additionalProperties: false
+      required: [targetType, targetId, reason]
+      properties:
+        targetType:
+          type: string
+          enum: [item, user, order]
+        targetId:
+          $ref: '#/components/schemas/Id'
+        orderId:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          description: trade_dispute 必须关联订单；order类型默认targetId。
+        reason:
+          type: string
+          enum: [false_information, prohibited_item, harassment, trade_dispute, other]
+        description:
+          type: string
+          nullable: true
+          maxLength: 200
+    Report:
+      type: object
+      required: [id, reporterId, targetType, targetId, orderId, reason, description, status, resolution, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        reporterId:
+          $ref: '#/components/schemas/Id'
+        targetType:
+          type: string
+          enum: [item, user, order]
+        targetId:
+          $ref: '#/components/schemas/Id'
+        orderId:
+          type: integer
+          format: int64
+          nullable: true
+        reason:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [pending, processed, rejected]
+        resolution:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        updatedAt:
+          type: string

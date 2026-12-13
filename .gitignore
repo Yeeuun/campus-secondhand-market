@@ -1,22 +1,21 @@
-# Frontend
+.tools/
+backend/target/
 frontend/node_modules/
 frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+.runtime/
+*.log
+.env
+deliverables/
+.research/
+uploads/
+.env.*.local
 frontend/.env
 frontend/.env.*.local
-
-# Backend
-backend/target/
 backend/.env
-backend/*.log
-
-# Runtime data and credentials
-uploads/
 *.local.yml
 *.local.yaml
-.env
-.env.*.local
-
-# IDE / OS
 .idea/
 .vscode/
 .DS_Store

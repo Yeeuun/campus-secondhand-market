@@ -1,0 +1,4 @@
+com.campusmarket.dsupport.JdbcTeamAdapters
+com.campusmarket.dsupport.ImageConfiguration
+com.campusmarket.dsupport.WebSecurity
+com.campusmarket.dsupport.DModuleAutoConfiguration
