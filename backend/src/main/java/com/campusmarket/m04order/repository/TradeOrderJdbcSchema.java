@@ -18,6 +18,7 @@ final class TradeOrderJdbcSchema {
             + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     static final String FIND_PENDING_FOR_UPDATE = "SELECT id FROM trade_order WHERE item_id = ? AND buyer_id = ? AND status = ? LIMIT 1 FOR UPDATE";
     static final String FIND_ITEM_ID = "SELECT item_id FROM trade_order WHERE id = ?";
+    static final String HAS_RELATED_ORDER = "SELECT EXISTS(SELECT 1 FROM trade_order WHERE item_id = ? AND (buyer_id = ? OR seller_id = ?))";
     static final String FIND_PENDING_TRADE_ITEM_IDS = "SELECT DISTINCT item_id FROM trade_order WHERE seller_id = ? AND status = ? ORDER BY item_id";
     static final String FIND_BY_ID_FOR_UPDATE = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ? FOR UPDATE";
     static final String ACCEPT_PENDING = "UPDATE trade_order SET status = ?, agreed_at = ? WHERE id = ? AND status = ?";

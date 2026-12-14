@@ -68,6 +68,11 @@ public class TradeOrderRepository {
         return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID, rowMapper, id).stream().findFirst();
     }
 
+    public boolean hasRelatedOrder(long itemId, long userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(TradeOrderJdbcSchema.HAS_RELATED_ORDER,
+                Boolean.class, itemId, userId, userId));
+    }
+
     /** Unlocked locator only; caller must lock the item, then reload the order FOR UPDATE. */
     public Optional<Long> findItemIdByOrderId(long orderId) {
         return jdbc.query(TradeOrderJdbcSchema.FIND_ITEM_ID,

@@ -117,6 +117,12 @@ public class OrderModuleCollaborationService {
         return orders.findPendingTradeItemIds(sellerId);
     }
 
+    /** Boolean participation fact only; B decides item visibility. */
+    public boolean hasRelatedOrder(long itemId, long userId) {
+        if (itemId < 1 || userId < 1) throw new IllegalArgumentException("IDs must be positive");
+        return orders.hasRelatedOrder(itemId, userId);
+    }
+
     private static OrderFact fact(TradeOrder order) {
         return new OrderFact(order.getId(), order.getItemId(), order.getStatus(), order.getBuyerId(),
                 order.getSellerId(), order.getCompletedAt());

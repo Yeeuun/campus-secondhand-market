@@ -3,6 +3,7 @@ package com.campusmarket.m04order.controller;
 import com.campusmarket.common.ApiResponse;
 import com.campusmarket.m04order.service.OrderApplicationService;
 import com.campusmarket.m04order.service.OrderParticipantRules;
+import com.campusmarket.m02item.support.BizException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -56,6 +57,11 @@ public class OrderExceptionHandler {
     @ExceptionHandler(OrderApplicationService.ConversationRequiredException.class)
     public ResponseEntity<ApiResponse<Void>> conversationRequired() {
         return response(HttpStatus.CONFLICT, "ORDER_CONVERSATION_REQUIRED", "请先点击咨询卖家，沟通约定时间地点后再下单。");
+    }
+
+    @ExceptionHandler(BizException.class)
+    public ResponseEntity<ApiResponse<Void>> itemFailure(BizException exception) {
+        return response(exception.getErrorCode().status(), exception.getErrorCode().name(), exception.getMessage());
     }
 
     @ExceptionHandler(OrderApplicationService.OrderConflictException.class)
