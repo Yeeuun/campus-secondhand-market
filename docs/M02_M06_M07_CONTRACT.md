@@ -4,6 +4,8 @@
 
 本轮核对基线：`lzy@24c9926`（D）对照 `integration/abc@e0eab05`（A/B/C 集成分支），逐文件比对，非推测。
 
+> **状态更新**：D 已在 `1bdf22c` 按第二节口径收敛，并在 `3414b3f` 补回前端页面。当前 `lzy` 与 `abc` 可无冲突合并、编译与启动均通过，最新状态见第八节。第二节保留为当时的核对记录。
+
 ## 一、本轮核对结论
 
 D 已经把我方上一轮提出的四处缺口全部补齐，能力层面已经具备：
@@ -167,3 +169,34 @@ ABC 的 `common/` 只有 5 个文件：`ApiResponse`、`ContentRiskPolicy`、`Gl
 | 启动检查 | 合入 ABC 后能正常启动，无 `NoUniqueBeanDefinitionException`、无 `Ambiguous mapping` |
 
 B 侧当前不需要改动代码；上述第 1、2、3、6 项完成后，B 的商品详情自动展示评价，M07 举报也能校验商品目标。
+
+## 八、最新状态（2026-12-14 更新）
+
+D 已完成两轮修正，第二节列出的合并障碍全部消除：
+
+| 提交 | 内容 |
+|---|---|
+| `1bdf22c` | 以 `abc@e0eab05` 为基线收敛：`OrderAdapters` 只留 `OrderPort`；根目录 `V001`/`V002` 删除；`V007` 撞号消除；`demo` 环境与 `common/` 改动全部撤回；`BusinessException`/`Page`/`Validation`/`ActorPort` 移入 `integration/abcd/support/` |
+| `3414b3f` | 补回 `views/ReviewView.vue`、`views/ReportView.vue`、`api/d.js`、`d-styles.css`，路由待 A 接入 |
+
+B 侧在临时分支做过兼容性验证（验证后已删除，未合入 `lyj`）：
+
+| 项 | 结果 |
+|---|---|
+| 合并 | 零冲突，36 个文件，+988 / -4 |
+| 编译 | JDK 17，202 个源文件，BUILD SUCCESS |
+| 测试 | `ABCDIntegrationTest` 6 项 + `DemoProfileStartupTest` 1 项，7/7 通过 |
+| Bean | 无 `NoUniqueBeanDefinitionException` |
+| 路由 | 无 `Ambiguous mapping` |
+
+**结论：代码层面 BD 已可合并，不再需要 D 修改。** 剩余事项按负责人分工：
+
+| 事项 | 负责人 | 状态 |
+|---|---|---|
+| `lzy` 合入 `integration/abc` | A | 等 D 正式交付后统一合入 |
+| `V008`、`V009` 执行验证 | D | D 负责验证 |
+| 正式数据库迁移方案 | 组长 | 组织确认，`V007` 不通过单纯加 `IF NOT EXISTS` 解决重复迁移 |
+| `m04.order.enabled` 启用策略 | C | C 负责确认 |
+| 前端 `/reviews`、`/reports/new` 路由接入 | A | 需 A 改 `router/index.js`，等 D 确认后接 |
+
+B 侧无需再改动；A 合入后 B 通过 `git merge origin/integration/abc` 同步即可。
