@@ -17,5 +17,5 @@
 - 分类管理和分类审计接口：`/api/v1/admin/categories`、`/api/v1/admin/audit-logs`。
 - 数据库迁移：`database/migrations/V001__create_category_and_audit_log.sql`。
 - 分类最多两级，同级名称唯一；停用只更新状态，不物理删除；禁止交友、约会类目。每次新增、编辑或启停都必须填写理由，并在同一事务写入审计日志。
-- 所有 `/api/v1/admin/**` 接口默认拒绝未登录和非管理员请求。M01 接入时须设置 Principal、`ADMIN` 角色，并由可信认证过滤器写入 `authenticatedUserId` 请求属性；未接通前前端继续使用 mock 模式。
+- 所有 `/api/v1/admin/**` 接口由 E 拦截器调用 M01 `CurrentUserService.requireAdmin()` 实时校验登录状态、管理员角色和账号状态。写操作的审计操作者 ID 从该服务返回的当前身份中获取，不接受客户端传入的身份字段。前端 `/api/v1/users/me` 的 role/status 仅用于展示入口，不能替代后端鉴权。写请求通过 `GET /api/v1/auth/csrf` 获取令牌，并在 `X-CSRF-TOKEN` 请求头中发送。
 - 商品、用户、订单和举报数据仍由 M02、M01、M04、M07 分别负责。新增跨模块方法、字段和状态前，由相关模块负责人先确认 `docs/INTEGRATION.md`；M08 不直接修改其他模块的数据表。

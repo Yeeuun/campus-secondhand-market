@@ -1,19 +1,48 @@
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '')
+let csrfToken = null
+let csrfPromise = null
 const reportActionMap = {
   '违规下架商品': 'force_off_shelf_item',
   '封禁用户': 'suspend_user',
   '取消违规订单': 'cancel_order',
 }
 
+async function getCsrfToken() {
+  if (csrfToken) return csrfToken
+  if (!csrfPromise) {
+    const pending = fetch(apiBase + '/auth/csrf', {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    }).then(async (response) => {
+      const payload = await response.json().catch(() => null)
+      const token = payload?.data?.token
+      if (!response.ok || typeof token !== 'string' || token.length === 0) {
+        throw new Error(payload?.message || '无法获取 CSRF 令牌，请刷新页面后重试。')
+      }
+      csrfToken = token
+      return token
+    }).finally(() => {
+      if (csrfPromise === pending) csrfPromise = null
+    })
+    csrfPromise = pending
+  }
+  return csrfPromise
+}
+
 async function request(path, options = {}) {
   const method = options.method || 'GET'
   const body = options.body
+  const headers = body === undefined
+    ? { Accept: 'application/json' }
+    : { Accept: 'application/json', 'Content-Type': 'application/json' }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) {
+    headers['X-CSRF-TOKEN'] = await getCsrfToken()
+  }
   const response = await fetch(apiBase + path, {
     method,
     credentials: 'include',
-    headers: body === undefined
-      ? { Accept: 'application/json' }
-      : { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
@@ -26,6 +55,7 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok || (payload && payload.code && payload.code !== 'OK')) {
+    if (payload?.code === 'CSRF_INVALID' || payload?.code === 'SESSION_EXPIRED') csrfToken = null
     throw new Error((payload && payload.message) || ('请求失败（HTTP ' + response.status + '）'))
   }
   return payload && Object.prototype.hasOwnProperty.call(payload, 'data')
@@ -49,6 +79,10 @@ function categoryFromApi(row) {
 }
 
 export const httpAdminApi = {
+  async getCurrentIdentity() {
+    return request('/users/me')
+  },
+
   async getSummary() {
     return request('/admin/summary')
   },

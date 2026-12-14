@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { adminApi, adminApiMode } from './api/adminApi.js'
+import { httpAdminApi } from './api/httpAdminApi.js'
 
 const navItems = [
   { id: 'overview', label: '工作台', icon: '◫' },
@@ -53,6 +54,12 @@ function openDialog(kind, row = null, decision = '') {
 }
 function closeDialog() { dialog.open = false }
 async function loadAll() {
+  if (adminApiMode !== 'mock') {
+    const identity = await httpAdminApi.getCurrentIdentity()
+    if (identity?.role !== 'admin' || identity?.status !== 'active') {
+      throw new Error('当前账号没有管理员权限。')
+    }
+  }
   const [s, p, r, c, u, l] = await Promise.all([adminApi.getSummary(), adminApi.listProducts(), adminApi.listReports(), adminApi.listCategories(), adminApi.listUsers(), adminApi.listAuditLogs()])
   summary.value = s; products.value = p; reports.value = r; categories.value = c; users.value = u; logs.value = l
 }

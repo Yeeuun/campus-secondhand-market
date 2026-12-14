@@ -8,7 +8,6 @@ import com.campusmarket.m08admin.dto.PageResult;
 import com.campusmarket.m08admin.entity.Category;
 import com.campusmarket.m08admin.service.AdminActorResolver;
 import com.campusmarket.m08admin.service.CategoryService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -42,25 +41,22 @@ public class CategoryAdminController {
     @PostMapping("/categories")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Category> createCategory(
-            @Valid @RequestBody CategoryRequest request,
-            HttpServletRequest servletRequest) {
-        return ApiResponse.ok(categoryService.createCategory(actorResolver.requireAdminId(servletRequest), request));
+            @Valid @RequestBody CategoryRequest request) {
+        return ApiResponse.ok(categoryService.createCategory(actorResolver.requireAdminId(), request));
     }
 
     @PutMapping("/categories/{id}")
     public ApiResponse<Category> updateCategory(
             @PathVariable long id,
-            @Valid @RequestBody CategoryRequest request,
-            HttpServletRequest servletRequest) {
-        return ApiResponse.ok(categoryService.updateCategory(actorResolver.requireAdminId(servletRequest), id, request));
+            @Valid @RequestBody CategoryRequest request) {
+        return ApiResponse.ok(categoryService.updateCategory(actorResolver.requireAdminId(), id, request));
     }
 
     @PatchMapping("/categories/{id}/status")
     public ApiResponse<Category> updateCategoryStatus(
             @PathVariable long id,
-            @Valid @RequestBody CategoryStatusRequest request,
-            HttpServletRequest servletRequest) {
-        return ApiResponse.ok(categoryService.updateStatus(actorResolver.requireAdminId(servletRequest), id, request));
+            @Valid @RequestBody CategoryStatusRequest request) {
+        return ApiResponse.ok(categoryService.updateStatus(actorResolver.requireAdminId(), id, request));
     }
 
     @GetMapping("/audit-logs")
