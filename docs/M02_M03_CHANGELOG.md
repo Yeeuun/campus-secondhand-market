@@ -191,6 +191,35 @@
 
 回滚：`git revert` 本次提交，回到「异常时只下架在售」的降级行为。
 
+## 2026-12-14 同步 integration/abc（e0eab05）到 lyj
+
+按已确认的分支规则（ABC 稳定后各成员把 `integration/abc` merge 进个人分支，在个人分支开发，不用 rebase），把 `origin/integration/abc` 最新提交 `e0eab05` 合入 `lyj`。合并提交 `97ae178`，**零冲突**，JDK 17 编译通过（174 个源文件）。
+
+合并后 `lyj` 相对 `integration/abc` 只剩 B 自有文档两处差异（`docs/M02_M03_CHANGELOG.md`、`docs/M02_M06_M07_CONTRACT.md`），未夹带任何代码改动。
+
+**C 的 M04 适配已随 abc 进入 B 分支，B 侧契约全部落实：**
+
+| 契约 | 合并后状态 |
+|---|---|
+| `ItemTradePort.ItemSnapshot` | 含 `coverUrl`（C 的订单快照需要） |
+| `ItemTradePort.restoreOnSaleIfSold` | 返回 `RestoreOutcome`，C 已按枚举分支处理 |
+| `AccountStatusPort` + `integration/ab/M01AccountStatusAdapter` | A 已提供实现，B 的账号 fail-closed 校验可用 |
+| `PendingTradeQueryPort` | C 的 `findPendingTradeItemIds` 已接入 |
+| `OrderClosePort` / `OrderQueryPort` | C 已适配 |
+| `common/UploadRoot` | A 的统一存储根，B 的 `UploadService`/`UploadWebConfig` 已随 abc 切换 |
+
+**合并过程中被 abc 版本覆盖的 B 文件（均为 A 的提交所改，非 B 主动修改）：**
+
+| 文件 | 来源提交 | 改动 |
+|---|---|---|
+| `m02item/controller/UploadController.java` | `49554df` | 上传入口统一到 A 的 `UploadStorage` |
+| `m02item/service/UploadService.java` | `49554df` | 存储根改用 `UploadRoot` |
+| `m02item/support/UploadWebConfig.java` | `49554df` | 静态映射改用 `UploadRoot` |
+| `m02item/support/CurrentUser.java` | A 的登录弹层重构 | 对齐新的会话读取方式 |
+| `frontend/src/views/items/ItemDetail.vue` | `a13a6eb` 等 | 下单入口改由 A 的路由/弹层驱动 |
+
+回滚：`git revert -m 1 97ae178`。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |
