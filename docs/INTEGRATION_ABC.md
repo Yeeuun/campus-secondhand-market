@@ -53,4 +53,10 @@ C 已在 `OrderModuleCollaborationService.findPendingTradeItemIds(long sellerId)
 - 本轮 Maven `-DskipTests compile` 成功，以 Java 17 release 编译 174 个源文件。M04 定向测试 `M02OrderAdaptersTest`（9 项）、`M05OrderConversationAdapterTest`（3 项）、`M05OrderNoticeAdapterTest`（2 项）共 14 项全部通过，失败/错误/跳过均为 0。首次无 agent 测试启动遇 Windows Attach pipe 权限错误并停滞；预加载本地 Byte Buddy agent 后同一测试组成功。
 - 前端 `npm test`：27 项通过、0 失败；`npm run build`：Vite 转换 1738 个模块并成功。
 
-仍待完成：登录弹窗人工浏览器验收、真实 MySQL 迁移及事务验收、真实订单通知/状态联调、A/B/C 浏览器业务联调。上述事项未在本轮宣称通过。历史压缩包、既有邮箱元数据及旧路径按此前成员确认保留；本轮未重写历史。
+仍待完成：真实 MySQL 迁移及事务验收、真实订单通知/状态联调、A/B/C 跨模块浏览器业务联调。上述事项未在本轮宣称通过。历史压缩包、既有邮箱元数据及旧路径按此前成员确认保留；本轮未重写历史。
+
+## M01 强制登录弹窗人工验收
+
+用户已确认以下浏览器验收全部通过：强制登录弹窗及防绕过、验证码登录、登录后回跳、页面刷新后的 Session 恢复、头像上传与显示、退出登录，以及登录主按钮 hover 渐变修复。该个人验收使用 H2 和 Mock 邮件环境，不代表真实 MySQL 全站联调或 SMTP 验收。
+
+本次修复后前端自动化测试 27 项通过、0 失败；Vite 生产构建成功（1738 个模块）。登录主按钮的通用 hover 覆盖已排除，专用 hover 使用轻微加深渐变；样式修复提交为 `a32a6b3`。
