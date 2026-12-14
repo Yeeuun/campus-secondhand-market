@@ -38,7 +38,7 @@ function statusLabel(status) {
   return ({ pending: '待处理', upheld: '已成立', rejected: '已驳回', active: '正常', banned: '已封禁', muted: '已禁言', on_sale: '在售', sold: '已售', off_shelf: '已下架', approved: '已通过', rejectedAudit: '已驳回', pendingAudit: '待审核' })[status] || status
 }
 function actionLabel(action) {
-  return ({ CATEGORY_CREATED: '新增分类', CATEGORY_UPDATED: '修改分类', CATEGORY_ENABLED: '启用分类', CATEGORY_DISABLED: '停用分类' })[action] || action
+  return ({ CATEGORY_CREATED: '新增分类', CATEGORY_UPDATED: '修改分类', CATEGORY_ENABLED: '启用分类', CATEGORY_DISABLED: '停用分类', ORDER_CANCELLED: '管理员取消订单' })[action] || action
 }
 function openDialog(kind, row = null, decision = '') {
   dialog.open = true

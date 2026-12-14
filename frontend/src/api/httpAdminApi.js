@@ -83,6 +83,13 @@ export const httpAdminApi = {
     return request('/users/me')
   },
 
+  async cancelOrder(id, reason) {
+    return request('/admin/orders/' + encodeURIComponent(id) + '/cancel', {
+      method: 'POST',
+      body: { reason },
+    })
+  },
+
   async getSummary() {
     return request('/admin/summary')
   },

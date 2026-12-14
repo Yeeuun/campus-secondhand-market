@@ -26,6 +26,7 @@
 | 修改或启停分类 | `PUT /categories/{categoryId}` | M08 维护 |
 | 停用或启用分类 | `PATCH /categories/{categoryId}/status` | M08 维护；只更新状态，不物理删除 |
 | 用户列表 | `GET /users` | 用户数据归 M01；返回字段需遵守最小必要 |
+| 管理员取消单笔订单 | `POST /orders/{orderId}/cancel` | 已按 C 契约接入，E 鉴权和审计，C 执行取消；详情见 M08_C_ORDER_INTEGRATION.md |
 | 封禁或解封用户 | `PATCH /users/{userId}/status` | M08 发起，账号状态及 Session 失效由 M01 执行 |
 | 审计日志列表 | `GET /audit-logs` | M08 维护，只读、追加写入 |
 
