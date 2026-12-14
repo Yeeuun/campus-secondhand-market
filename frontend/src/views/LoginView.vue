@@ -151,6 +151,7 @@ onUnmounted(() => clearInterval(timer))
 .send-button:hover:not(:disabled) { background: #e0e7ff; }
 .send-button:disabled { color: #64748b; background: #f1f4f8; border-color: #e7ebf1; }
 .login-button { margin-top: 3px; min-height: 49px !important; width: 100%; }
+.login-button:hover:not(:disabled) { background: linear-gradient(100deg, #4338ca, #1d4ed8); }
 .signup-note { text-align: center; color: #64748b; line-height: 1.8; font-size: 11px; margin: -2px 0 0; }
 .secure-note { color: #e1e9ff; font-size: 11px; display: flex; align-items: center; gap: 6px; margin: 24px 0 0; }
 .retry-button { border: 0; background: none; color: #4338ca; font-size: 13px; text-decoration: underline; padding: 8px; }
