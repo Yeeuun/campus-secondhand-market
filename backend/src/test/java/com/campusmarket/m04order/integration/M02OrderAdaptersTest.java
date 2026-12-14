@@ -150,6 +150,32 @@ class M02OrderAdaptersTest {
         verify(jdbc, times(2)).queryForObject(contains("buyer_id = ? OR seller_id = ?"), eq(Boolean.class), eq(7L), eq(8L), eq(8L));
     }
 
+    @Test void completedOrderCursorQueryFiltersAndValidatesWithoutLocking() {
+        var jdbc = mock(JdbcTemplate.class);
+        var repository = new TradeOrderRepository(jdbc);
+        var cutoff = LocalDateTime.of(2026, 12, 14, 12, 0);
+        when(jdbc.queryForList(contains("status = ? AND completed_at IS NOT NULL AND completed_at <= ? AND id > ? ORDER BY id ASC LIMIT ?"),
+                eq(Long.class), eq("completed"), any(java.sql.Timestamp.class), eq(7L), eq(100)))
+                .thenReturn(List.of(8L, 10L));
+        assertEquals(List.of(8L, 10L), repository.findCompletedBefore(cutoff, 7, 100));
+        verify(jdbc).queryForList(contains("SELECT id FROM trade_order"), eq(Long.class),
+                eq("completed"), any(java.sql.Timestamp.class), eq(7L), eq(100));
+        for (int invalidLimit : List.of(0, 1001)) {
+            assertThrows(IllegalArgumentException.class, () -> repository.findCompletedBefore(cutoff, 7, invalidLimit));
+        }
+        assertThrows(IllegalArgumentException.class, () -> repository.findCompletedBefore(null, 7, 10));
+        assertThrows(IllegalArgumentException.class, () -> repository.findCompletedBefore(cutoff, -1, 10));
+    }
+
+    @Test void completedOrderQueryCollaborationDoesNotRequireWritableTransaction() {
+        var repository = mock(TradeOrderRepository.class);
+        var cutoff = LocalDateTime.of(2026, 12, 14, 12, 0);
+        when(repository.findCompletedBefore(cutoff, 0, 20)).thenReturn(List.of(2L, 5L));
+        var service = new OrderModuleCollaborationService(repository, null, null, null);
+        assertEquals(List.of(2L, 5L), service.findCompletedBefore(cutoff, 0, 20));
+        verify(repository).findCompletedBefore(cutoff, 0, 20);
+    }
+
     @Test void offShelfCloseRequiresWritableTransactionAndPropagatesNoticeFailure() {
         var orders = mock(TradeOrderRepository.class);
         var notices = mock(OrderNoticePort.class);

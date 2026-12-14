@@ -33,6 +33,7 @@ final class TradeOrderJdbcSchema {
     static final String DUE_AFTER = "SELECT id, appoint_time FROM trade_order WHERE status = ? AND appoint_time <= ? AND (appoint_time > ? OR (appoint_time = ? AND id > ?)) ORDER BY appoint_time, id LIMIT ?";
     static final String COMPLETE_DUE = "UPDATE trade_order SET status = ?, completed_at = ? WHERE id = ? AND status = ? AND appoint_time <= ?";
     static final String FIND_BY_ID = "SELECT " + COLUMNS + " FROM trade_order WHERE id = ?";
+    static final String FIND_COMPLETED_BEFORE = "SELECT id FROM trade_order WHERE status = ? AND completed_at IS NOT NULL AND completed_at <= ? AND id > ? ORDER BY id ASC LIMIT ?";
     static final String FIND_BY_BUYER = "SELECT " + COLUMNS
             + " FROM trade_order WHERE buyer_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
     static final String COUNT_BY_BUYER = "SELECT COUNT(*) FROM trade_order WHERE buyer_id = ?";

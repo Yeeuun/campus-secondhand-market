@@ -93,6 +93,12 @@ public class OrderModuleCollaborationService {
         return orders.findById(orderId).map(OrderModuleCollaborationService::fact);
     }
 
+    /** Read-only completed-order scan for D; candidates are revalidated by D before mutation. */
+    @Transactional(readOnly = true)
+    public List<Long> findCompletedBefore(LocalDateTime cutoff, long afterId, int limit) {
+        return orders.findCompletedBefore(cutoff, afterId, limit);
+    }
+
     /**
      * Locks the order row until the caller's existing writable transaction ends. The caller
      * must use the same DataSource and transaction manager as M04; this method only reads facts.

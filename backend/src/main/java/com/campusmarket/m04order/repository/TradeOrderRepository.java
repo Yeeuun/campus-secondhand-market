@@ -1,6 +1,7 @@
 package com.campusmarket.m04order.repository;
 
 import com.campusmarket.m04order.entity.TradeOrder;
+import com.campusmarket.m04order.entity.OrderStatus;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -66,6 +67,15 @@ public class TradeOrderRepository {
 
     public Optional<TradeOrder> findById(long id) {
         return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID, rowMapper, id).stream().findFirst();
+    }
+
+    /** Read-only cursor candidates for D; does not lock or change orders. */
+    public List<Long> findCompletedBefore(LocalDateTime cutoff, long afterId, int limit) {
+        if (cutoff == null || afterId < 0 || limit < 1 || limit > 1000) {
+            throw new IllegalArgumentException("cutoff, nonnegative cursor and limit 1..1000 are required");
+        }
+        return jdbc.queryForList(TradeOrderJdbcSchema.FIND_COMPLETED_BEFORE, Long.class,
+                OrderStatus.COMPLETED.getValue(), Timestamp.valueOf(cutoff), afterId, limit);
     }
 
     public boolean hasRelatedOrder(long itemId, long userId) {
