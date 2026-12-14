@@ -242,6 +242,38 @@
 
 回滚：`git revert` 本次提交，恢复第一版文档。
 
+## 2026-12-14 BD 代码兼容性验证（仅验证，不合入 lyj）
+
+D 在 `lzy@1bdf22c` 按上一轮反馈收敛了整合范围：`lzy` 现在等于 `integration/abc@e0eab05` + 自有 45 个文件，`common/`、`application.yml`、`demo` 环境零改动，`OrderAdapters` 只保留 `OrderPort`。
+
+为确认能否合并，在**临时分支** `try/bd-lzy-merge` 上执行了 `git merge origin/lzy`：
+
+| 项 | 结果 |
+|---|---|
+| 冲突 | 零冲突，合并提交 `4e2892a` |
+| 规模 | 36 个文件，+988 / -4 |
+| 编译 | JDK 17，202 个源文件，BUILD SUCCESS |
+| 集成测试 | `ABCDIntegrationTest` 6 项 + `DemoProfileStartupTest` 1 项，7/7 通过 |
+| Bean 冲突 | 无 `NoUniqueBeanDefinitionException`（`OrderAdapters` 只剩 `OrderPort`，与 C 的三个适配器不冲突） |
+| 路由冲突 | 无 `Ambiguous mapping`（D 已删除 `demo/DemoController` 的上传路由） |
+
+**结论：`lzy@1bdf22c` 与 `abc@e0eab05` 可以无冲突合并，且合并后能编译、能启动。**
+
+**决策：不把 D 的代码合入 `lyj`**，临时分支验证后已删除，`lyj` 保持 `7a44110`。原因：
+
+1. 按已确认的分支规则，D 的代码应经 `integration/abc` 流入 B，不由 B 直接拉 `lzy`，避免绕过 A 的统一合并入口；
+2. 同一份代码若同时存在于 `lyj` 与 `lzy`，D 后续继续提交时 `lyj` 里的副本不会同步，A 若从 `lyj` 取值可能把旧版 D 覆盖进 abc；
+3. `lyj` 需要保持「B 自有文件 + 公共基线」，A 用 `git diff --stat origin/integration/abc...origin/lyj` 做范围校验时才能只看 B 的差异。
+
+**验证时发现的两个待办（归属他人）：**
+
+| 事项 | 归属 | 说明 |
+|---|---|---|
+| `drafts/V008`、`V009` 未评审 | A | 不执行则 `review`/`report`/`upload_record` 表不存在，评价与举报接口会 500 |
+| D 的前端页面在收敛时丢失 | D | `24c9926` 有 `ReviewView.vue`、`ReportView.vue`、`api/d.js`，`1bdf22c` 中已不存在，abc 也没有；前端 `/reports/new` 仍是占位页 |
+
+回滚：本条仅文档记录，无代码改动。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |
