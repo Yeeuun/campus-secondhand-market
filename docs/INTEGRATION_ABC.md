@@ -10,7 +10,7 @@
 - B/C 请求复用 `frontend/src/api/m01/http.js` 的 Cookie、CSRF 和失效处理。共享上传默认只注册 A Controller，B Controller 仅在 `m02-standalone` profile 注册；`m02.dev-auth=false`。
 - 当前 `package.json` 与 `package-lock.json` 的直接依赖版本一致。B 最新前端仍复用 ABC 公共骨架；本轮 `npm test` 23 项通过，`npm run build` 转换 1738 个模块并成功。
 - 登录强制弹窗代码及自动化测试已合入 A 的 `zc`；人工浏览器验收尚未完成。
-- 公共上传根目录与静态映射的进一步统一优化尚未完成；现有认证策略及唯一上传 Controller 保留，图片匿名访问仍受 M01 Security 保护。
+- 公共上传已统一使用 `UploadRoot`，由唯一 `UploadWebConfig` 映射 `/uploads/**`；A/B 写入与读取共享同一根目录。M01 认证、CSRF 和头像业务限制保留，图片访问仍受 M01 Security 保护。
 
 ## B 最新增量与适配状态（9a9b50f）
 
@@ -34,12 +34,23 @@ C 已在 `OrderModuleCollaborationService.findPendingTradeItemIds(long sellerId)
 | A | `V001__m01_auth.sql`、`V002__m05_messages.sql` | `user`、验证码、`conversation`、`message` |
 | A | `V003__m01_bio.sql`、`V004__m05_system_notice.sql`、`V005__m01_m05_timestamps.sql` | 简介、系统通知、时间戳增量 |
 | B | `V006__m02_m03_item.sql` | `item`、`item_image`、`favorite` |
-| C | `database/local-test/m04/02_trade_order.sql` | 仅本地测试草案；正式迁移待 C 提供 |
+| C | `database/migrations/drafts/V007__m04_trade_order.sql` | 正式迁移草案；尚未执行、正式编号仍待全组确认 |
+| C | `database/local-test/m04/02_trade_order.sql` | 旧本地测试脚本；不应用于本次 ABC 初始化 |
 
-上述 V001–V006 仍在 `drafts/`，不代表团队正式编号。不得在 ABC 联调库执行 C 的 `01_mock_dependencies.sql`，它会创建模拟 `user`、`item`。A 的时间字段为 `DATETIME(6)`，B/C 当前草案主要用 `DATETIME`，正式迁移需统一精度与外键策略。本轮不执行 SQL。
+上述 V001–V007 仍为草案，不代表团队正式编号。不得在 ABC 联调库执行 C 的 `01_mock_dependencies.sql`，它会创建模拟 `user`、`item`。A 的时间字段为 `DATETIME(6)`，B/C 当前草案主要用 `DATETIME`，正式迁移需统一精度与外键策略。本轮不执行 SQL。
 
 聊天普通发送及内部通知按商品→用户（ID 升序）→会话→消息取得锁；订单操作按商品→订单→通知中的用户、会话、消息；B 下架先锁商品再调用下游。E 若持有用户行锁后再锁商品，可能与聊天商品→用户形成循环等待。封禁和批量取消的全局锁顺序待 A/B/C/E 共同确认，不在本轮调整。
 
 ## 仍待验收
 
-2026-12-14 本轮 Maven `-DskipTests compile` 以 Java 17 release 编译 171 个源文件成功；`M01AccountStatusAdapterTest` 5 项通过、0 失败/错误/跳过。前端测试 23 项通过，生产构建转换 1738 个模块成功。M05 订单通知适配器本轮未重跑。仍需完成登录弹窗人工浏览器验收、真实订单通知/状态联调、上传配置优化、独立数据库及真实浏览器业务联调；不得将上述内容标为已验收。旧压缩包不在当前树，经 B 确认允许保留其既有历史对象；C 已同意保留既有邮箱元数据和旧本机路径历史，本分支不重写共享历史。
+2026-12-14 早前集成检查：Maven 编译、`M01AccountStatusAdapterTest` 5 项、前端测试 23 项及构建均通过。登录弹窗人工浏览器验收及真实订单联调当时未完成。
+
+## C 正式适配器增量（`c29208d`）
+
+- `upstream/integration/m04-adapter` 与 ABC 的共同祖先为 `c3d9a2f`；本次 14 个文件增量均保留，无删除项。普通合并提交为 `4de11c9`。
+- 已合入 M02 商品交易适配、M02 协作查询适配、M05 会话适配、订单服务和 Repository 调整、V007 迁移草案、订单页面入口调整及配套测试/文档。原有 `M01AccountStatusAdapter`、共享 `UploadRoot` 和统一上传配置继续保留。
+- V007 仅作为草案合入，**没有执行 SQL**。真实数据库事务行为、订单状态联动及真实 A/B/C 业务联调由相应模块负责人后续完成；本轮的适配器单元/上下文测试不代表真实数据库验收。
+- 本轮 Maven `-DskipTests compile` 成功，以 Java 17 release 编译 174 个源文件。M04 定向测试 `M02OrderAdaptersTest`（9 项）、`M05OrderConversationAdapterTest`（3 项）、`M05OrderNoticeAdapterTest`（2 项）共 14 项全部通过，失败/错误/跳过均为 0。首次无 agent 测试启动遇 Windows Attach pipe 权限错误并停滞；预加载本地 Byte Buddy agent 后同一测试组成功。
+- 前端 `npm test`：27 项通过、0 失败；`npm run build`：Vite 转换 1738 个模块并成功。
+
+仍待完成：登录弹窗人工浏览器验收、真实 MySQL 迁移及事务验收、真实订单通知/状态联调、A/B/C 浏览器业务联调。上述事项未在本轮宣称通过。历史压缩包、既有邮箱元数据及旧路径按此前成员确认保留；本轮未重写历史。
