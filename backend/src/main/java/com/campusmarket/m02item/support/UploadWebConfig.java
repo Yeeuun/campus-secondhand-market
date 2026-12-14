@@ -1,18 +1,14 @@
 package com.campusmarket.m02item.support;
 
+import com.campusmarket.common.UploadRoot;
 import jakarta.servlet.MultipartConfigElement;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import java.nio.file.Paths;
-
 /**
- * 商品图片的静态访问与上传体积配置。
- * 团队 application.yml 未配置 spring.servlet.multipart，这里提供 MultipartConfigElement 满足
- * “单张 5MB、单次请求 60MB”的上传要求；若后续团队统一在 yml 中配置，可删除本 Bean。
+ * Shared upload static resource mapping and multipart limits for ABC and M02 standalone.
  */
 @Configuration
 public class UploadWebConfig implements WebMvcConfigurer {
@@ -20,13 +16,16 @@ public class UploadWebConfig implements WebMvcConfigurer {
     private static final long MAX_FILE_SIZE = 5L * 1024 * 1024;
     private static final long MAX_REQUEST_SIZE = 60L * 1024 * 1024;
 
-    @Value("${m02.upload-dir:./uploads}")
-    private String uploadDir;
+    private final UploadRoot uploadRoot;
 
-    /** 数据库保存相对 URL（/uploads/...），此处映射到独立上传目录。 */
+    public UploadWebConfig(UploadRoot uploadRoot) {
+        this.uploadRoot = uploadRoot;
+    }
+
+    /** All generated /uploads/... URLs resolve under the same root used by AvatarService and UploadService. */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String location = Paths.get(uploadDir).toAbsolutePath().normalize().toUri().toString();
+        String location = uploadRoot.path().toUri().toString();
         if (!location.endsWith("/")) {
             location = location + "/";
         }

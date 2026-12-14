@@ -23,7 +23,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 5MB
-      max-request-size: 6MB
+      max-request-size: 60MB
 
 server:
   port: ${SERVER_PORT:8080}
@@ -46,11 +46,15 @@ m01:
   verification-secret: ${M01_VERIFICATION_SECRET:}
   mock-mail-enabled: ${M01_MOCK_MAIL_ENABLED:false}
   mock-mailbox-dir: ${M01_MOCK_MAILBOX_DIR:./target/m01-mailbox}
-  upload-dir: ${UPLOAD_DIR:./uploads}
+  upload-dir: ${campusmarket.upload-dir}
 m02:
-  # Share one static upload root with M01; debug identity simulation stays explicitly disabled.
+  # Retain this setting as the standalone fallback; ABC also resolves its legacy value into the shared root.
   upload-dir: ${UPLOAD_DIR:./uploads}
   dev-auth: false
+
+campusmarket:
+  # UPLOAD_DIR is canonical; m02.upload-dir remains supported for B standalone runs.
+  upload-dir: ${UPLOAD_DIR:${m02.upload-dir:./uploads}}
 
 logging:
   level:

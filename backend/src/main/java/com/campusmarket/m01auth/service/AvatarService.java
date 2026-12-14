@@ -1,6 +1,6 @@
 package com.campusmarket.m01auth.service;
 
-import com.campusmarket.m01auth.config.M01Properties;
+import com.campusmarket.common.UploadRoot;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.*;
@@ -14,7 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class AvatarService {
     public static final long MAX_BYTES=2*1024*1024;
     private final Path root;
-    public AvatarService(M01Properties properties) { root=Path.of(properties.uploadDir()).toAbsolutePath().normalize(); }
+    public AvatarService(UploadRoot uploadRoot) { root=uploadRoot.path(); }
     public Path root() { return root; }
     public String upload(long owner,MultipartFile file,String usage) {
         if (!"avatar".equals(usage)) throw new M01Exception(400,"USAGE_NOT_SUPPORTED","本实现仅支持 avatar 用途");
