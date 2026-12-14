@@ -1,5 +1,6 @@
 package com.campusmarket.m02item.service;
 
+import com.campusmarket.common.UploadRoot;
 import com.campusmarket.m02item.support.BizException;
 import com.campusmarket.m02item.support.ErrorCode;
 import org.slf4j.Logger;
@@ -13,7 +14,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
  * 头像（A）与评价返图（D）在各自实现前可复用本服务。
  */
 @Service
-public class UploadService {
+public class UploadService implements com.campusmarket.common.UploadStorage {
 
     private static final Logger log = LoggerFactory.getLogger(UploadService.class);
 
@@ -39,9 +39,9 @@ public class UploadService {
     private final Path root;
     private final Set<String> allowedTypes;
 
-    public UploadService(@Value("${m02.upload-dir:./uploads}") String uploadDir,
+    public UploadService(UploadRoot uploadRoot,
                          @Value("${m02.allowed-image-types:jpg,jpeg,png}") String allowedTypes) {
-        this.root = Paths.get(uploadDir).toAbsolutePath().normalize();
+        this.root = uploadRoot.path();
         List<String> types = Arrays.stream(allowedTypes.split(","))
                 .map(String::trim).map(String::toLowerCase)
                 .filter(type -> !type.isEmpty())
@@ -49,6 +49,7 @@ public class UploadService {
         this.allowedTypes = new LinkedHashSet<>(types);
     }
 
+    @Override
     public String store(MultipartFile file, String usage) {
         if (usage == null || !USAGES.contains(usage)) {
             throw new BizException(ErrorCode.INVALID_INPUT, "usage 仅支持 avatar / item / review");

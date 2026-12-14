@@ -13,6 +13,8 @@ backend/*.log
 uploads/
 *.local.yml
 *.local.yaml
+*.dpapi
+database/backups/
 .env
 .env.*.local
 

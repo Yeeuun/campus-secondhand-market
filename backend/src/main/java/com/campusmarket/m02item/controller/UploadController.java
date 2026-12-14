@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.context.annotation.Profile;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -18,6 +19,7 @@ import java.util.Map;
 /** 图片上传：每次一张，返回相对 URL（数据库只保存相对路径）。 */
 @RestController
 @RequestMapping("/api/v1/uploads")
+@Profile("m02-standalone")
 public class UploadController {
 
     private final UploadService uploadService;

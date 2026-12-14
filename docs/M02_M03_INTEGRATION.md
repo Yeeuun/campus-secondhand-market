@@ -1,6 +1,6 @@
 # M02 商品与 M03 检索收藏集成说明
 
-本说明对应 `lyj` 分支。M02/M03 只读写 `item`、`item_image`、`favorite`；身份、分类、订单、评价、会话和管理员流程通过各模块 Service 契约协作，不直接访问其他模块的表或 Repository。后端为 Java 17、Spring Boot、Spring JDBC/JdbcTemplate、MySQL 8；前端为 Vue 3、Vite、Vue Router、Axios、Tailwind（CDN）。
+本说明最初记录 `lyj` 分支的 M02/M03 契约。最新页面已迁入 `frontend/src/views/items/` 和 `frontend/src/components/items/`，使用 scoped CSS；集成分支实际接入以 `docs/INTEGRATION_AB.md` 为准。M02/M03 只读写 `item`、`item_image`、`favorite`；身份、分类、订单、评价、会话和管理员流程通过各模块 Service 契约协作，不直接访问其他模块的表或 Repository。后端为 Java 17、Spring Boot、Spring JDBC/JdbcTemplate、MySQL 8；前端使用 Vue 3、Vite、Vue Router、Axios，不需要 Tailwind。
 
 ## 用户 REST API
 
@@ -24,7 +24,9 @@
 
 ## 模块接入条件
 
-- **A 身份与账号**：登录后向 Session 写入 `userId`（Long）与 `role`（`admin`/`user`）。B 的 `CurrentUser` 只读这两个键，缺失返回 401 `SESSION_EXPIRED`。详情页卖家资料通过 `UserQueryPort.findSeller` 获取；商品下架后通过 `ConversationPort.markReadOnlyByItem` 将会话置为只读，原消息保留。
+> 原始 `lyj` 独立分支说明。A/B 集成分支的实际适配以 `docs/INTEGRATION_AB.md` 为准：B 身份已委托 A `CurrentUserService`，其角色和账号状态为实时数据库状态；不要在集成中恢复本节描述的 Session role 读取方式。
+
+- **A 身份与账号**：集成分支的 B `CurrentUser` 委托 A `CurrentUserService`，身份来自认证 Session，角色及状态实时从账号表查询。详情页卖家资料通过 `UserQueryPort.findSeller` 获取；商品下架后 A/M05 普通消息发送通过实时商品状态限制，原消息保留。
 - **C 订单**：见下一节。
 - **D 评价**：实现 `ReviewQueryPort.listByItem(itemId,limit)`，返回已买评价；未实现时详情 `reviewsAvailable=false`，前端提示“评价服务暂不可用”，不影响商品主体展示。
 - **E 管理员与分类**：审核与强制下架入口按 SRS 归 E，B **不暴露** `/items/{id}/audit`、`/force-off-shelf` 等管理员 REST 接口。E 在同一事务中调用 `ItemAuditPort.approve/reject`、`ItemGovernancePort.forceOffShelf/forceOffShelfBySeller` 并自行写 `audit_log`。分类通过 `CategoryQueryPort.exists/findName` 提供；未实现时跳过分类存在性校验，`categoryName` 为空，前端显示“未分类”。
@@ -73,19 +75,18 @@ class M04ItemAdapter implements OrderClosePort {
 | 端口 | 方向 | 方法 | 用途 |
 |---|---|---|---|
 | `ConversationAccessPort` | A → B | `hasConversationForItem(itemId, userId)` | 会话访问查询（只读），判定原会话参与者；未实现时降级为不可见 |
-| `ConversationPort` | A → B | `markReadOnlyByItem(itemId)` | 下架或售出后把相关会话转为只读 |
-| `AccountStatusPort` | A → B | `isActive(userId)` | 订单取消后恢复在售前校验卖家账号；**正式环境缺失或异常时按「无法确认」处理，不恢复在售**；`m02-standalone` 下按有效处理 |
+| `ConversationPort` | A → B | `markReadOnlyByItem(itemId)` | 下架回调；A 按实时商品和账号状态判断普通消息是否只读，不写永久标记 |
+| `AccountStatusPort` | A → B | `isActive(userId)` | 订单取消后恢复在售前校验卖家账号；**ABC 集成由 A 真实适配，正式环境缺失或异常时按「无法确认」处理，不恢复在售**；B `m02-standalone` 测试模式可按其隔离规则运行 |
 | `PendingTradeQueryPort` | C → B | `findPendingTradeItemIds(sellerId)` | 卖家封禁时识别「待交易中的已售商品」一并下架；**正式环境缺失或异常时抛 503 阻止本次封禁处置并回滚**；`m02-standalone` 下降级为只下架在售商品 |
 | `ItemQueryPort` | B → C、A | `findStatus(itemId)` | 下单前校验在售、已售禁止未沟通用户发起新会话 |
 | `ItemTradePort` | B → C | `lockById(itemId)` → `ItemSnapshot(itemId, sellerId, title, price, status, coverUrl)` | 交易锁商品行并返回快照，`coverUrl` 供订单快照使用 |
 | `ItemTradePort` | B → C | `restoreOnSaleIfSold(itemId)` → `RESTORED_ON_SALE` / `KEPT_UNAVAILABLE` | 订单取消后释放商品；不回调订单与会话，避免循环调用 |
 
-两个会话接口职责分开：`ConversationAccessPort` 只查询，`ConversationPort` 只做下架回调。集成方按 A 的现有实现提供适配 Bean：
+两个会话接口职责分开：`ConversationAccessPort` 只查询，`ConversationPort` 只做下架回调。集成工程已有 `MessageItemAccessAdapter`，委托 A 的 `ConversationEligibilityService.isParticipant`；无需再注册第二个同类 Bean：
 
 ```java
-@Bean
-ConversationAccessPort conversationAccessPort(ConversationEligibilityService eligibility) {
-    return eligibility::isParticipant;
+public boolean hasConversationForItem(Long itemId, Long userId) {
+    return eligibility.isParticipant(itemId, userId);
 }
 ```
 
@@ -183,11 +184,11 @@ B 侧的执行情况：
 
 ## 数据库与配置
 
-- 迁移：`database/migrations/drafts/V006__m02_m03_item.sql`。放在 `drafts/` 是因为团队约定未定版迁移先入草稿区；`V001/V002` 已被 M01/M05 占用，A 的 `V003=m01_bio`、`V004=m05_system_notice`、`V005=m01_m05_timestamps` 也已占用，故顺延取 `V006`，编号待全组统一后再定版。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，不建物理外键（`seller_id`、`category_id` 为逻辑引用）。回滚：`DROP TABLE favorite; DROP TABLE item_image; DROP TABLE item;`。
+- 迁移：`database/migrations/drafts/V006__m02_m03_item.sql`。B 已从 V003 草案改为 V006，正式编号仍待团队确认。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，跨模块 ID 暂为逻辑引用。删除表仅限可丢弃的隔离库，不得用于已有业务库。
 - 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
 - 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
 - 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。
-- `m02.dev-auth=true` 时启用 `DevAuthFilter`，用 `X-Debug-User-Id`/`X-Debug-Role` 请求头模拟 A 的登录态，仅供本机联调，正式环境不得开启。
+- `m02.dev-auth=true` 时 B 原型可启用 `DevAuthFilter`，用 `X-Debug-User-Id`/`X-Debug-Role` 模拟身份。集成分支 `application.yml` 明确关闭，前端也不注入这些请求头；正式环境绝不能开启。
 
 ## 前端接入
 
@@ -200,43 +201,26 @@ B 侧的执行情况：
 | `frontend/src/components/items/{ItemCard,ImageUploader}.vue` | 商品卡片、多图上传 |
 | `frontend/src/utils/items.js` | 商品状态与成色字典（`STATUS_CLASS` 为语义类名） |
 
-A 只需在路由表挂 5 条（`/publish` 必须排在 `/:id` 之前）：
+A/B 集成路由已在 `frontend/src/router/index.js` 配置以下真实路径（发布路由排在数字商品 ID 路由之前）：
 
 ```js
 { path: '/items', component: () => import('./views/items/ItemList.vue') },
 { path: '/items/publish', component: () => import('./views/items/ItemPublish.vue') },
-{ path: '/items/:id', component: () => import('./views/items/ItemDetail.vue') },
-{ path: '/me/items', component: () => import('./views/items/MyItems.vue') },
-{ path: '/me/favorites', component: () => import('./views/items/Favorites.vue') },
+{ path: '/items/:id(\\d+)', component: () => import('./views/items/ItemDetail.vue') },
+{ path: '/my/items', component: () => import('./views/items/MyItems.vue') },
+{ path: '/my/favorites', component: () => import('./views/items/Favorites.vue') },
 ```
 
-### 给 A 的联调申请单（B 不代改）
+### 给 A 的联调申请单（以当前集成分支为准）
 
-1. **样式依赖：无**。5 个页面与 2 个组件均使用自包含 `<style scoped>`，不依赖 Tailwind 或任何 UI 库，A 的 `package.json` 不需要新增依赖，也不需要额外引入全局样式。
-2. **CSRF 覆盖**：`POST /items`、`PUT /items/{id}`、`PUT /items/{id}/status`、`POST /favorites`、`DELETE /favorites`、`POST /uploads` 需要 A 的 CSRF 过滤器覆盖，B 不自校验 CSRF；前端已由 `m01/http.js` 自动附 `X-CSRF-TOKEN`。
-3. **上传返回结构**：`POST /uploads` 返回 `201 {code:'OK', data:{url:'/uploads/...'}}`。A 的 `uploadAvatar` 目前取 `.data.data`，需要改为 `.data.data.url`。
-4. **当前用户**：B 详情页调用 A 的 `getMe({ silent: true })` 判断卖家身份，字段兼容 `userId` 或 `id`。
-5. **会话参与者判定**：V1.4 的详情可见性依赖 A 的会话数据。B 分支不能 import `m05message`，因此在 `m02item` 定义 `ConversationAccessPort.hasConversationForItem(itemId, userId)`，与下架回调用 `ConversationPort` 分开；需要 A 在集成分支提供适配 Bean 转调 `ConversationEligibilityService.isParticipant`（见下方「详情可见性与会话协作」）。
-6. **封禁联动缺口（V1.4 4.4.4）**：卖家封禁要求「在售 + 待交易中的已售」商品统一下架。B 目前只能识别在售商品；「待交易中的已售」需 C 提供查询（如 `findPendingTradeItemIds(sellerId)`），B 拿到后再补，避免误伤已完成订单的商品。
+1. **样式**：B 的 5 个页面和 2 个组件使用自包含 `<style scoped>`，不依赖 Tailwind；C 的订单页面使用已声明的 Element Plus。
+2. **认证与 CSRF**：B 的 `src/api/m02/index.js` 复用 `src/api/m01/http.js`，写请求统一携带 Cookie 与 `X-CSRF-TOKEN`。
+3. **上传**：共享入口返回 `{code:'OK', data:{url:'/uploads/...'}}`；B 的 `uploadImage` 提取 URL，A 的头像上传提取 data 对象后读取 `url`。
+4. **身份与会话**：详情页使用 A 的本人资料和 `GET /api/v1/conversations/by-item/{itemId}/me`。资格查询失败时前端关闭下单入口，C 后端仍须独立验证会话。卖家资料链接使用 `/profiles/{userId}`。
+5. **V1.4 详情权限**：B 已按 sold、卖家自主下架和管理员下架区分访问级别；A 的 `MessageItemAccessAdapter` 提供只读会话参与者判断，尚需真实联调。
+6. **封禁联动**：待交易中的已售商品 ID 需 C 提供 `findPendingTradeItemIds(sellerId)` 一类查询契约；B 负责状态变更，E 负责封禁编排和审计。
 
-### 路由挂载（A 的 `src/router/index.js`）
-
-```js
-import ItemList from '../views/items/ItemList.vue'
-import ItemDetail from '../views/items/ItemDetail.vue'
-import ItemPublish from '../views/items/ItemPublish.vue'
-import MyItems from '../views/items/MyItems.vue'
-import Favorites from '../views/items/Favorites.vue'
-
-// routes 中，publish 与 mine 必须排在 :id 之前
-{ path: '/items', name: 'items', component: ItemList, meta: { requiresAuth: true } },
-{ path: '/items/publish', name: 'item-publish', component: ItemPublish, meta: { requiresAuth: true } },
-{ path: '/items/mine', name: 'my-items', component: MyItems, meta: { requiresAuth: true } },
-{ path: '/items/:id(\\d+)', name: 'item-detail', component: ItemDetail, meta: { requiresAuth: true } },
-{ path: '/favorites', name: 'favorites', component: Favorites, meta: { requiresAuth: true } },
-```
-
-注意：**未挂载这 5 条路由时，Vite 会把 B 的页面排除在 module graph 之外**，`vite build` 仍显示成功，但实际没有编译这些页面（实测产物停在 192 kB / CSS 22 kB）。挂载后产物为 219 kB / CSS 45 kB，可用 `restricted`、`canOrder` 等关键字确认产物确实包含 B 的代码。
+这 5 个 B 页面已在 A 维护的 `frontend/src/router/index.js` 挂载，路径为 `/items`、`/items/:id`、`/items/publish`、`/my/items`、`/my/favorites`。构建验收须检查页面进入依赖图及产物，不能只看构建退出码。
 
 ## 已验证与边界
 

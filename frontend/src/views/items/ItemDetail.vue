@@ -35,14 +35,14 @@
             <div class="b-price">¥{{ Number(item.price).toFixed(2) }}</div>
             <p v-if="!item.restricted" class="b-desc">{{ item.description || '卖家未填写描述' }}</p>
 
-            <div v-if="!item.restricted" class="b-seller">
+            <RouterLink v-if="!item.restricted" :to="`/profiles/${item.sellerId}`" class="b-seller b-seller-link">
               <img v-if="item.seller && item.seller.avatarUrl" :src="item.seller.avatarUrl" class="b-avatar" />
               <div v-else class="b-avatar b-avatar--fallback">{{ sellerInitial }}</div>
               <div class="b-seller-meta">
                 <div class="b-seller-name">卖家：{{ sellerName }}</div>
                 <div class="b-seller-sub">发布于 {{ item.createdAt }} · 仅限校内当面交易</div>
               </div>
-            </div>
+            </RouterLink>
 
             <p v-if="item.restricted" class="b-notice">
               该商品已由卖家下架，仅可查看基础信息。
@@ -62,6 +62,7 @@
             <template v-if="item.status === 'on_sale'">
               <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
               <span v-if="needConsult" class="b-hint">请先点击「站内咨询」与卖家沟通，约定时间地点后再下单</span>
+              <span v-else-if="!eligibility" class="b-hint">下单资格暂不可用，请稍后刷新</span>
             </template>
             <span v-else class="b-hint">当前状态不可下单</span>
 
@@ -131,10 +132,10 @@ const sellerName = computed(() => {
 })
 const sellerInitial = computed(() => (sellerName.value || '用').slice(0, 1))
 
-/** V1.4 强制先聊后买：能否下单以 A 的会话资格为准；接口未就绪时保持原行为，由 C 后端强制校验。 */
+/** V1.4 强制先聊后买：资格查询失败时关闭入口；C 后端仍须独立校验。 */
 const canOrder = computed(() => {
   if (!item.value || item.value.status !== 'on_sale') return false
-  return eligibility.value ? Boolean(eligibility.value.canOrder) : true
+  return Boolean(eligibility.value?.canOrder)
 })
 const needConsult = computed(() => Boolean(
   item.value && item.value.status === 'on_sale' && eligibility.value && !eligibility.value.hasConversation
@@ -180,7 +181,8 @@ async function toggleFavorite() {
 }
 
 function order() {
-  router.push({ path: '/orders/new', query: { itemId: item.value.id } })
+  if (!canOrder.value) return
+  router.push({ path: '/orders', query: { itemId: item.value.id } })
 }
 
 function consult() {
@@ -380,6 +382,11 @@ onMounted(async () => {
   background: #f8fafc;
   border: 1px solid #f1f5f9;
   border-radius: 16px;
+}
+
+.b-seller-link {
+  color: inherit;
+  text-decoration: none;
 }
 
 .b-avatar {
