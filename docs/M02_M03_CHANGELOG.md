@@ -99,6 +99,90 @@
 
 回滚：`git revert` 本次提交。
 
+## 2026-12-13 对接 C 的快照字段、恢复在售校验与回归脚本
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemTradePort.java` | `ItemSnapshot` 增加 `coverUrl` | C 要求订单快照带商品封面 | C 的适配器需读取新字段；其余字段与顺序未变 |
+| `m02item/repository/ItemImageRepository.java` | 新增 `findCoverUrl(itemId)`，优先 `is_cover=1` 再按 `sort_no` | 同上 | 仅 B |
+| `m02item/service/ItemService.java` | `lockById` 返回封面；`restoreOnSaleIfSold` 增加卖家账号有效性与商品可上架校验，不满足时转下架并通知下游 | V1.4 4.4.4：账号失效或信息不全的商品不应恢复在售 | 仅 B；账号失效写 `source=admin`，信息不全写 `source=seller` |
+| `m02item/service/AccountStatusPort.java` | 新增，`isActive(userId)` | 账号状态由 A 维护，B 不读 `user` 表 | A 需提供适配 Bean；未提供或查询失败时按有效处理 |
+| `database/migrations/drafts/V006__m02_m03_item.sql` | 时间字段统一 `DATETIME(6)`；头部版本号修正为 V006 | 与 A 的迁移精度一致 | 无功能变化 |
+| `scripts/m02_m03_regression.ps1` | 新增回归脚本，参数化 Session Cookie 与 CSRF Token，不实现登录、不保存口令 | 联调库就绪后可直接执行 | 仅新增；文件需保存为 UTF-8 with BOM 供 PowerShell 5 解析中文 |
+
+验证：JDK 17 编译通过；脚本通过 PowerShell 语法检查。恢复在售的 4 条用例（TC-P1-02-032~035）待联调库就绪后执行。
+
+回滚：`git revert` 本次提交；移除 `AccountStatusPort` 注入即可回到原恢复逻辑。
+
+## 2026-12-13 封禁时下架待交易中的已售商品
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/PendingTradeQueryPort.java` | 新增，`findPendingTradeItemIds(long sellerId)` | C 已在 ABC 提供 `OrderModuleCollaborationService.findPendingTradeItemIds`，B 不读 `trade_order` 表 | C 侧实现该端口（或集成层加适配 Bean）；未实现时只下架在售商品 |
+| `m02item/service/ItemService.java` | `forceOffShelfBySeller` 改为「在售 + 待交易已售」去重合并，逐件重新加锁下架；抽出 `forceOffShelfIfPresent` 供批量场景跳过已处理商品 | V1.4 4.4.4：封禁卖家名下待交易商品须一并下架，但不误伤已完成交易的商品 | 仅 B；返回值改为实际下架件数 |
+
+验证：JDK 17 编译通过。联调用例 TC-P1-02-036/037 待联调库就绪后执行。
+
+回滚：`git revert` 本次提交；移除 `PendingTradeQueryPort` 注入即恢复只下架在售商品的旧行为。
+
+## 2026-12-13 批量下架改为按商品 ID 升序加锁
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/repository/ItemRepository.java` | `findOnSaleIdsBySeller` 增加 `ORDER BY id ASC` | 与团队「多行锁按 ID 升序获取」约定一致 | 仅 B |
+| `m02item/service/ItemService.java` | 封禁下架的 ID 集合由 `LinkedHashSet` 改为 `TreeSet`，SQL 与内存双重保证升序 | 同上，避免批量锁顺序不确定带来死锁风险 | 仅 B |
+
+锁顺序约定（商品 → 订单 → 用户 → 会话 → 消息）已记录在 `INTEGRATION.md` 的「并发与锁顺序约定」。封禁的完整事务边界仍待 B/C/E 一起核对，本轮不改动既有锁策略。
+
+验证：JDK 17 编译通过。
+
+## 2026-12-13 账号状态校验改为 fail-closed
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemService.java` | 账号状态判定改为三态 `ACTIVE / INACTIVE / UNKNOWN`；`AccountStatusPort` 缺失或抛异常时返回 `UNKNOWN`，商品转 `off_shelf`（`source=seller`，原因「暂时无法校验卖家账号状态，请稍后重新上架」），不再恢复在售 | Codex 发现原实现 fail-open：账号服务不可用时会误把不应上架的商品恢复在售 | 仅 B；正式环境更安全，卖家仍可自行重新上架 |
+| `m02item/service/ItemService.java` | 新增 `standaloneMode`，由 `m02-standalone` profile 判定；该模式下账号查询缺失或异常按有效处理 | 独立测试没有 M01 账号服务，需保留本地验证订单取消流程的能力 | 仅 B |
+
+区分处理：
+
+| 情况 | 结果 |
+|---|---|
+| `isActive` 返回 true | 继续校验商品信息，满足则恢复 `on_sale` |
+| `isActive` 返回 false | 转 `off_shelf`，`source=admin`，原因「卖家账号已停用」，卖家不可自行重上 |
+| Port 缺失 / 抛异常（正式环境） | 转 `off_shelf`，`source=seller`，原因「暂时无法校验卖家账号状态」，卖家可自行重上 |
+| Port 缺失 / 抛异常（`m02-standalone`） | 按 `ACTIVE` 处理，走正常恢复流程 |
+
+验证：JDK 17 编译通过。正式环境失败路径与独立模式降级路径均待联调（TC-P1-02-038/039）。
+
+回滚：`git revert` 本次提交，回到 fail-open 版本。
+
+## 2026-12-13 恢复在售契约与 C 对齐（返回处置结果、去掉反向回调）
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemTradePort.java` | `restoreOnSaleIfSold` 返回 `RestoreOutcome`；新增枚举 `RESTORED_ON_SALE` / `KEPT_UNAVAILABLE` | C 需要按结果区分普通订单取消与管理员取消 | C 的 `OrderItemPort` 适配需消费返回值 |
+| `m02item/service/ItemService.java` | 账号状态无法确认时改为**抛 503 `DEPENDENCY_UNAVAILABLE`**，不再转下架 | C 要求不静默降级，避免「订单已取消但商品状态被擅自改动」 | 调用方事务回滚后重试 |
+| `m02item/service/ItemService.java` | 恢复前新增审核驳回判断：`rejected` 不恢复，转下架；`pending` 按先发后审正常恢复 | C 提出审核状态需参与恢复判定 | 仅 B |
+| `m02item/service/ItemService.java` | `blockRestore` **移除 `notifyDownstream` 调用** | 本方法由 C 在取消订单事务内调用，再回调 `OrderClosePort` 会形成 C→B→C 循环调用 | 会话只读与订单关闭由 C 的取消流程负责 |
+| `m02item/support/ErrorCode.java` | 新增 `DEPENDENCY_UNAVAILABLE`（503） | 账号服务不可用需要明确错误码 | 仅新增，不影响既有码 |
+
+验证：JDK 17 编译通过。TC-P1-02-041（不回调下游）已通过代码核对。
+
+回滚：`git revert` 本次提交；恢复返回 `void` 需同步回退 C 的适配。
+
+## 2026-12-14 封禁候选查询改为 fail-closed
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemService.java` | 抽出 `pendingTradeItemIds(sellerId)`；正式环境 `PendingTradeQueryPort` 缺失或抛异常时抛 503 `DEPENDENCY_UNAVAILABLE`，事务回滚 | C 指出降级为「只下架在售」会遗漏待交易中的已售商品，把不完整处置当成功 | 封禁方需处理 503 并重试 |
+| `m02item/service/ItemService.java` | `m02-standalone` 下保留降级（只下架在售 + `WARN` 日志） | 独立开发没有订单服务，需保留本地验证能力 | 仅 B |
+
+与 `AccountStatusPort` 的处理保持一致：正式环境不静默降级，独立模式单独兼容。
+
+验证：JDK 17 编译通过。TC-P1-02-042 待联调。
+
+回滚：`git revert` 本次提交，回到「异常时只下架在售」的降级行为。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |

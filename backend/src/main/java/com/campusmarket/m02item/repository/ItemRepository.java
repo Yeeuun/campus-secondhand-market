@@ -180,7 +180,8 @@ public class ItemRepository {
 
     public List<Long> findOnSaleIdsBySeller(Long sellerId) {
         return jdbcTemplate.queryForList(
-                "SELECT id FROM item WHERE seller_id = ? AND status = 'on_sale'", Long.class, sellerId);
+                "SELECT id FROM item WHERE seller_id = ? AND status = 'on_sale' ORDER BY id ASC",
+                Long.class, sellerId);
     }
 
     private String whereClause(ItemQuery query, List<Object> args) {
