@@ -1,5 +1,5 @@
 -- MySQL 8.0+. Apply ONCE after A/B/C shared tables exist. No A/B/C tables are created here.
--- Shared ids must be BIGINT. Integration FKs are explicit in V002 after team confirms names.
+-- ABC baseline V001-V007 precedes this D draft. Cross-module foreign keys await A review; no root V002 is required.
 CREATE TABLE review (
  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
  order_id BIGINT NOT NULL, item_id BIGINT NOT NULL,

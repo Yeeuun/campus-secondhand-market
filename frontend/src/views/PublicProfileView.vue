@@ -41,7 +41,7 @@ onUnmounted(() => generation++)
         <div class="public-identity"><UserAvatar :url="profile.user.avatarUrl" :nickname="profile.user.nickname" :size="76" /><div><h2>{{ profile.user.nickname }}</h2><p>注册于 {{ formatDate(profile.user.registeredAt) }}</p></div><span class="public-badge"><AppIcon name="globe" :size="14" /> 公开资料</span></div>
         <p v-if="profile.user.bio" class="public-bio">{{ profile.user.bio }}</p>
         <p class="privacy-caption">这里仅展示公开昵称、头像、简介及注册时间，不展示校园邮箱或登录信息。</p>
-        <RouterLink class="m01-button" :to="{ path: '/reports/new', query: { targetType: 'user', targetId: route.params.id } }">举报该用户</RouterLink>
+        <button class="m01-button" @click="reportNotice = true">举报该用户</button><p v-if="reportNotice" role="status">举报服务尚未接入，请等待 D 模块提供举报组件。</p>
         <div class="sections"><section v-for="section in sections" :key="section.key" class="dependency"><h3>{{ section.label }}</h3><div v-if="profile[section.key]?.status !== 'AVAILABLE'" class="empty"><AppIcon :name="section.key === 'reviews' ? 'book' : 'globe'" :size="25" /><p>数据服务尚未接入</p></div><p v-else-if="!profile[section.key].items.length" class="empty">暂无{{ section.label }}</p><article v-for="entry in profile[section.key]?.status === 'AVAILABLE' ? profile[section.key].items : []" :key="entry.id" class="entry"><RouterLink v-if="section.key !== 'reviews'" :to="`/items/${entry.id}`" class="profile-item"><img v-if="entry.thumbnailUrl" :src="entry.thumbnailUrl" alt="商品缩略图" /><span><strong>{{ entry.title || '商品' }}</strong><p>{{ entry.price == null ? '价格暂未提供' : `¥${entry.price}` }}</p></span></RouterLink><template v-else><strong>{{ entry.reviewerNickname || '用户评价' }}</strong><p>{{ entry.content }}</p></template></article></section></div>
       </template>
     </section>

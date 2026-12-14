@@ -76,7 +76,11 @@ class M04ItemAdapter implements OrderClosePort {
 |---|---|---|---|
 | `ConversationAccessPort` | A → B | `hasConversationForItem(itemId, userId)` | 会话访问查询（只读），判定原会话参与者；未实现时降级为不可见 |
 | `ConversationPort` | A → B | `markReadOnlyByItem(itemId)` | 下架回调；A 按实时商品和账号状态判断普通消息是否只读，不写永久标记 |
+| `AccountStatusPort` | A → B | `isActive(userId)` | 订单取消后恢复在售前校验卖家账号；**ABC 集成由 A 真实适配，正式环境缺失或异常时按「无法确认」处理，不恢复在售**；B `m02-standalone` 测试模式可按其隔离规则运行 |
+| `PendingTradeQueryPort` | C → B | `findPendingTradeItemIds(sellerId)` | 卖家封禁时识别「待交易中的已售商品」一并下架；**正式环境缺失或异常时抛 503 阻止本次封禁处置并回滚**；`m02-standalone` 下降级为只下架在售商品 |
 | `ItemQueryPort` | B → C、A | `findStatus(itemId)` | 下单前校验在售、已售禁止未沟通用户发起新会话 |
+| `ItemTradePort` | B → C | `lockById(itemId)` → `ItemSnapshot(itemId, sellerId, title, price, status, coverUrl)` | 交易锁商品行并返回快照，`coverUrl` 供订单快照使用 |
+| `ItemTradePort` | B → C | `restoreOnSaleIfSold(itemId)` → `RESTORED_ON_SALE` / `KEPT_UNAVAILABLE` | 订单取消后释放商品；不回调订单与会话，避免循环调用 |
 
 两个会话接口职责分开：`ConversationAccessPort` 只查询，`ConversationPort` 只做下架回调。集成工程已有 `MessageItemAccessAdapter`，委托 A 的 `ConversationEligibilityService.isParticipant`；无需再注册第二个同类 Bean：
 
@@ -87,6 +91,96 @@ public boolean hasConversationForItem(Long itemId, Long userId) {
 ```
 
 前端「确认下单」入口由 A 的 `GET /api/v1/conversations/by-item/{itemId}/me` 决定，返回 `{itemId, hasConversation, canOrder}`；B 的详情页只用 `canOrder` 控制按钮可用性，不自行拼接商品状态。
+
+## 订单取消与商品恢复契约
+
+`ItemTradePort.restoreOnSaleIfSold(itemId)` 返回 `RestoreOutcome`（`RESTORED_ON_SALE` / `KEPT_UNAVAILABLE`）：
+
+| 场景 | 处理 | 返回值 |
+|---|---|---|
+| 商品已在售 | 幂等，不改状态 | `RESTORED_ON_SALE` |
+| 商品不存在或已下架 | 不动 | `KEPT_UNAVAILABLE` |
+| 管理员强制下架 | 保持下架 | `KEPT_UNAVAILABLE` |
+| 审核驳回 | 转下架，原因「商品审核未通过，请修改后重新发布」 | `KEPT_UNAVAILABLE` |
+| 卖家账号停用 | 转下架，`source=admin`，原因「卖家账号已停用」 | `KEPT_UNAVAILABLE` |
+| 卖家账号无法确认（正式环境） | **抛 503 `DEPENDENCY_UNAVAILABLE`**，调用方事务回滚后重试 | — |
+| 商品信息或图片缺失 | 转下架，`source=seller` | `KEPT_UNAVAILABLE` |
+| 正常 | 恢复 `on_sale`，`off_shelf_source` 清空 | `RESTORED_ON_SALE` |
+
+三条约束：
+
+1. **审核状态**：`rejected` 不恢复；`pending` 按先发后审规则正常恢复在售。
+2. **不静默降级**：账号状态无法确认时抛 503 让调用方回滚，既不会错误恢复在售，也不会擅自下架商品。
+3. **不回调下游**：本方法只改商品状态，不调用 `OrderClosePort`、`ConversationPort`。它由 C 在取消订单事务内调用，反向回调 C 会形成循环调用；会话只读与订单关闭由 C 在自己的取消流程中处理。
+
+## 封禁联合处置：B 侧事务契约
+
+供 E（M08）编排封禁流程时参考。B 只负责商品状态处理，不负责编排。
+
+### B 提供的入口
+
+| 方法 | 用途 |
+|---|---|
+| `ItemGovernancePort.forceOffShelfBySeller(sellerId, adminId, reason)` → `int` | 批量下架：在售商品 + 待交易中的已售商品，返回实际下架件数 |
+| `ItemGovernancePort.forceOffShelf(itemId, adminId, reason)` | 单件强制下架 |
+
+### 事务与失败语义
+
+- B 的方法标注 `@Transactional`（传播 `REQUIRED`），**加入调用方事务**，不自行提交
+- 任一步失败抛异常后整体回滚，不会留下「订单已取消但商品仍可交易」的中间态
+- 依赖不可用时抛 `DEPENDENCY_UNAVAILABLE`(503)，由上层事务回滚后重试：
+
+| 依赖 | 缺失或异常时的行为 |
+|---|---|
+| `PendingTradeQueryPort`（待交易商品范围） | 抛 503，整个封禁处置回滚 |
+| `AccountStatusPort`（账号状态，用于订单取消恢复） | 抛 503，取消事务回滚 |
+
+### 下架范围
+
+- **包含**：`on_sale` 商品、`pending_trade` 订单对应的 `sold` 商品
+- **不包含**：已完成交易的 `sold` 商品（避免误伤历史成交记录）
+- B 不读取 `trade_order` 表，范围由 C 的查询结果决定
+
+### 锁顺序与预锁方案
+
+全局顺序保持 **商品 → 订单 → 用户 → 会话 → 消息**，多行按 ID 升序，封禁不设业务特例。
+
+封禁业务天然是「先封用户 → 再关单 → 再下架」，与全局顺序相反，因此建议采用预锁：
+
+1. 事务开头按 ID 升序 `SELECT ... FOR UPDATE` 预锁候选 `item` 行与 `trade_order` 行（只锁不改）
+2. 再锁 `user` 行并更新封禁状态
+3. 最后统一下架商品、关闭订单、写审计
+
+这样实际取锁顺序仍是 item → order → user，与其他流程一致。
+
+### 两个必须注意的时序点
+
+1. **预锁后要重新校验处置范围**：预锁到实际处置之间可能有并发下单或订单状态变化，必须按最新状态重新确认哪些商品仍需下架，不能直接用预锁时的快照。
+2. **待交易商品范围必须在关单之前确定**：`findPendingTradeItemIds` 只查询 `pending_trade` 状态的订单，一旦先关闭订单再查询，结果会变空，原本待交易的商品会被遗漏。正确顺序是「查询候选 → 预锁 → 校验 → 关单 → 下架」。
+
+### 两个接口的下游联动行为不同
+
+| 接口 | 是否回调下游 | 说明 |
+|---|---|---|
+| `restoreOnSaleIfSold`（订单取消释放商品） | **不回调** | 由 C 在取消订单事务内调用，反向回调 `OrderClosePort` 会形成 C→B→C 循环；会话只读与订单关闭由 C 的处理流程负责 |
+| `forceOffShelf` / `forceOffShelfBySeller`（主动下架） | **会回调** | 内部调用 `notifyDownstream`：`OrderClosePort.closePendingForOffShelf(itemId)` 关闭待确认订单，`ConversationPort.markReadOnlyByItem(itemId)` 将会话转只读 |
+
+编排封禁时，如果 E 已经自行关闭订单和会话，可以直接调用下架接口，B 的回调是幂等补齐，不会重复产生副作用；但要注意回调发生在 B 的事务内，锁顺序需一并纳入核对。
+
+## 并发与锁顺序约定
+
+团队统一顺序：**商品 `item` → 订单 `trade_order` → 用户 `user` → 会话 `conversation` → 消息 `message`**，多行锁按 **ID 升序** 获取。
+
+B 侧的执行情况：
+
+| 场景 | 取锁方式 | 是否满足约定 |
+|---|---|---|
+| 编辑、上下架、审核 | `SELECT ... FROM item WHERE id = ? FOR UPDATE` | 单行，满足 |
+| 交易锁商品 `lockById` | 同上，由 C 在同一事务内复核状态 | 单行，满足 |
+| 封禁批量下架 `forceOffShelfBySeller` | 先汇总「在售 + 待交易已售」商品 ID，**用 `TreeSet` 升序**，再逐件 `FOR UPDATE` | 多行按 ID 升序，满足 |
+| 取消订单恢复 `restoreOnSaleIfSold` | 不加锁读状态后条件更新，由 C 的事务与行锁保证一致性 | 与 C 既有顺序一致 |
+
+未覆盖的部分：封禁涉及批量商品、订单与用户锁，最终处置流程需 B/C/E 一起核对事务边界后再定，本轮不单方面调整既有锁策略，并发死锁验证放到正式联调。
 
 ## 数据库与配置
 

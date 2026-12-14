@@ -1,6 +1,6 @@
 # Backend
 
-M01–M07 已在统一 Spring Boot 应用中整合。真实服务适配位于 `integration/ab` 与 `integration/abcd`；数据库、配置、启停及验证以 [ABCD 整合说明](../docs/INTEGRATION_ABCD.md) 为准。
+一期 Spring Boot 单体后端骨架，统一使用 Spring JDBC + 本机 MySQL。当前提供 `/api/v1/health` 和统一响应封装；数据库连接配置已加入，业务 Repository、表迁移、Session 登录和管理员鉴权仍待实现。
 
 ## 环境
 

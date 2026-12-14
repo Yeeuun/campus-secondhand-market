@@ -1,6 +1,6 @@
 package com.campusmarket.m06review.repository;
 
-import com.campusmarket.common.Page;
+import com.campusmarket.integration.abcd.support.Page;
 import com.campusmarket.m06review.entity.Review;
 
 import com.fasterxml.jackson.core.type.TypeReference;

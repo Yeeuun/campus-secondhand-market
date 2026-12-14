@@ -14,4 +14,4 @@
 
 已实现 `ReportController`、`ReportService`、`JdbcReportRepository`，负责举报提交、24 小时重复复用、队列及处理结果持久化。事务与业务规则位于 Service，SQL 位于 Repository。
 
-`TargetPort` 通过 A/B/C 的 Service 校验目标和订单关联；E 在管理员鉴权及审计事务内调用 `ReportQueue`。不提供用户绕过 E 直接处置举报的 HTTP 入口。字段和状态按 `docs/INTEGRATION.md` 与 `docs/D模块联调说明.md` 共同确认。
+`TargetPort` 通过 A/B/C 的 Service 校验目标和订单关联；E 在管理员鉴权及审计事务内调用 `ReportQueue`。不提供用户绕过 E 直接处置举报的 HTTP 入口。当前接入范围、迁移和验证结果见 [D 整合说明](../integration/abcd/README.md)。

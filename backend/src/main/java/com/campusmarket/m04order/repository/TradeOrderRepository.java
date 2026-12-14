@@ -16,14 +16,6 @@ import org.springframework.stereotype.Repository;
 /** Owns access to trade_order only; cross-module item/user data stays in their services. */
 @Repository
 public class TradeOrderRepository {
-    public boolean hasRelatedOrder(long itemId, long userId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM trade_order WHERE item_id=? AND (buyer_id=? OR seller_id=?)",
-                Long.class,itemId,userId,userId)>0;
-    }
-    public List<Long> findCompletedBefore(LocalDateTime cutoff,long after,int limit) {
-        return jdbc.queryForList("SELECT id FROM trade_order WHERE status='completed' AND completed_at<=? AND id>? ORDER BY id LIMIT ?",
-                Long.class,cutoff,after,Math.max(1,Math.min(limit,500)));
-    }
     private final JdbcTemplate jdbc;
     private final TradeOrderRowMapper rowMapper = new TradeOrderRowMapper();
 
@@ -37,7 +29,7 @@ public class TradeOrderRepository {
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement(
-                    TradeOrderJdbcSchema.INSERT, new String[]{"id"});
+                    TradeOrderJdbcSchema.INSERT, Statement.RETURN_GENERATED_KEYS);
             statement.setLong(1, order.getItemId());
             statement.setString(2, order.getItemTitleSnapshot());
             statement.setBigDecimal(3, order.getItemPriceSnapshot());
@@ -74,6 +66,11 @@ public class TradeOrderRepository {
 
     public Optional<TradeOrder> findById(long id) {
         return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID, rowMapper, id).stream().findFirst();
+    }
+
+    public boolean hasRelatedOrder(long itemId, long userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(TradeOrderJdbcSchema.HAS_RELATED_ORDER,
+                Boolean.class, itemId, userId, userId));
     }
 
     /** Unlocked locator only; caller must lock the item, then reload the order FOR UPDATE. */

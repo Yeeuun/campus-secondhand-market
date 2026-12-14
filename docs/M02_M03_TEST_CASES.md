@@ -103,11 +103,23 @@
 | TC-P1-03-023 | 已建立会话时可下单 | 在售商品，`GET /conversations/by-item/{id}/me` 返回 `hasConversation=true, canOrder=true` | 「确认下单」可点击，无提示文案 | 待联调 |
 | TC-P1-03-024 | 未建立会话时禁止下单 | 同上，返回 `hasConversation=false, canOrder=false` | 「确认下单」置灰，并提示「请先点击「站内咨询」与卖家沟通，约定时间地点后再下单」 | 待联调 |
 | TC-P1-03-025 | 会话资格接口不可用时的降级 | 接口 404/500 或未部署 | 不阻断页面渲染，按钮按商品状态判断可点，最终由 C 后端强制校验 | 已执行（构建验证 + 异常分支代码核对） |
+| TC-P1-02-032 | 取消订单后正常恢复在售 | `sold`、卖家账号有效、标题价格与图片完整、`audit_status` 为 `pending` 或 `approved` | 恢复 `on_sale`，`off_shelf_source` 清空，`audit_status` 不变，返回 `RESTORED_ON_SALE` | 待联调 |
+| TC-P1-02-033 | 卖家账号停用时取消订单 | `sold`、`AccountStatusPort.isActive` 返回 false | 转 `off_shelf`，`off_shelf_source=admin`，原因「卖家账号已停用」，返回 `KEPT_UNAVAILABLE` | 待联调 |
+| TC-P1-02-034 | 商品图片缺失时取消订单 | `sold`、商品无图片 | 转 `off_shelf`，`off_shelf_source=seller`，原因「商品信息不完整，请补充后重新上架」，返回 `KEPT_UNAVAILABLE` | 待联调 |
+| TC-P1-02-035 | 交易快照包含封面 | 调用 `ItemTradePort.lockById` | `ItemSnapshot.coverUrl` 为封面地址（优先 `is_cover=1`），无图时为 `null` | 待联调 |
+| TC-P1-02-036 | 封禁卖家时下架在售与待交易商品 | 卖家有 2 件在售、1 件 `sold` 且有 `pending_trade` 订单、1 件 `sold` 已完成 | 前 3 件转 `off_shelf`（`source=admin`），已完成的 `sold` 保持不变，返回下架件数 3 | 待联调 |
+| TC-P1-02-037 | 独立模式下待交易查询缺失 | 不提供 `PendingTradeQueryPort`、激活 `m02-standalone` | 只下架在售商品，已售商品不受影响，不报 500 | 已执行（降级分支代码核对） |
+| TC-P1-02-042 | 正式模式下待交易查询缺失或异常 | 非 `m02-standalone`，`PendingTradeQueryPort` 缺失或 `findPendingTradeItemIds` 抛异常 | **抛 503 `DEPENDENCY_UNAVAILABLE`**，事务回滚，本次封禁不下架任何商品，不把不完整处置当成功 | 待联调 |
+| TC-P1-02-038 | 账号服务不可用时取消订单（正式环境） | `sold`、`AccountStatusPort` 缺失或抛异常、非 `m02-standalone` | **抛 503 `DEPENDENCY_UNAVAILABLE`**，调用方事务回滚；商品状态不变，不静默恢复或下架 | 待联调 |
+| TC-P1-02-039 | 独立模式下账号服务缺失 | `sold`、无 `AccountStatusPort`、激活 `m02-standalone` | 按账号有效处理，正常恢复 `on_sale`，返回 `RESTORED_ON_SALE` | 待联调 |
+| TC-P1-02-040 | 审核驳回商品取消订单 | `sold`、`audit_status=rejected` | 转 `off_shelf`，`source=seller`，原因「商品审核未通过，请修改后重新发布」，返回 `KEPT_UNAVAILABLE` | 待联调 |
+| TC-P1-02-041 | 恢复流程不回调下游 | 取消订单触发恢复受阻 | 不调用 `OrderClosePort`、`ConversationPort`，避免与 C 的取消流程循环调用 | 已执行（代码核对：`blockRestore` 无 `notifyDownstream`） |
 
 ## 统计与说明
 
 - 已执行 **44 项，全部通过**（M02 24 项、M03 20 项）；待联调 **7 项**。
-- V1.4 新增 **11 项**（TC-P1-02-025~031、TC-P1-03-022~025）：已执行 6 项，待 A 接入会话契约后联调 5 项。
+- V1.4 新增 **22 项**（TC-P1-02-025~042、TC-P1-03-022~025）：已执行 8 项，待联调 14 项。
+- 联调库就绪后可直接执行 `scripts/m02_m03_regression.ps1`（参数化 Session Cookie 与 CSRF Token，覆盖发布、校验、编辑、三态、检索、收藏、上传共 24 个断言）。
 - 本轮使用 `m02.dev-auth` 模拟登录态，不代表 A/C/D/E 正式联调结果；上表“待联调”项在对应模块就绪后执行。
 - 非功能项未在本轮覆盖：1000 条商品下列表 95% ≤500ms 的压测、校园网首屏 3 秒、CSRF 与正式 Session 方案，需在共享演示环境补测。
 - 复现方式：应用迁移与 seed → 以 `--m02.dev-auth=true` 启动后端 → 用 `X-Debug-User-Id` 切换上表账号逐条调用 `/api/v1` 接口。

@@ -14,4 +14,4 @@
 
 已实现 `ReviewController`、`ReviewService`、`JdbcReviewRepository`、`ReviewScheduler`，覆盖资格检查、双向评价、列表及到期补评。DTO 与实体分别在 dto/entity；跨模块订单与上传通过 service 下的 `OrderPort`、`ImagePort` 接入。
 
-正式环境不得直接查询其他模块的所属表；演示/测试适配仅用于夹具。生产定时任务默认关闭，C 接入后通过 `D_SCHEDULER_ENABLED=true` 启用。字段和状态按 `docs/INTEGRATION.md` 与 `docs/D模块联调说明.md` 共同确认。
+正式环境不得直接查询其他模块的所属表；演示/测试适配仅用于夹具。生产定时任务默认关闭；须先由 C 提供 CompletedOrderQueryPort，再显式设置 d.scheduler.enabled=true。当前接入范围、迁移和验证结果见 [D 整合说明](../integration/abcd/README.md)。

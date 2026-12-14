@@ -1,7 +1,7 @@
 package com.campusmarket.m07report.controller;
 
 import com.campusmarket.common.ApiResponse;
-import com.campusmarket.common.security.ActorPort;
+import com.campusmarket.integration.abcd.support.ActorPort;
 import com.campusmarket.m07report.dto.ReportInput;
 import com.campusmarket.m07report.entity.Report;
 import com.campusmarket.m07report.service.ReportService;

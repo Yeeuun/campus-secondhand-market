@@ -1,44 +1,30 @@
 package com.campusmarket.integration.abcd;
 
-import com.campusmarket.common.BusinessException;
-import com.campusmarket.m02item.service.*;
-import com.campusmarket.m04order.service.*;
-import com.campusmarket.m05message.service.ConversationEligibilityService;
+import com.campusmarket.integration.abcd.support.BusinessException;
+import com.campusmarket.m04order.service.OrderModuleCollaborationService;
 import com.campusmarket.m06review.dto.OrderSnapshot;
+import com.campusmarket.m06review.service.CompletedOrderQueryPort;
 import com.campusmarket.m06review.service.OrderPort;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** C owns item/conversation/collaboration adapters. D only adapts order facts. */
 @Configuration
-@ConditionalOnProperty(name="m04.order.enabled",havingValue="true")
 public class OrderAdapters {
-    @Bean OrderItemPort orderItems(ItemTradePort items, ItemQueryPort query) {
-        return new OrderItemPort() {
-            public LockedItem lockById(long id) {
-                var item=items.lockById(id);
-                if(item==null) return null;
-                var card=query.findCardsByIds(java.util.List.of(id)).get(id);
-                return new LockedItem(id,item.sellerId(),item.status(),item.title(),item.price(),card==null?null:card.coverUrl());
-            }
-            public void markSold(long id) { items.markSold(id); }
-            public void restoreOnSaleIfSold(long id) { items.restoreOnSaleIfSold(id); }
-            // E's administrative cancellation policy remains fail-closed until its contract is agreed.
-        };
-    }
-    @Bean OrderConversationPort orderConversations(ConversationEligibilityService conversations) {
-        return conversations::hasPriorConversation;
-    }
-    @Bean OrderClosePort closeOrders(OrderModuleCollaborationService orders) { return orders::closePendingForOffShelf; }
-    @Bean OrderQueryPort relatedOrders(OrderModuleCollaborationService orders) { return orders::hasRelatedOrder; }
-    @Bean OrderPort reviewOrders(OrderModuleCollaborationService orders) {
+    @Bean OrderPort reviewOrders(ObjectProvider<OrderModuleCollaborationService> orders,
+                                ObjectProvider<CompletedOrderQueryPort> completedOrders) {
         return new OrderPort() {
             public OrderSnapshot lock(long id) {
-                var o=orders.findOrderFactForUpdate(id).orElseThrow(()->new BusinessException(404,"ORDER_NOT_FOUND","订单不存在"));
+                var service=orders.getIfAvailable();
+                if (service==null) throw new BusinessException(503,"ORDER_ADAPTER_REQUIRED","请先启用 M04 订单服务");
+                var o=service.findOrderFactForUpdate(id).orElseThrow(()->new BusinessException(404,"ORDER_NOT_FOUND","订单不存在"));
                 return new OrderSnapshot(o.orderId(),o.itemId(),o.buyerId(),o.sellerId(),o.status().getValue(),o.completedAt());
             }
             public java.util.List<Long> overdueIds(java.time.LocalDateTime cutoff,long after,int limit) {
-                return orders.findCompletedBefore(cutoff,after,limit);
+                var query=completedOrders.getIfAvailable();
+                if (query==null) throw new BusinessException(503,"ORDER_SCAN_ADAPTER_REQUIRED","C 尚未提供已完成订单扫描接口，请保持自动好评任务关闭");
+                return query.findCompletedBefore(cutoff,after,limit);
             }
         };
     }

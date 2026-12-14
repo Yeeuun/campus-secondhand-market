@@ -1,7 +1,7 @@
 package com.campusmarket.m07report.repository;
 
-import com.campusmarket.common.BusinessException;
-import com.campusmarket.common.Page;
+import com.campusmarket.integration.abcd.support.BusinessException;
+import com.campusmarket.integration.abcd.support.Page;
 import com.campusmarket.m07report.entity.Report;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;

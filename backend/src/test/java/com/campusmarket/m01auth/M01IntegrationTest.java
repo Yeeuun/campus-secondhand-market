@@ -1,5 +1,6 @@
 package com.campusmarket.m01auth;
 
+import com.campusmarket.common.UploadRoot;
 import com.campusmarket.m01auth.config.*;
 import com.campusmarket.m01auth.mail.*;
 import com.campusmarket.m01auth.service.*;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.*;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.context.annotation.*;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.*;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,6 +26,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.*;
+import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -65,6 +68,10 @@ class M01IntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired SessionRegistry registry;
+    @Autowired UploadRoot uploadRoot;
+    @Autowired AvatarService avatars;
+    @Autowired jakarta.servlet.MultipartConfigElement multipartConfig;
+    @Autowired ApplicationContext applicationContext;
     final String email="20260001@mail.szpu.edu.cn";
     @BeforeEach void reset() {
         jdbc.update("DELETE FROM email_verification_code"); jdbc.update("DELETE FROM `user`");
@@ -162,12 +169,14 @@ class M01IntegrationTest {
         long id=jdbc.queryForObject("SELECT id FROM `user`",Long.class);
         mvc.perform(get("/api/v1/users/"+id+"/profile").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.user.nickname").value("新昵称")).andExpect(jsonPath("$.data.user.email").doesNotExist())
-                .andExpect(jsonPath("$.data.user.role").doesNotExist()).andExpect(jsonPath("$.data.onSale.status").value("AVAILABLE"));
+                .andExpect(jsonPath("$.data.user.role").doesNotExist()).andExpect(jsonPath("$.data.onSale.status").value("NOT_INTEGRATED"));
     }
     @Test void avatarUploadOwnershipAndStaticRead() throws Exception {
         MockHttpSession session=loggedIn();
         ByteArrayOutputStream data=new ByteArrayOutputStream(); ImageIO.write(new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB),"png",data);
         var file=new MockMultipartFile("file","avatar.png","image/png",data.toByteArray());
+        mvc.perform(multipart("/api/v1/uploads").file(file).param("usage","avatar").session(session))
+                .andExpect(status().isForbidden());
         String body=mvc.perform(multipart("/api/v1/uploads").file(file).param("usage","avatar").session(session).with(csrf()))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String url=json.readTree(body).at("/data/url").asText();
@@ -175,11 +184,39 @@ class M01IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.avatarUrl").value(url));
         mvc.perform(get(url).session(session)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
         mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        for(String usage:List.of("item","review")) {
+            String otherBody=mvc.perform(multipart("/api/v1/uploads").file(file).param("usage",usage).session(session).with(csrf()))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.data.usage").value(usage))
+                    .andReturn().getResponse().getContentAsString();
+            String otherUrl=json.readTree(otherBody).at("/data/url").asText();
+            assertThat(otherUrl).startsWith("/uploads/");
+            assertThat(java.nio.file.Files.isRegularFile(uploadRoot.path().resolve(otherUrl.substring("/uploads/".length())))).isTrue();
+            mvc.perform(get(otherUrl).session(session)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+            mvc.perform(get(otherUrl)).andExpect(status().isUnauthorized());
+        }
+        var tooLargeItem=new MockMultipartFile("file","large.png","image/png",new byte[5*1024*1024+1]);
+        mvc.perform(multipart("/api/v1/uploads").file(tooLargeItem).param("usage","item").session(session).with(csrf()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_IMAGE"));
+        var tooLargeAvatar=new MockMultipartFile("file","large.png","image/png",new byte[(int)AvatarService.MAX_BYTES+1]);
+        mvc.perform(multipart("/api/v1/uploads").file(tooLargeAvatar).param("usage","avatar").session(session).with(csrf()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         mvc.perform(patch("/api/v1/users/me").session(session).with(csrf()).contentType("application/json").content("{\"avatarUrl\":\"/uploads/avatars/999/no.png\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(multipart("/api/v1/uploads").file(new MockMultipartFile("file","x.png","image/png",new byte[]{1,2,3})).param("usage","avatar").session(session).with(csrf()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_IMAGE"));
-        mvc.perform(multipart("/api/v1/uploads").file(file).param("usage","item").session(session).with(csrf())).andExpect(status().isCreated());
+    }
+    @Test void uploadWritersAndSingleProtectedHandlerShareRootAndLimits() {
+        assertThat(avatars.root()).isEqualTo(uploadRoot.path());
+        assertThat(multipartConfig.getMaxFileSize()).isEqualTo(5L*1024*1024);
+        assertThat(multipartConfig.getMaxRequestSize()).isEqualTo(60L*1024*1024);
+        long uploadMappings=applicationContext.getBeansOfType(SimpleUrlHandlerMapping.class).values().stream()
+                .flatMap(mapping -> mapping.getUrlMap().keySet().stream())
+                .filter("/uploads/**"::equals).count();
+        assertThat(uploadMappings).isEqualTo(1);
+        long uploadControllers=applicationContext.getBeansOfType(org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping.class)
+                .values().stream().flatMap(mapping -> mapping.getHandlerMethods().keySet().stream())
+                .filter(info -> info.getPatternValues().contains("/api/v1/uploads")).count();
+        assertThat(uploadControllers).isEqualTo(1);
     }
     @Test void banExpiresAllSessionsAndBlocksLogin() throws Exception {
         MockHttpSession first=loggedIn(); long id=jdbc.queryForObject("SELECT id FROM `user`",Long.class);

@@ -24,6 +24,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -49,6 +51,10 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<OrderClosePort> orderClose;
     private final ObjectProvider<ConversationPort> conversation;
     private final ObjectProvider<ConversationAccessPort> conversationAccess;
+    private final ObjectProvider<AccountStatusPort> accountStatus;
+    private final ObjectProvider<PendingTradeQueryPort> pendingTradeQuery;
+    /** 独立测试模式：没有 M01 账号服务，允许账号状态查询降级为「有效」。 */
+    private final boolean standaloneMode;
 
     public ItemService(ItemRepository itemRepository,
                        ItemImageRepository itemImageRepository,
@@ -59,7 +65,10 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<OrderQueryPort> orderQuery,
                        ObjectProvider<OrderClosePort> orderClose,
                        ObjectProvider<ConversationPort> conversation,
-                       ObjectProvider<ConversationAccessPort> conversationAccess) {
+                       ObjectProvider<ConversationAccessPort> conversationAccess,
+                       ObjectProvider<AccountStatusPort> accountStatus,
+                       ObjectProvider<PendingTradeQueryPort> pendingTradeQuery,
+                       org.springframework.core.env.Environment environment) {
         this.itemRepository = itemRepository;
         this.itemImageRepository = itemImageRepository;
         this.categoryQuery = categoryQuery;
@@ -70,6 +79,10 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.orderClose = orderClose;
         this.conversation = conversation;
         this.conversationAccess = conversationAccess;
+        this.accountStatus = accountStatus;
+        this.pendingTradeQuery = pendingTradeQuery;
+        this.standaloneMode = java.util.Arrays.asList(environment.getActiveProfiles())
+                .contains("m02-standalone");
     }
 
     // ---------------- M02 发布与三态管理 ----------------
@@ -181,22 +194,66 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     @Transactional
     @Override
     public int forceOffShelfBySeller(Long sellerId, Long adminId, String reason) {
+        // 锁顺序约定：商品 → 订单 → 用户 → 会话 → 消息，多行锁按 ID 升序获取。
+        // V1.4 4.4.4：在售商品 + 待交易中的已售商品；已完成交易的已售商品不在范围内
+        Set<Long> targets = new TreeSet<>(itemRepository.findOnSaleIdsBySeller(sellerId));
+        for (Long itemId : pendingTradeItemIds(sellerId)) {
+            targets.add(itemId);
+        }
         int count = 0;
-        for (Long itemId : itemRepository.findOnSaleIdsBySeller(sellerId)) {
-            doForceOffShelf(itemId, reason);
-            count++;
+        for (Long itemId : targets) {
+            // 每件商品重新加锁校验，避免与订单状态变更并发
+            if (forceOffShelfIfPresent(itemId, reason)) {
+                count++;
+            }
         }
         return count;
     }
 
+    /**
+     * 待交易商品候选范围。正式集成模式下，候选查询缺失或异常必须阻止本次封禁处置并传播异常，
+     * 由上层事务回滚——降级为「只下架在售」会遗漏待交易中的已售商品，属于处置不完整。
+     * 独立开发模式（m02-standalone）没有订单服务，允许降级以便本地验证。
+     */
+    private List<Long> pendingTradeItemIds(Long sellerId) {
+        PendingTradeQueryPort port = pendingTradeQuery.getIfAvailable();
+        if (port == null) {
+            if (standaloneMode) {
+                log.warn("独立模式未提供 PendingTradeQueryPort，本次只下架在售商品: sellerId={}", sellerId);
+                return Collections.emptyList();
+            }
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "待交易商品查询服务不可用，无法完成封禁下架");
+        }
+        try {
+            List<Long> pending = port.findPendingTradeItemIds(sellerId);
+            return pending == null ? Collections.emptyList() : pending;
+        } catch (RuntimeException exception) {
+            if (standaloneMode) {
+                log.warn("独立模式查询待交易商品失败，本次只下架在售商品: sellerId={}", sellerId, exception);
+                return Collections.emptyList();
+            }
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "待交易商品查询失败，无法完成封禁下架");
+        }
+    }
+
     private void doForceOffShelf(Long itemId, String reason) {
+        if (!forceOffShelfIfPresent(itemId, reason)) {
+            throw new BizException(ErrorCode.ITEM_NOT_FOUND, "商品不存在");
+        }
+    }
+
+    /** 加锁后强制下架；商品不存在返回 false，供批量场景跳过已被处理的记录。 */
+    private boolean forceOffShelfIfPresent(Long itemId, String reason) {
         Item item = itemRepository.findByIdForUpdate(itemId);
         if (item == null) {
-            throw new BizException(ErrorCode.ITEM_NOT_FOUND, "商品不存在");
+            return false;
         }
         itemRepository.updateStatus(itemId, ItemStatus.OFF_SHELF, ItemStatus.SOURCE_ADMIN,
                 truncate(reason), ItemStatus.AUDIT_REJECTED);
         notifyDownstream(itemId);
+        return true;
     }
 
     // ---------------- M03 检索与详情 ----------------
@@ -320,7 +377,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             return null;
         }
         // 只负责加锁并返回状态，是否允许交易由 C 在同一事务内复核
-        return new ItemSnapshot(item.id(), item.sellerId(), item.title(), item.price(), item.status());
+        return new ItemSnapshot(item.id(), item.sellerId(), item.title(), item.price(), item.status(),
+                itemImageRepository.findCoverUrl(itemId));
     }
 
     @Override
@@ -331,19 +389,91 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     }
 
     @Override
-    public void restoreOnSaleIfSold(Long itemId) {
+    public RestoreOutcome restoreOnSaleIfSold(Long itemId) {
         Item item = itemRepository.findById(itemId);
-        if (item == null || ItemStatus.ON_SALE.equals(item.status())) {
-            return;
+        if (item == null) {
+            return RestoreOutcome.KEPT_UNAVAILABLE;
+        }
+        if (ItemStatus.ON_SALE.equals(item.status())) {
+            return RestoreOutcome.RESTORED_ON_SALE;
         }
         // BR-P1-04-02：管理员强制下架的商品，订单取消后仍保持下架
         if (ItemStatus.SOURCE_ADMIN.equals(item.offShelfSource())) {
-            return;
+            return RestoreOutcome.KEPT_UNAVAILABLE;
         }
-        if (ItemStatus.SOLD.equals(item.status())
-                && itemRepository.updateStatusOnly(itemId, ItemStatus.ON_SALE) == 0) {
+        if (!ItemStatus.SOLD.equals(item.status())) {
+            return RestoreOutcome.KEPT_UNAVAILABLE;
+        }
+        // 审核驳回的商品不得恢复；pending 按先发后审规则允许在售
+        if (ItemStatus.AUDIT_REJECTED.equals(item.auditStatus())) {
+            blockRestore(item, ItemStatus.SOURCE_SELLER, "商品审核未通过，请修改后重新发布");
+            return RestoreOutcome.KEPT_UNAVAILABLE;
+        }
+        SellerState state = sellerState(item.sellerId());
+        if (state == SellerState.INACTIVE) {
+            blockRestore(item, ItemStatus.SOURCE_ADMIN, "卖家账号已停用");
+            return RestoreOutcome.KEPT_UNAVAILABLE;
+        }
+        if (state == SellerState.UNKNOWN) {
+            // 正式环境不静默降级：抛 503 让调用方事务回滚后重试
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "无法校验卖家账号状态，请稍后重试");
+        }
+        if (!isRestorable(item)) {
+            blockRestore(item, ItemStatus.SOURCE_SELLER, "商品信息不完整，请补充后重新上架");
+            return RestoreOutcome.KEPT_UNAVAILABLE;
+        }
+        if (itemRepository.updateStatusOnly(itemId, ItemStatus.ON_SALE) == 0) {
             throw new BizException(ErrorCode.ITEM_STATE_CONFLICT, "商品恢复在售失败，请刷新后重试");
         }
+        return RestoreOutcome.RESTORED_ON_SALE;
+    }
+
+    /** 卖家账号状态：确认有效、确认停用、无法确认。 */
+    private enum SellerState { ACTIVE, INACTIVE, UNKNOWN }
+
+    /**
+     * 正式环境 fail-closed：账号服务缺失或异常一律返回 UNKNOWN，不把商品恢复在售。
+     * 独立测试模式（m02-standalone）没有 M01 账号服务，按有效处理以便本地验证订单取消流程。
+     */
+    private SellerState sellerState(Long sellerId) {
+        AccountStatusPort port = accountStatus.getIfAvailable();
+        if (port == null) {
+            if (standaloneMode) {
+                log.debug("独立模式未提供 AccountStatusPort，按账号有效处理: sellerId={}", sellerId);
+                return SellerState.ACTIVE;
+            }
+            log.error("缺少 AccountStatusPort，无法校验卖家账号状态，暂不恢复在售: sellerId={}", sellerId);
+            return SellerState.UNKNOWN;
+        }
+        try {
+            return port.isActive(sellerId) ? SellerState.ACTIVE : SellerState.INACTIVE;
+        } catch (RuntimeException exception) {
+            if (standaloneMode) {
+                log.warn("独立模式查询卖家账号状态失败，按账号有效处理: sellerId={}", sellerId, exception);
+                return SellerState.ACTIVE;
+            }
+            log.error("查询卖家账号状态失败，暂不恢复在售: sellerId={}", sellerId, exception);
+            return SellerState.UNKNOWN;
+        }
+    }
+
+    /** 价格、标题与图片仍在，才允许恢复在售。 */
+    private boolean isRestorable(Item item) {
+        if (item.title() == null || item.title().isBlank()
+                || item.price() == null || item.price().signum() <= 0) {
+            return false;
+        }
+        return !itemImageRepository.findUrlsByItemId(item.id()).isEmpty();
+    }
+
+    /**
+     * 恢复受阻时转下架。这里只改商品状态，不回调订单关闭与会话服务：
+     * 本方法由 C 在取消订单事务内调用，再反向回调 C 会形成循环调用，
+     * 会话只读与订单关闭由 C 在取消流程内处理。
+     */
+    private void blockRestore(Item item, String source, String reason) {
+        itemRepository.updateStatus(item.id(), ItemStatus.OFF_SHELF, source, reason, item.auditStatus());
+        log.info("商品恢复在售受阻并转下架: itemId={}, source={}, reason={}", item.id(), source, reason);
     }
 
     @Override

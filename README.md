@@ -1,8 +1,8 @@
 # 校园二手交易平台
 
-Vue 3 + Spring Boot 单体应用 + MySQL。当前 `codex/integration-abcd` 合入 D 的 `lzy` 与 `team/integration/abc`，接通 M01–M07 的 Java 服务和前端入口。详细范围、验证结果及数据库准备见 [ABCD 整合说明](docs/INTEGRATION_ABCD.md)。
+Vue 3 + Spring Boot 单体应用 + MySQL。`integration/ab` 第一阶段以 A V1.3 为认证基础合入 B M02/M03 工程；公共工程整合与编译检查不等于真实 A/B 业务联调验收。
 
-新建联调库使用 `database/migrations/drafts/` 的 V001–V009；这些是待团队冻结的整合草案。已有库需按现状另做增量迁移，不能重放建表脚本。应用不自动执行 SQL。
+M01/M05 与 M02/M03 页面和 Java 边界的第一阶段接入记录见 [A/B 集成说明](docs/INTEGRATION_AB.md)。V001 编号冲突、数据库迁移及真实 A/B/C/D/E 联调仍待协调和验证；本轮未执行 SQL。
 
 ## 环境要求
 
@@ -86,17 +86,3 @@ Linux 不使用 Windows DPAPI 脚本。用部署平台环境变量或仅运行�
 - 不要把会清空测试数据的旧 H2 测试改指真实库。普通回归不会主动发送邮件。
 
 M01 独立登录／资料／头像／MySQL／SMTP 收件闭环已验收。integration/ab 中 A/B Java 适配已接入；真实 MySQL A/B 验收、C 订单、D 评价及 E 分类／管理仍未完成。共享上传统一处理 avatar/item/review，范围和限制见 [A/B 集成说明](docs/INTEGRATION_AB.md)。
-
-## ABCD 整合验证与演示
-
-```powershell
-./scripts/maven.ps1 -MavenArgs @('-f','backend/pom.xml','test')
-cd frontend
-npm ci
-npm test
-npm run build
-```
-
-正式前端从 `/` 进入，商品、订单、消息及个人主页共用 A 的登录态。订单卡片提供评价和举报，商品详情及用户主页提供举报。后端需要数据库迁移和 `M01_VERIFICATION_SECRET`，邮件仍按上文配置。
-
-保留的 D 独立演示：运行 `./scripts/start-demo.ps1`，另开终端进入 frontend 执行 `npm run dev`，访问 `http://127.0.0.1:5173/demo.html`。此演示使用 H2 夹具和独立 Session，不用于证明真实 ABCD 全流程验收。

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ensureCsrf, sendCode } from '../api/m01/index.js'
 import { session, clearNotice, signIn } from '../state/session.js'
@@ -20,6 +20,7 @@ const error = ref('')
 const success = ref('')
 const emailTouched = ref(false)
 const codeTouched = ref(false)
+const emailInput = ref(null)
 const now = ref(Date.now())
 const DevMailboxHelp = import.meta.env.DEV ? defineAsyncComponent(() => import('../components/DevMailboxHelp.vue')) : null
 const domains = (import.meta.env.VITE_CAMPUS_EMAIL_DOMAINS || 'mail.szpu.edu.cn').split(',').map(item => item.trim().toLowerCase())
@@ -75,15 +76,16 @@ async function submit() {
 
 onMounted(() => {
   initialize()
+  nextTick(() => emailInput.value?.focus())
   timer = setInterval(() => { now.value = Date.now() }, 1000)
 })
 onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-  <main class="login-page">
+  <main class="login-page" @keydown.esc.prevent.stop>
     <div class="intro"><span class="eyebrow">YOUR CAMPUS, CONNECTED</span><p>校园里的好物，从一次信任开始。</p></div>
-    <section class="login-card" aria-labelledby="login-title">
+    <section class="login-card" role="dialog" aria-modal="true" aria-labelledby="login-title">
       <div class="card-banner">
         <div class="banner-top"><span class="verified"><AppIcon name="shield" :size="13" /> Campus Verified</span><span>仅限本校师生</span></div>
         <h1 id="login-title">登录校园集市</h1>
@@ -96,7 +98,7 @@ onUnmounted(() => clearInterval(timer))
         <StatusMessage v-if="success" kind="success">{{ success }}</StatusMessage>
         <div class="field">
           <label for="login-email">校园邮箱</label>
-          <div class="email-input"><AppIcon name="mail" :size="18" /><input id="login-email" v-model="email" class="m01-input" type="email" autocomplete="email" maxlength="254" placeholder="学号@mail.szpu.edu.cn" :disabled="busy" :aria-invalid="emailTouched && !!emailIssue" aria-describedby="email-help email-error" @blur="emailTouched = true" /></div>
+          <div class="email-input"><AppIcon name="mail" :size="18" /><input id="login-email" ref="emailInput" v-model="email" class="m01-input" type="email" autocomplete="email" maxlength="254" placeholder="学号@mail.szpu.edu.cn" :disabled="busy" :aria-invalid="emailTouched && !!emailIssue" aria-describedby="email-help email-error" @blur="emailTouched = true" /></div>
           <p id="email-help" class="helper">使用学校分配的校园邮箱完成身份验证。</p>
           <p v-if="emailTouched && emailIssue" id="email-error" class="field-error">{{ emailIssue }}</p>
         </div>
@@ -125,10 +127,10 @@ onUnmounted(() => clearInterval(timer))
 </template>
 
 <style scoped>
-.login-page { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 44px 20px 20px; background: radial-gradient(ellipse at 25% 35%, #e9edff9c, transparent 55%), radial-gradient(ellipse at 80% 80%, #ddf6fa7a, transparent 50%); }
+.login-page { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; padding: 44px 20px 20px; background: radial-gradient(ellipse at 25% 35%, #5f6a9ab8, transparent 55%), #17243ccc; backdrop-filter: blur(6px); }
 .intro { text-align: center; margin-bottom: 26px; }
-.eyebrow { color: #657398; font-size: 10px; letter-spacing: .22em; font-weight: 600; }
-.intro p { margin: 10px 0 0; color: #43516b; font-size: 16px; letter-spacing: .06em; }
+.eyebrow { color: #dce6ff; font-size: 10px; letter-spacing: .22em; font-weight: 600; }
+.intro p { margin: 10px 0 0; color: white; font-size: 16px; letter-spacing: .06em; }
 .login-card { width: 100%; max-width: 452px; border: 1px solid #e8edf5; background: white; border-radius: 26px; overflow: hidden; box-shadow: 0 18px 55px #344c8c0f, 0 3px 12px #344c8c05; }
 .card-banner { position: relative; overflow: hidden; background: linear-gradient(112deg,#4f46e5 0%,#2563eb 58%,#06b6d4 110%); color: white; padding: 26px 30px 28px; }
 .banner-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: #e0edff; }
@@ -149,8 +151,9 @@ onUnmounted(() => clearInterval(timer))
 .send-button:hover:not(:disabled) { background: #e0e7ff; }
 .send-button:disabled { color: #64748b; background: #f1f4f8; border-color: #e7ebf1; }
 .login-button { margin-top: 3px; min-height: 49px !important; width: 100%; }
+.login-button:hover:not(:disabled) { background: linear-gradient(100deg, #4338ca, #1d4ed8); }
 .signup-note { text-align: center; color: #64748b; line-height: 1.8; font-size: 11px; margin: -2px 0 0; }
-.secure-note { color: #64748b; font-size: 11px; display: flex; align-items: center; gap: 6px; margin: 24px 0 0; }
+.secure-note { color: #e1e9ff; font-size: 11px; display: flex; align-items: center; gap: 6px; margin: 24px 0 0; }
 .retry-button { border: 0; background: none; color: #4338ca; font-size: 13px; text-decoration: underline; padding: 8px; }
 @media (max-width: 480px) { .login-page { padding: 28px 16px 12px; } .intro { margin-bottom: 22px; } .intro p { font-size: 14px; } .card-banner { padding: 23px 24px; } .card-banner h1 { font-size: 24px; } .login-form { padding: 26px 22px; gap: 19px; } .send-button { flex-basis: 108px; } }
 @media (max-width: 360px) { .login-form { padding: 24px 18px; } .send-button { flex-basis: 100px; font-size: 11px; } .code-row { gap: 7px; } .card-banner { padding: 22px 20px; } }

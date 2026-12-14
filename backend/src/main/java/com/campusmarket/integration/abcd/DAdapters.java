@@ -1,34 +1,20 @@
 package com.campusmarket.integration.abcd;
 
-import com.campusmarket.common.BusinessException;
-import com.campusmarket.common.security.ActorPort;
+import com.campusmarket.integration.abcd.support.BusinessException;
+import com.campusmarket.integration.abcd.support.ActorPort;
 import com.campusmarket.m01auth.service.*;
 import com.campusmarket.m02item.service.ItemQueryPort;
 import com.campusmarket.m02item.service.ReviewQueryPort;
 import com.campusmarket.m06review.repository.JdbcReviewRepository;
 import com.campusmarket.m06review.service.*;
 import com.campusmarket.m07report.service.TargetPort;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.web.csrf.CsrfToken;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 
 @Configuration
 public class DAdapters {
     @Bean ActorPort teamActor(CurrentUserService current) {
-        return new ActorPort() {
-            public long requireUser(HttpServletRequest request) { return current.requireCurrentUserId(); }
-            public void requireCsrf(HttpServletRequest request) {
-                Object raw=request.getAttribute(CsrfToken.class.getName());
-                if (!(raw instanceof CsrfToken token) || request.getHeader(token.getHeaderName())==null
-                        || !MessageDigest.isEqual(token.getToken().getBytes(StandardCharsets.UTF_8),
-                        request.getHeader(token.getHeaderName()).getBytes(StandardCharsets.UTF_8))) {
-                    throw new BusinessException(403,"CSRF_INVALID","请刷新页面凭据后重试");
-                }
-            }
-        };
+        return request->current.requireCurrentUserId();
     }
     @Bean ImagePort teamImages(UploadRecords uploads) { return uploads::requireOwnedReviewImages; }
     @Bean ReviewQueryPort itemReviews(JdbcReviewRepository reviews, UserDirectoryService users) {
@@ -38,11 +24,17 @@ public class DAdapters {
         }).toList();
     }
     @Bean ProfileQueries.Reviews profileReviews(JdbcReviewRepository reviews, UserDirectoryService users) {
-        return userId->new ProfileQueries.Section("AVAILABLE",reviews.list(null,userId,50,0).items().stream().map(r->{
+        return userId->{
+            try { return new ProfileQueries.Section("AVAILABLE",reviews.list(null,userId,50,0).items().stream().map(r->{
             var author=users.find(r.fromUserId());
             return new PublicReview(r.id(),author==null?"":author.nickname(),r.level(),
                     r.isAutoGood() && (r.content()==null || r.content().isBlank())?"默认好评":r.content(),r.createdAt());
-        }).toList());
+            }).toList()); }
+            catch (org.springframework.dao.DataAccessException failure) {
+                org.slf4j.LoggerFactory.getLogger(DAdapters.class).warn("评价区暂不可用，请检查 D 模块迁移",failure);
+                return ProfileQueries.Section.disconnected();
+            }
+        };
     }
     public record PublicReview(long id,String reviewerNickname,String rating,String content,java.time.LocalDateTime createdAt) { }
     @Bean TargetPort teamTargets(ItemQueryPort items, UserDirectoryService users, OrderPort orders) {

@@ -1,4 +1,5 @@
--- A-owned metadata for item/review uploads. Existing files have no inferred owner.
+-- D integration metadata for review uploads; A/B code stays unchanged. Ownership must be reviewed with A.
+-- Existing files have no inferred owner; no cross-module foreign keys are added.
 CREATE TABLE upload_record (
  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
  owner_id BIGINT NOT NULL,

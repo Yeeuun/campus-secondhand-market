@@ -1,8 +1,8 @@
 package com.campusmarket.m07report.service;
 
-import com.campusmarket.common.BusinessException;
-import com.campusmarket.common.Validation;
-import com.campusmarket.common.Page;
+import com.campusmarket.integration.abcd.support.BusinessException;
+import com.campusmarket.integration.abcd.support.Validation;
+import com.campusmarket.integration.abcd.support.Page;
 import com.campusmarket.m07report.entity.Report;
 import com.campusmarket.m07report.dto.ReportInput;
 
@@ -18,7 +18,7 @@ public class ReportService implements ReportQueue {
     private final JdbcReportRepository repository;
     private final TargetPort targets;
     private final Clock clock;
-    public ReportService(JdbcReportRepository repository,TargetPort targets,Clock clock) {this.repository=repository;this.targets=targets;this.clock=clock;}
+    public ReportService(JdbcReportRepository repository,TargetPort targets,Clock clock) {this.repository=repository;this.targets=targets;this.clock=clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));}
     @Transactional
     public Report submit(long actor,ReportInput input) {
         long target=Validation.id(input.targetId());

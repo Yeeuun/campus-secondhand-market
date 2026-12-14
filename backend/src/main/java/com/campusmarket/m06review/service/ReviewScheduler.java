@@ -10,7 +10,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 @Component
-@ConditionalOnProperty(name="d.scheduler.enabled",havingValue="true",matchIfMissing=true)
+@ConditionalOnProperty(name="d.scheduler.enabled",havingValue="true")
 public class ReviewScheduler {
     private static final Logger log=LoggerFactory.getLogger(ReviewScheduler.class);
     private final OrderPort orders;
@@ -19,7 +19,7 @@ public class ReviewScheduler {
     private final int batch;
     public ReviewScheduler(OrderPort orders,ReviewService reviews,Clock clock,@Value("${d.scheduler.batch-size:100}") int batch) {
         if(batch<1 || batch>1000) throw new IllegalArgumentException("scheduler batch-size must be 1..1000");
-        this.orders=orders;this.reviews=reviews;this.clock=clock;this.batch=batch;
+        this.orders=orders;this.reviews=reviews;this.clock=clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));this.batch=batch;
     }
     @Scheduled(fixedDelayString="${d.scheduler.delay-ms:60000}")
     public void runOnce() {

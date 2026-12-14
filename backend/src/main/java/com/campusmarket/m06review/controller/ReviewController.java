@@ -1,12 +1,12 @@
 package com.campusmarket.m06review.controller;
 
 import com.campusmarket.common.ApiResponse;
-import com.campusmarket.common.Page;
+import com.campusmarket.integration.abcd.support.Page;
 import com.campusmarket.m06review.entity.Review;
 import com.campusmarket.m06review.dto.ReviewInput;
 import com.campusmarket.m06review.dto.Eligibility;
 import com.campusmarket.m06review.service.ReviewService;
-import com.campusmarket.common.security.ActorPort;
+import com.campusmarket.integration.abcd.support.ActorPort;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;

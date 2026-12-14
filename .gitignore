@@ -24,12 +24,3 @@ database/backups/
 .DS_Store
 Thumbs.db
 *.iml
-
-.runtime/
-.tools/
-frontend/test-results/
-frontend/playwright-report/
-
-.research/
-deliverables/
-*.log

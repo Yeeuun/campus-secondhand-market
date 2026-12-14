@@ -16,14 +16,12 @@ import org.springframework.context.annotation.Profile;
 public class UploadController {
     private final AvatarService avatars;
     private final CurrentUserService current;
-    private final UploadRecords records;
     private final ObjectProvider<UploadStorage> otherUploads;
-    public UploadController(AvatarService avatars,CurrentUserService current,ObjectProvider<UploadStorage> otherUploads,UploadRecords records) {
-        this.avatars=avatars; this.current=current; this.otherUploads=otherUploads; this.records=records;
+    public UploadController(AvatarService avatars,CurrentUserService current,ObjectProvider<UploadStorage> otherUploads) {
+        this.avatars=avatars; this.current=current; this.otherUploads=otherUploads;
     }
     @PostMapping(consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<Map<String,String>>> upload(@RequestPart MultipartFile file,@RequestParam String usage) {
-        long owner=current.requireCurrentUserId();
         String url;
         if ("avatar".equals(usage)) {
             url=avatars.upload(current.requireCurrentUserId(),file,usage);
@@ -31,7 +29,6 @@ public class UploadController {
             UploadStorage storage=otherUploads.getIfAvailable();
             if (storage==null) throw new M01Exception(503,"UPLOAD_UNAVAILABLE","对应图片上传服务尚未接入");
             url=storage.store(file,usage);
-            records.record(owner,usage,url);
         } else {
             throw M01Exception.invalid("usage 仅支持 avatar / item / review");
         }

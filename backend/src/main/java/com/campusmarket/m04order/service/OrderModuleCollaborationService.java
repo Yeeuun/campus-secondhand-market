@@ -17,10 +17,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 @ConditionalOnProperty(prefix = "m04.order", name = "enabled", havingValue = "true")
 public class OrderModuleCollaborationService {
-    public boolean hasRelatedOrder(long itemId,long userId) { return orders.hasRelatedOrder(itemId,userId); }
-    public List<Long> findCompletedBefore(LocalDateTime cutoff,long after,int limit) {
-        return orders.findCompletedBefore(cutoff,after,limit);
-    }
     private final TradeOrderRepository orders;
     private final OrderLockingService locking;
     private final OrderItemPort items;
@@ -119,6 +115,12 @@ public class OrderModuleCollaborationService {
             throw new IllegalArgumentException("sellerId must be positive");
         }
         return orders.findPendingTradeItemIds(sellerId);
+    }
+
+    /** Boolean participation fact only; B decides item visibility. */
+    public boolean hasRelatedOrder(long itemId, long userId) {
+        if (itemId < 1 || userId < 1) throw new IllegalArgumentException("IDs must be positive");
+        return orders.hasRelatedOrder(itemId, userId);
     }
 
     private static OrderFact fact(TradeOrder order) {

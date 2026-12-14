@@ -16,5 +16,3 @@ onSessionInvalid(({ silent }) => {
 })
 
 createApp(App).use(router).use(ElButton).use(ElDialog).use(ElPagination).use(ElSkeleton).mount('#app')
-
-import './d-styles.css'

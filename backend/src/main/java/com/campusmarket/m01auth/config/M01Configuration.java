@@ -16,7 +16,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 @Configuration
 @EnableConfigurationProperties({M01Properties.class, SmtpProperties.class})
 public class M01Configuration {
-    @Bean public Clock m01Clock() { return Clock.system(java.time.ZoneId.of("Asia/Shanghai")); }
+    @Bean public Clock m01Clock() { return Clock.systemUTC(); }
     @Bean public SecureRandom m01Random() { return new SecureRandom(); }
     @Bean public CampusEmailPolicy campusEmailPolicy(M01Properties properties) {
         if (properties.verificationSecret() == null || properties.verificationSecret().getBytes(StandardCharsets.UTF_8).length < 32) {

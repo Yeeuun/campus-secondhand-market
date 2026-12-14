@@ -1,6 +1,4 @@
 <template>
-  <RouterLink class="d-report-link" :to="{ path: '/reports/new', query: { targetType: 'item', targetId: $route.params.id } }">举报该商品</RouterLink>
-
   <div class="b-page">
     <button class="b-back" @click="router.back()">← 返回</button>
 
