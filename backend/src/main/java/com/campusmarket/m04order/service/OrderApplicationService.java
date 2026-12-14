@@ -53,6 +53,10 @@ public class OrderApplicationService {
         if (!"on_sale".equals(item.status())) {
             throw new OrderConflictException("Item is not on sale");
         }
+        if (item.title() == null || item.title().isBlank() || item.price() == null
+                || item.cover() == null || item.cover().isBlank()) {
+            throw new OrderConflictException("Item snapshot is incomplete");
+        }
         OrderAppointmentRules.validateForCreation(request.appointTime(), request.appointPlace(), now());
         if (orders.hasPendingForUpdate(item.itemId(), buyerId)) {
             throw new DuplicatePendingException();
