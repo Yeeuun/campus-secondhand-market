@@ -11,7 +11,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 public class ImageConfiguration {
     @Bean @ConditionalOnMissingBean(ImagePort.class)
     ImagePort imagePort(org.springframework.core.env.Environment env,org.springframework.jdbc.core.JdbcTemplate jdbc) {
-        boolean demo=env.acceptsProfiles(org.springframework.core.env.Profiles.of("demo","test"));
+        boolean demo=env.acceptsProfiles(org.springframework.core.env.Profiles.of("demo","d-test"));
         return (owner,urls)-> {
             if(!demo) throw new BusinessException(503,"UPLOAD_ADAPTER_REQUIRED","尚未接入共享上传凭据校验，请联系开发人员");
             for(String url:urls) if(jdbc.queryForObject("SELECT COUNT(*) FROM demo_upload WHERE url=? AND owner_id=? AND `usage`='review'",Integer.class,url,owner)!=1)

@@ -1,12 +1,22 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:dtests;MODE=MySQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
+    url: jdbc:h2:mem:m01;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
     username: sa
-    password: ""
+    password:
+    driver-class-name: org.h2.Driver
   sql:
     init:
       mode: always
-      schema-locations: classpath:demo/schema.sql
-d:
-  scheduler:
+      schema-locations: classpath:abcd-test-schema.sql
+m01:
+  smtp:
+    enabled: false
+  code-source-limit: 10000
+  verification-secret: unit-test-only-key-not-a-production-secret-123456
+  mock-mail-enabled: true
+  mock-mailbox-dir: ./target/test-mailbox
+  upload-dir: ./target/test-uploads
+
+m04:
+  order:
     enabled: false

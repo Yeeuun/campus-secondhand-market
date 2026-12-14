@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(classes=com.campusmarket.CampusMarketApplication.class) @AutoConfigureMockMvc @ActiveProfiles("test")
+@SpringBootTest(classes=com.campusmarket.CampusMarketApplication.class) @AutoConfigureMockMvc @ActiveProfiles("d-test")
 @ContextConfiguration(classes=BoundaryTest.FixedTime.class)
 class BoundaryTest extends DContractTest {
     @TestConfiguration static class FixedTime {

@@ -1,0 +1,23 @@
+<script setup>
+defineProps({ name: { type: String, required: true }, size: { type: [Number, String], default: 20 } })
+const paths = {
+  mail: 'M4 5h16v14H4z M4 6l8 6 8-6',
+  shield: 'M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6z M8 12l3 3 5-6',
+  arrow: 'M4 12h15 M13 6l6 6-6 6',
+  user: 'M20 21v-2a7 7 0 0 0-14 0v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
+  upload: 'M12 16V3 M7 8l5-5 5 5 M4 15v6h16v-6',
+  logout: 'M9 4H4v16h5 M10 12h11 M16 7l5 5-5 5',
+  check: 'M5 12l4 4L19 6',
+  globe: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M3 12h18 M12 3c5 5 5 13 0 18-5-5-5-13 0-18',
+  book: 'M12 6C9 3 5 3 3 4v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-2-1-6-1-9 2z M12 6v15',
+  refresh: 'M20 7v5h-5 M4 17v-5h5 M5 8a8 8 0 0 1 13-3l2 2 M4 17l2 2a8 8 0 0 0 13-3',
+  info: 'M12 8h.01 M12 11v6 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  camera: 'M8 5l2-2h4l2 2h5v16H3V5z M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+}
+</script>
+
+<template>
+  <svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path :d="paths[name] || paths.info" />
+  </svg>
+</template>

@@ -33,7 +33,7 @@ public class ReviewService {
         if(input.level()==null || !Set.of("good","medium","bad").contains(input.level())) throw BusinessException.invalid("请选择好评、中评或差评");
         String content=Validation.text(input.content(),200);
         List<String> urls=input.images()==null?List.of():input.images();
-        if(urls.size()>3 || urls.stream().anyMatch(u->u==null || !u.matches("/uploads/[A-Za-z0-9_-]+\\.(jpg|jpeg|png)"))) throw BusinessException.invalid("评价最多3张有效返图");
+        if(urls.size()>3 || urls.stream().anyMatch(u->u==null || !u.matches("/uploads/(\\d{6}/)?[A-Za-z0-9_-]+\\.(jpg|jpeg|png)"))) throw BusinessException.invalid("评价最多3张有效返图");
         if(urls.stream().distinct().count()!=urls.size()) throw BusinessException.invalid("返图不可重复");
         if(!urls.isEmpty()) images.requireOwnedReviewImages(actor,urls);
         return reviews.insert(order.id(),order.itemId(),actor,order.recipient(actor),input.level(),content,urls,false,now);

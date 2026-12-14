@@ -1,6 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { test, expect, vi, afterEach } from 'vitest'
-import App from './App.vue'
+import App from './DemoApp.vue'
 afterEach(() => vi.unstubAllGlobals())
 test('demo shows real unavailable state and can create a fresh reviewable order', async () => {
   let created = false

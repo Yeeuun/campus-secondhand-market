@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Profile;
 
 /** Bind these ports to the owning modules' Java Services during team integration. */
 @AutoConfiguration
-@Profile("!demo & !test")
+@Profile("!demo & !d-test")
 public class TeamServiceConfiguration {
     private static BusinessException missing(String code) {
         return new BusinessException(503,code,"尚未接入对应模块的业务服务");

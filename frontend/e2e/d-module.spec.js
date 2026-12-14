@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 test('real Session → image upload → review → lists → report, plus mobile layout', async ({ page }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message))
   const reviewText = `面交顺利，商品与描述一致。${Date.now()}`
-  await page.goto('/')
+  await page.goto('/demo.html')
   await page.getByRole('button', { name: '进入演示' }).click()
   await expect(page.getByRole('heading', { name: '这次交易，还满意吗？' })).toBeVisible()
   await page.getByRole('button', { name: '新建可评价演示订单' }).click()

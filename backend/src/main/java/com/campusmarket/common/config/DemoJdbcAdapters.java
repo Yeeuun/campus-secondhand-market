@@ -16,7 +16,7 @@ import java.util.List;
 
 /** Fixture-only adapters. Never access other modules' tables in integration/production. */
 @AutoConfiguration
-@org.springframework.context.annotation.Profile({"demo","test"})
+@org.springframework.context.annotation.Profile({"demo","d-test"})
 public class DemoJdbcAdapters {
     @Bean @ConditionalOnMissingBean(OrderPort.class)
     OrderPort orderPort(JdbcTemplate jdbc) {

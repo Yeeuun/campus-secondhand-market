@@ -19,8 +19,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Set;
 @AutoConfiguration
-@org.springframework.context.annotation.Profile({"demo","test"})
+@org.springframework.context.annotation.Profile({"demo","d-test"})
 public class DemoActorConfiguration {
+    @Bean
+    org.springframework.security.web.SecurityFilterChain fixtureSecurity(org.springframework.security.config.annotation.web.builders.HttpSecurity http) throws Exception {
+        // Fixture routes use the D session/CSRF filter below instead of A's production login.
+        return http.csrf(c -> c.disable()).authorizeHttpRequests(a -> a.anyRequest().permitAll()).build();
+    }
     @Bean @ConditionalOnMissingBean(ActorPort.class)
     ActorPort actorPort(JdbcTemplate jdbc,@Value("${d.session-user-key:userId}") String userKey,@Value("${d.csrf-session-key:csrfToken}") String csrfKey) {
         return new ActorPort() {

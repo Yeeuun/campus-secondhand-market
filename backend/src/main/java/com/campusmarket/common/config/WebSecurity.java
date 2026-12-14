@@ -21,6 +21,7 @@ import java.security.MessageDigest;
 import java.util.Set;
 
 @AutoConfiguration
+@org.springframework.context.annotation.Profile({"demo","d-test"})
 public class WebSecurity {
     @Bean
     OncePerRequestFilter dSecurityFilter(ActorPort actors,ObjectMapper json) {

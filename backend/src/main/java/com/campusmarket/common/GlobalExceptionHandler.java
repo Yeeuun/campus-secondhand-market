@@ -29,6 +29,14 @@ public class GlobalExceptionHandler {
         LoggerFactory.getLogger(getClass()).error("Database operation failed",e);
         return business(new BusinessException(503,"TRANSACTION_RETRY","操作未完成，请刷新后重试"));
     }
+    @ExceptionHandler(com.campusmarket.m01auth.service.M01Exception.class)
+    ResponseEntity<ApiResponse<Void>> identity(com.campusmarket.m01auth.service.M01Exception e) {
+        return ResponseEntity.status(e.status()).body(ApiResponse.error(e.code(),e.getMessage()));
+    }
+    @ExceptionHandler(com.campusmarket.m02item.support.BizException.class)
+    ResponseEntity<ApiResponse<Void>> item(com.campusmarket.m02item.support.BizException e) {
+        return ResponseEntity.status(e.getErrorCode().status()).body(ApiResponse.error(e.getErrorCode().name(),e.getMessage()));
+    }
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiResponse<Void>> unexpected(Exception e) {
         LoggerFactory.getLogger(getClass()).error("Request failed",e);

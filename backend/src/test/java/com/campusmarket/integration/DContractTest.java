@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(classes=com.campusmarket.CampusMarketApplication.class) @AutoConfigureMockMvc @ActiveProfiles("test")
+@SpringBootTest(classes=com.campusmarket.CampusMarketApplication.class) @AutoConfigureMockMvc @ActiveProfiles("d-test")
 class DContractTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;

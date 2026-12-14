@@ -1,46 +1,43 @@
 # Backend
 
-项目采用 Java 17、Spring Boot 3.5.16、Maven 和 Spring JDBC，所有业务模块共用单体应用入口 `com.campusmarket.CampusMarketApplication`。
+M01–M07 已在统一 Spring Boot 应用中整合。真实服务适配位于 `integration/ab` 与 `integration/abcd`；数据库、配置、启停及验证以 [ABCD 整合说明](../docs/INTEGRATION_ABCD.md) 为准。
 
-## 结构
+## 环境
 
-```text
-com.campusmarket/
-├─ CampusMarketApplication.java
-├─ common/          # ApiResponse、异常处理、通用分页/校验、安全与装配
-├─ health/          # GET /api/v1/health
-├─ m01auth/ ... m05message/   # 团队模块骨架
-├─ m06review/       # controller/service/dto/entity/repository
-├─ m07report/       # controller/service/dto/entity/repository
-├─ m08admin/        # 管理员骨架
-└─ demo/            # 仅 demo profile 注册的演示控制器
-```
-
-Controller 使用公共 `ApiResponse`，Service 处理业务规则与事务，Repository 只读写所属表。`OrderSnapshot` 是 C 提供的服务数据，不在 common 放业务实体。
-
-正式环境通过 M01 `ActorPort`、M04 `OrderPort`、共享上传 `ImagePort`、举报目标 `TargetPort` 的 Java Service 适配接入；E 使用 M07 `ReportQueue`。具体接口包名及方法见 [D 模块联调说明](../docs/D模块联调说明.md)。未接入服务时返回 503，不绕过主责模块查询其私有表。
-
-`common/config/` 中的条件默认 Bean 由 Boot 自动配置延后注册，团队可提供接口 Bean 替换，无需 `@Primary`。直接访问其他模块夹具表的适配器只在 demo/test profile 注册。
+- JDK 17 或更高版本（团队建议统一使用 JDK 17）
+- Maven 3.6.3 或更高版本
 
 ## 运行
 
 ```powershell
-$env:DB_USERNAME = 'campus_market'
-$env:DB_PASSWORD = '本机数据库密码'
 mvn spring-boot:run
 ```
 
-默认地址 `http://localhost:8080`；数据库为本机 MySQL 的 `campus_market`。可通过 `DB_URL` 覆盖连接地址；不提交真实密码或 `.env`。
+打开 `http://localhost:8080/api/v1/health`，应返回 `code/message/data` 结构。
 
-默认 profile 为 integration，不自动建表。迁移脚本位于 `database/migrations/`，按团队评审后的版本顺序手动执行，未配置 Flyway/Liquibase。C 的 Service 接入后，设置 `D_SCHEDULER_ENABLED=true` 启用补评任务。
+## 包结构建议
 
-本地演示在项目根目录运行 `scripts/start-demo.ps1`，显式启用 demo profile，使用 H2 和演示数据。演示代码不会注册到 integration/production。
+后续按模块号组织 Controller、Service、DTO 与数据访问代码，公共响应与异常处理放在 `common/`。跨模块业务操作调用对方 Service，不直接绕过模块修改其表。
 
-## 构建与测试
-
-```powershell
-mvn clean package
-java -jar target/campusmarket-backend-0.1.0-SNAPSHOT.jar
+```text
+com.campusmarket/
+├─ common/
+├─ m01auth/
+├─ m02item/
+├─ m03search/
+├─ m04order/
+├─ m05message/
+├─ m06review/
+├─ m07report/
+└─ m08admin/
 ```
 
-测试使用 H2，真实 MySQL 专项验证见 `docs/D模块验证记录.md`。运行产物只有公共后端可执行 JAR，不需要独立 D 服务或 D 启动入口。
+持久层已统一为 Spring JDBC（JdbcTemplate）；自动迁移工具尚未选定，当前按团队评审后的版本化 SQL 手动执行。
+
+## 持久层约定
+
+全组统一使用 Spring JDBC（JdbcTemplate）访问本机 MySQL 8.x。仓储类位于各自模块的 repository/ 包；业务规则留在 service/；模块间通过 Service 契约协作，不直接访问其他模块的数据表。本机连接变量、迁移顺序和数据归属见 [docs/DATABASE_ACCESS.md](../docs/DATABASE_ACCESS.md)。
+
+## M01 更新
+
+本分支已增加 M01 登录与资料、Spring Security Session/CSRF、JdbcTemplate 仓储和头像上传；上文“仍待实现”描述初始骨架。启动、必需 HMAC key、显式 Mock、本机收件与临时测试服务器见 [M01 README](src/main/java/com/campusmarket/m01auth/README.md)。SQL 为待协调编号草案，不会自动执行。执行 `mvn verify` 编译测试，H2 仅为 test scope。
