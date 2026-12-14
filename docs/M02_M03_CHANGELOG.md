@@ -170,6 +170,19 @@
 
 回滚：`git revert` 本次提交；恢复返回 `void` 需同步回退 C 的适配。
 
+## 2026-12-14 封禁候选查询改为 fail-closed
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemService.java` | 抽出 `pendingTradeItemIds(sellerId)`；正式环境 `PendingTradeQueryPort` 缺失或抛异常时抛 503 `DEPENDENCY_UNAVAILABLE`，事务回滚 | C 指出降级为「只下架在售」会遗漏待交易中的已售商品，把不完整处置当成功 | 封禁方需处理 503 并重试 |
+| `m02item/service/ItemService.java` | `m02-standalone` 下保留降级（只下架在售 + `WARN` 日志） | 独立开发没有订单服务，需保留本地验证能力 | 仅 B |
+
+与 `AccountStatusPort` 的处理保持一致：正式环境不静默降级，独立模式单独兼容。
+
+验证：JDK 17 编译通过。TC-P1-02-042 待联调。
+
+回滚：`git revert` 本次提交，回到「异常时只下架在售」的降级行为。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |
