@@ -197,16 +197,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         // 锁顺序约定：商品 → 订单 → 用户 → 会话 → 消息，多行锁按 ID 升序获取。
         // V1.4 4.4.4：在售商品 + 待交易中的已售商品；已完成交易的已售商品不在范围内
         Set<Long> targets = new TreeSet<>(itemRepository.findOnSaleIdsBySeller(sellerId));
-        PendingTradeQueryPort pendingTrade = pendingTradeQuery.getIfAvailable();
-        if (pendingTrade != null) {
-            try {
-                List<Long> pending = pendingTrade.findPendingTradeItemIds(sellerId);
-                if (pending != null) {
-                    targets.addAll(pending);
-                }
-            } catch (RuntimeException exception) {
-                log.warn("查询待交易商品失败，本次只下架在售商品: sellerId={}", sellerId, exception);
-            }
+        for (Long itemId : pendingTradeItemIds(sellerId)) {
+            targets.add(itemId);
         }
         int count = 0;
         for (Long itemId : targets) {
@@ -216,6 +208,34 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             }
         }
         return count;
+    }
+
+    /**
+     * 待交易商品候选范围。正式集成模式下，候选查询缺失或异常必须阻止本次封禁处置并传播异常，
+     * 由上层事务回滚——降级为「只下架在售」会遗漏待交易中的已售商品，属于处置不完整。
+     * 独立开发模式（m02-standalone）没有订单服务，允许降级以便本地验证。
+     */
+    private List<Long> pendingTradeItemIds(Long sellerId) {
+        PendingTradeQueryPort port = pendingTradeQuery.getIfAvailable();
+        if (port == null) {
+            if (standaloneMode) {
+                log.warn("独立模式未提供 PendingTradeQueryPort，本次只下架在售商品: sellerId={}", sellerId);
+                return Collections.emptyList();
+            }
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "待交易商品查询服务不可用，无法完成封禁下架");
+        }
+        try {
+            List<Long> pending = port.findPendingTradeItemIds(sellerId);
+            return pending == null ? Collections.emptyList() : pending;
+        } catch (RuntimeException exception) {
+            if (standaloneMode) {
+                log.warn("独立模式查询待交易商品失败，本次只下架在售商品: sellerId={}", sellerId, exception);
+                return Collections.emptyList();
+            }
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "待交易商品查询失败，无法完成封禁下架");
+        }
     }
 
     private void doForceOffShelf(Long itemId, String reason) {
