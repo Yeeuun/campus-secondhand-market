@@ -220,6 +220,28 @@
 
 回滚：`git revert -m 1 97ae178`。
 
+## 2026-12-14 重写 M06/M07 对接文档（第二轮核对）
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `docs/M02_M06_M07_CONTRACT.md` | 整篇重写 | 第一版按 `lzy@b7f519a` 写的「四处缺口」已被 D 在 `24c9926` 全部补齐，原文已过期会误导 | 仅文档，不改代码 |
+
+第二轮核对基线：`lzy@24c9926` 对照 `integration/abc@e0eab05`，逐文件比对。
+
+新增结论：
+
+| 结论 | 依据 |
+|---|---|
+| `lzy` 仍不能整树合并 | 51 个共同文件与 abc 不一致，缺 7 个关键类（`AccountStatusPort`、`PendingTradeQueryPort`、`M01AccountStatusAdapter`、三个 M04 适配器、`UploadRoot`） |
+| `integration/abcd/OrderAdapters.java` 必须裁剪 | 与 C 的 `M02OrderItemAdapter` / `M02OrderCollaborationAdapter` / `M05OrderConversationAdapter` 重复声明 4 个订单端口 Bean，`OrderApplicationService` 按类型注入会 `NoUniqueBeanDefinitionException` |
+| 迁移脚本重复 | 根目录 `V001__d_review_report.sql` 与 `drafts/V008` 内容完全相同；`V007__m04_order.sql` 与 ABC 的 `V007__m04_trade_order.sql` 撞号 |
+| `common/` 扩张需 A 评审 | 新增 11 个文件，并修改 `GlobalExceptionHandler`、`UploadStorage` |
+| 评价发图的运行期依赖 | 正式环境 `ImagePort` 走 `UploadRecords`，依赖未评审的 `drafts/V009` |
+
+结论来自源码比对与 Bean 依赖分析，未执行合并，未改动任何代码。
+
+回滚：`git revert` 本次提交，恢复第一版文档。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |
