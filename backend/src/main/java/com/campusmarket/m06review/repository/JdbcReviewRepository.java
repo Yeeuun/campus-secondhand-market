@@ -1,0 +1,40 @@
+package com.campusmarket.m06review.repository;
+
+import com.campusmarket.integration.abcd.support.Page;
+import com.campusmarket.m06review.entity.Review;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Repository
+public class JdbcReviewRepository {
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+    public JdbcReviewRepository(JdbcTemplate jdbc,ObjectMapper json) { this.jdbc=jdbc;this.json=json; }
+    private final TypeReference<List<String>> stringList = new TypeReference<>() {};
+    private List<String> decode(String text) {
+        try {
+            // MySQL JSON and H2 TEXT both map to a JSON array string.
+            return json.readValue(text,stringList);
+        } catch(Exception e) { throw new IllegalStateException("Stored review image JSON is invalid",e); }
+    }
+    private String encode(List<String> urls) { try { return json.writeValueAsString(urls); } catch(Exception e) { throw new IllegalStateException(e); } }
+    private RowMapper<Review> mapper() { return (r,n)-> new Review(r.getLong("id"),r.getLong("order_id"),r.getLong("item_id"),r.getLong("from_user_id"),r.getLong("to_user_id"),r.getString("level"),r.getString("content"),decode(r.getString("images")),r.getBoolean("is_auto_good"),r.getTimestamp("created_at").toLocalDateTime()); }
+    public Review find(long order,long author) {
+        return jdbc.query("SELECT * FROM review WHERE order_id=? AND from_user_id=?",mapper(),order,author).stream().findFirst().orElse(null);
+    }
+    public Review insert(long orderId,long itemId,long author,long recipient,String level,String content,List<String> images,boolean auto,LocalDateTime now) {
+        jdbc.update("INSERT INTO review(order_id,item_id,from_user_id,to_user_id,level,content,images,is_auto_good,created_at) VALUES(?,?,?,?,?,?,?,?,?)",orderId,itemId,author,recipient,level,content,encode(images),auto,now);
+        return find(orderId,author);
+    }
+    public Page<Review> list(Long itemId,Long userId,int size,int offset) {
+        long id=itemId!=null?itemId:userId;
+        String where=itemId!=null?"item_id=?":"to_user_id=?";
+        return new Page<>(jdbc.query("SELECT * FROM review WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",mapper(),id,size,offset),jdbc.queryForObject("SELECT COUNT(*) FROM review WHERE "+where,Long.class,id));
+    }
+}

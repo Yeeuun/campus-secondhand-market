@@ -1,31 +1,45 @@
-# CampusMarket 管理后台前端
+# CampusMarket 前端
 
-Vue 3 + Vite 的 E（M08 管理员审核与举报处置）前端起步工程，位于仓库根目录 `frontend/`。默认使用 `src/api/mockAdminApi.js`，便于在后端接口未齐备时继续开发页面。
+Vue 3 + Vite + JavaScript + Vue Router + Axios。整合 A 的登录、个人资料和消息，B 的商品与收藏，以及 C 的订单页面。保留各业务页面的 scoped 样式，不复制原型的模拟身份和数据。
 
 ## 本地启动
 
-使用 Node.js 20.19+ 或 22.12+，在本目录执行：
-
-```bash
-npm install
+```powershell
+npm ci
 npm run dev
 ```
 
-Vite 将 `/api` 和 `/uploads` 代理到 `http://localhost:8080`。
+前端地址为 `http://127.0.0.1:5173`，后端地址为 `http://127.0.0.1:8080`。Vite 只将相对路径 `/api`、`/uploads` 代理到后端。浏览器统一使用 `127.0.0.1`，通过服务端 Session Cookie 登录；写请求的 CSRF 令牌由 A 的 Axios 请求封装从内存附加。前端不模拟身份，不使用 `X-Debug-User-Id`。
 
-## 当前页面
+正式运行要求已启动本地后端并完成数据库迁移。Mock 邮箱验证码仅按后端明确的 dev/test 配置使用，收件说明见 `docs/m01/`。不得对公网启用 Mock。
 
-- 工作台
-- 商品审核：审核通过、违规强制下架
-- 举报处置：驳回或成立后选择处置动作
-- 分类管理：两级分类新增、编辑和启停；停用保留历史关联，不物理删除
-- 用户治理：封禁与解除封禁
-- 审计日志：只读查询
+## 页面路由
 
-## 接入状态
+| 路径 | 页面 |
+|---|---|
+| `/login` | 校园邮箱登录 |
+| `/me` | 本人资料与个人中心 |
+| `/profiles/:id` | 公开主页 |
+| `/messages` | 站内消息 |
+| `/orders` | 我的订单（C） |
+| `/items`、`/items/:id` | 商品列表与详情 |
+| `/items/publish` | 发布商品 |
+| `/my/items` | 我的发布 |
+| `/my/favorites` | 我的收藏 |
 
-`VITE_ADMIN_API_MODE=mock` 是默认模式。设置 `VITE_ADMIN_CATEGORY_API_MODE=http` 可单独连接分类与分类审计接口；这要求后端已执行 `database/migrations/V001__create_category_and_audit_log.sql`，并且 M01 已提供管理员会话身份。商品、用户、举报、统计等接口依赖 A/B/C/D 模块服务契约，尚未接通时应继续使用 mock。
+商品详情中的咨询入口转到 `/messages?itemId={真实商品ID}`。B 尚未提供的分类及模块依赖必须使用明确的不可用状态，不可使用本地身份或伪造生产数据。
 
-服务端管理接口必须校验登录 Principal 和 `ADMIN` 角色；M01 还需由可信认证过滤器设置 `authenticatedUserId` 请求属性。前端隐藏页面或按钮不能代替权限检查。分类变更要求填写理由，并在同一事务写入只读审计日志。
+## 构建与测试
 
-当前 mock 数据保存在浏览器内存中，刷新后恢复初始状态。
+```powershell
+npm test
+npm run build
+```
+
+preview 使用 `http://127.0.0.1:4173` 并带同样代理，仅用于本机构建预览。正式发布需配置同源反向代理 `/api`、`/uploads` 和 history 路由回退；Vite dev/preview 不是生产服务器。
+
+测试结果见 `docs/m01/M01-测试记录.md`。自动化的 Axios adapter 仅存在 tests 中，不进入页面运行代码，也不替代浏览器端真实后端验收。
+
+## M04 集成边界
+
+订单页面使用 M01 Session 与共享 Axios/CSRF 客户端，开发及生产均请求真实接口。M04 默认关闭，正式启用依赖 B 商品适配器及团队数据库迁移；聊天下单入口沿用 M05 买家、商品在售和会话可写条件。详见 `../docs/M04_INTEGRATION.md`。

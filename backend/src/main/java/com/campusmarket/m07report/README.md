@@ -1,4 +1,4 @@
-# M07 举报提交与记录 模块骨架
+# M07 举报提交与记录模块
 
 - 负责人：D
 - 职责：举报提交、记录维护、重复举报合并和举报查询。
@@ -12,4 +12,6 @@
 - `entity/`：本模块持久化实体。
 - `repository/`：本模块数据访问。
 
-当前仅建立包结构，不含业务实现或数据库表定义。新增跨模块方法、字段和状态前，由相关模块负责人先确认 `docs/INTEGRATION.md`。模块不得直接修改其他模块的数据表。
+已实现 `ReportController`、`ReportService`、`JdbcReportRepository`，负责举报提交、24 小时重复复用、队列及处理结果持久化。事务与业务规则位于 Service，SQL 位于 Repository。
+
+`TargetPort` 通过 A/B/C 的 Service 校验目标和订单关联；E 在管理员鉴权及审计事务内调用 `ReportQueue`。不提供用户绕过 E 直接处置举报的 HTTP 入口。当前接入范围、迁移和验证结果见 [D 整合说明](../integration/abcd/README.md)。

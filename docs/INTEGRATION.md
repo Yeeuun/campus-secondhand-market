@@ -94,3 +94,31 @@
 ## 8. 持久层统一约定
 
 全组统一采用 Spring JDBC（JdbcTemplate）访问 MySQL。每个模块只通过自己的 Repository 读写所属表；跨模块业务通过模块 Service 契约调用。迁移脚本按版本追加，已共享的历史脚本不回写。各成员使用本机数据库，环境变量和建库步骤见 DATABASE_ACCESS.md。
+
+## 9. M01 MVP 补充（2026-12-12，待联调冻结）
+
+M01 已实现后端登录与资料；其他模块状态不变。详见 [API 契约](m01/M01-API契约.md) 和 [Java 协作签名](m01/M01-模块协作说明.md)。
+
+- 新增 GET /api/v1/auth/csrf，写请求均携带 X-CSRF-TOKEN；登录轮换 Session ID 并使旧 CSRF 失效，前端重新领取。Cookie 暂定 JSESSIONID、HttpOnly、SameSite=Lax、空闲 30 分钟；HTTPS 设置 SESSION_COOKIE_SECURE=true。
+- /api/** 和 /uploads/** 统一保护：健康检查、CSRF、发码、登录允许匿名，其余须登录。角色与资源归属仍由各模块 Service 检查。
+- CurrentUserService.requireCurrentUserId() 提供可信身份；requireCurrentUser() 返回内部账号，不直接序列化公开。AccountStatusService.setBanned(long, boolean) 检查当前管理员，在外层事务提交后失效目标全部已有 Session。
+- GET/PATCH /users/me、GET /users/{id}/profile 已实现；B/D 数据暂返回 NOT_INTEGRATED，等待 ProfileQueries 适配。
+- A 暂维护 POST /uploads，仅 avatar，JPEG/PNG、2 MiB 暂定；B/D 扩展 usage 前先协调，不创建竞争路由。
+- 冷却暂定 HTTP 429 CODE_COOLDOWN，邮件失败 503 MAIL_UNAVAILABLE；SQL 位于 migrations/drafts，编号待协调，不自动执行。
+- Mock 仅显式 dev/test 本机文件收件，生产不降级；真实 MySQL／SMTP 状态以 M01 测试记录为准。
+
+M01 前端已按原始 HTML 原型实现登录与个人资料，启动见 frontend/README.md。本轮联调统一使用 `http://127.0.0.1:5173` 与 `http://127.0.0.1:8080`，避免混用主机名；Vite 代理 /api 和 /uploads。请求层统一携带 Cookie 与写请求 CSRF，登录后刷新令牌，401 返回登录。上方本地地址表保留初始骨架示例，M01 实际联调以本段为准。H2 浏览器验收结果见 m01/M01-测试记录.md，不代表 MySQL 验收。
+
+### A/B 第一阶段集成分支
+
+`integration/ab` 已将 B 商品／收藏页面与 A 登录、资料、消息页面放入同一前端；B 身份助手调用 A `CurrentUserService`，商品和用户数据通过 Java Service 边界协作。默认的 `POST /api/v1/uploads` 由 A Controller 提供：`avatar` 由 A 校验归属，`item`／`review` 使用公共 `UploadStorage` 委托 B。详细适配及待验收项见 [A/B 集成记录](INTEGRATION_AB.md)。该分支未运行数据库迁移；B V001 与 A V001 草案编号待统一协调。
+
+2026-12-13 补充：M01 已单独通过本机 MySQL 8.0.39 的 17 项自动化验收及浏览器／重启持久化验证，和 25 项 H2／配置回归明确分开记录。两表草案只在确认空的本机 campus_market 执行，V001 尚未团队冻结；其他模块未接入。启动与本机 DPAPI 配置见 M01 README 和数据库设计，真实 SMTP 仍未验收。
+
+## 10. M05 独立实现补充（待跨模块联调冻结）
+
+M05 已实现 /conversations、/{id}/messages 读写，以及补充 POST /conversations/{id}/read；复用 M01 Session/CSRF。详见 docs/m05 的API、数据库和模块协作文档。M01真实SMTP收件与登录已由用户确认，以上“未验收”为早期历史状态；本轮M05仅用Mock，不主动发邮件。
+
+B需实现 ItemMessagingQuery.find/lock，提供可信卖家、商品标题、on_sale/sold/off_shelf，并让状态写入配合同一商品行锁。缺少B明确不可用；本机合成适配器不代表真实跨模块验收。sold既有会话仍可写，下架或封禁只读并保留历史。首次已售建会话暂拒绝，待确认。E仍调用M01的AccountStatusService；本轮不写商品／订单／审计表。
+
+迁移 database/migrations/drafts/V002__m05_messages.sql 仅本机草案，编号尚未分配，不修改已共享迁移历史。前端消息入口 /messages；B商品详情可跳 /messages?itemId=id 或调用创建后跳 /messages?conversation=id。B/C/E真实联调与云部署尚未完成。
