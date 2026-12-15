@@ -59,4 +59,4 @@ M05 没有删除会话的业务接口或逻辑。正常先聊后买的会话不�
 - EXPLAIN 中商品、订单和用户主键锁使用 PRIMARY；重复申请查询的小样本计划选择 `idx_m04_buyer_created_id`，下架关单选择 `idx_m04_item_status_id`。外键检查和二级索引仍可能引入额外锁。单商品下架的双事务测试在两种隔离级别下本次均完成，无死锁；建议 B/E 明确外层 READ_COMMITTED，并验证跨商品顺序。有限次通过无法排除其他数据分布下的死锁。
 - 日志及计划位于 Git 忽略的 `backend/target/c-barrier-*`。测试数据已清理，ABC 联调库 8 张表的前后校验和一致。独立库保留空结构供复验，凭据仅在本机安全保存。
 - 复验需设置 `C_BARRIER_MYSQL_TEST=true`、`C_BARRIER_MYSQL_URL`、`C_BARRIER_MYSQL_USER`、`C_BARRIER_MYSQL_PASSWORD`。锁等待观测还需临时授予测试账号对 `performance_schema.data_locks` 和 `data_lock_waits` 的 SELECT 权限，本次已在验收后撤销。
-- C 单模块集中验收通过。A 的 role 变更待发布，B 跨商品预锁及 E 外层事务协议、真实联合封禁与代表性数据压力验收仍需协作完成。
+- C 单模块集中验收通过。ABC 已合入 A 的 `UserDirectoryService.User.role()`，取值为 `user` 或 `admin`。E 可使用 `lockAll` 返回的锁内 role 信息判断管理员封禁限制，具体权限规则由 E 负责。B 跨商品预锁及 E 外层事务协议、真实联合封禁与代表性数据压力验收仍需协作完成。

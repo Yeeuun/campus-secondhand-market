@@ -18,14 +18,14 @@ class OrderCreateAccountBarrierTest {
         var current=mock(CurrentUserService.class);
         var directory=mock(UserDirectoryService.class);
         var adapter=new M01OrderIdentityAdapter(current,directory);
-        var active1=new UserDirectoryService.User(1,"",null,"active");
-        var active2=new UserDirectoryService.User(2,"",null,"active");
+        var active1=new UserDirectoryService.User(1,"",null,"active","user");
+        var active2=new UserDirectoryService.User(2,"",null,"active","user");
         when(directory.lockAll(anyCollection())).thenReturn(List.of(active1,active2));
         adapter.lockAndRequireActiveAccounts(List.of(2L,1L,2L));
         verify(directory).lockAll(argThat(ids -> List.copyOf(ids).equals(List.of(1L,2L))));
-        when(directory.lockAll(anyCollection())).thenReturn(List.of(active1,new UserDirectoryService.User(2,"",null,"banned")));
+        when(directory.lockAll(anyCollection())).thenReturn(List.of(active1,new UserDirectoryService.User(2,"",null,"banned","user")));
         assertEquals("ACCOUNT_BANNED",assertThrows(M01Exception.class,()->adapter.lockAndRequireActiveAccounts(List.of(1L,2L))).code());
-        when(directory.lockAll(anyCollection())).thenReturn(List.of(new UserDirectoryService.User(1,"",null,"banned"),active2));
+        when(directory.lockAll(anyCollection())).thenReturn(List.of(new UserDirectoryService.User(1,"",null,"banned","user"),active2));
         assertEquals("ACCOUNT_BANNED",assertThrows(M01Exception.class,()->adapter.lockAndRequireActiveAccounts(List.of(1L,2L))).code());
         when(directory.lockAll(anyCollection())).thenReturn(List.of(active1));
         assertEquals("DEPENDENCY_UNAVAILABLE",assertThrows(M01Exception.class,()->adapter.lockAndRequireActiveAccounts(List.of(1L,2L))).code());

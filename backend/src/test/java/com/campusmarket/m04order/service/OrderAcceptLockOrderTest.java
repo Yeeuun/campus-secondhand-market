@@ -63,13 +63,13 @@ class OrderAcceptLockOrderTest {
     @Test void locksAllButRejectsInactiveOnlyForRequiredParties() {
         var users=mock(UserDirectoryService.class);
         var adapter=new M01OrderIdentityAdapter(mock(CurrentUserService.class),users);
-        var a=new UserDirectoryService.User(2,"",null,"active");
-        var seller=new UserDirectoryService.User(3,"",null,"active");
-        var banned=new UserDirectoryService.User(4,"",null,"banned");
+        var a=new UserDirectoryService.User(2,"",null,"active","user");
+        var seller=new UserDirectoryService.User(3,"",null,"active","user");
+        var banned=new UserDirectoryService.User(4,"",null,"banned","user");
         when(users.lockAll(anyCollection())).thenReturn(List.of(a,seller,banned));
         assertDoesNotThrow(()->adapter.lockAccountsAndRequireActive(List.of(4L,2L,3L,4L),List.of(2L,3L)));
         assertThrows(M01Exception.class,()->adapter.lockAccountsAndRequireActive(List.of(2L,3L,4L),List.of(4L,3L)));
-        when(users.lockAll(anyCollection())).thenReturn(List.of(a,new UserDirectoryService.User(3,"",null,"banned"),banned));
+        when(users.lockAll(anyCollection())).thenReturn(List.of(a,new UserDirectoryService.User(3,"",null,"banned","user"),banned));
         assertThrows(M01Exception.class,()->adapter.lockAccountsAndRequireActive(List.of(2L,3L,4L),List.of(2L,3L)));
     }
     @Test void batchFailureRollsBackOrdersAndItem() {
