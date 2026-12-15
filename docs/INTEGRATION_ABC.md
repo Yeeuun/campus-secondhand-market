@@ -74,3 +74,9 @@ C 已在 `OrderModuleCollaborationService.findPendingTradeItemIds(long sellerId)
 - `com.campusmarket.m05message.service.OrderNoticeService.sendOrderNotices(List<OrderNoticeCommand> commands): List<Long>`：调用方须在同一可写事务中预锁相关商品、订单、账号并核验订单事实。A 先校验整批命令及已有会话，再按会话 ID 升序加锁、按事件键去重并写入。缺失会话返回 `409 CONVERSATION_REQUIRED`，批量入口不会补建会话；单笔通知接口维持原行为。任一失败须使调用方事务回滚。
 - 两次提交仅改 A 的 M01/M05、定向测试和协作说明。合并后 Maven 编译成功；`AccountPrelockTest` 4 项及 `M05IntegrationTest` 27 项共 31 项通过，失败、错误、跳过均为 0。测试使用隔离 H2，**真实 MySQL 并发预锁与批量事务联调尚未执行**。
 - SRS V1.5 的重复封禁、补充处置审计、有限次并发重试及失败 409 提示由 M08 外层业务编排负责；本次未实现或验收这些规则。
+
+## M01 锁内角色读取补充（`ffcb440`）
+
+`UserDirectoryService.User` 内部 DTO 新增 `role()`，取值为数据库账号行中的 `user` 或 `admin`。`lockAll(Collection<Long>)` 的签名、可写事务前置条件、ID 去重与升序加锁行为不变；E 可在同一事务持锁期间读取角色并决定自己的封禁规则。角色不进入会话对方信息或公开主页的 HTTP 响应。未改动 B/C/D/E 业务、数据库结构或 M05 通知语义。
+
+本次 Maven 编译成功。已完成的定向测试中，`AccountPrelockTest` 4 项、`M01AccountStatusAdapterTest` 5 项、`ConversationEligibilityControllerTest` 4 项及 `M05IntegrationTest` 27 项通过。`M01IntegrationTest` 的 18 项中 2 项因旧 H2 夹具未提供集成后 B/D 依赖而返回 503；`IdentityIntegrationTest` 的 8 项中 2 项公开主页测试遇到同类夹具问题，均未记为通过。后续需单独修订隔离夹具并复验；真实 MySQL 并发锁内角色读取未执行。
