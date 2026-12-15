@@ -6,6 +6,7 @@ import com.campusmarket.m08admin.repository.AuditLogRepository;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -21,7 +22,7 @@ public class OrderAdminService {
         this.audit = audit;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderDecisionResponse cancel(long orderId, String reason) {
         long actorId = actors.requireAdminId();
         if (orderId < 1 || reason == null || reason.trim().isEmpty() || reason.trim().length() > 200) {

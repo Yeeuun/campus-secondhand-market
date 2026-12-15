@@ -50,6 +50,7 @@ class OrderAdminIntegrationTest {
         @Bean JdbcTemplate jdbcTemplate(DataSource source) { return new JdbcTemplate(source); }
         @Bean DataSourceTransactionManager transactionManager(DataSource source) { return new DataSourceTransactionManager(source); }
         @Bean CurrentUserService identity() { return mock(CurrentUserService.class); }
+        @Bean OrderIdentityPort orderIdentity() { return mock(OrderIdentityPort.class); }
         @Bean ItemTradePort items() { return mock(ItemTradePort.class); }
         @Bean OrderNoticePort notices() { return mock(OrderNoticePort.class); }
     }
