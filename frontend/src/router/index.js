@@ -10,7 +10,8 @@ import ItemDetail from '../views/items/ItemDetail.vue'
 import ItemPublish from '../views/items/ItemPublish.vue'
 import MyItems from '../views/items/MyItems.vue'
 import Favorites from '../views/items/Favorites.vue'
-import Placeholder from '../views/Placeholder.vue'
+import ReviewView from '../views/ReviewView.vue'
+import ReportView from '../views/ReportView.vue'
 import { createAuthGuard } from './authGuard.js'
 
 export const router = createRouter({
@@ -25,9 +26,10 @@ export const router = createRouter({
     { path: '/my/favorites', name: 'favorites', component: Favorites, meta: { requiresAuth: true } },
     { path: '/me', name: 'me', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/orders', name: 'orders', component: OrdersView, meta: { requiresAuth: true } },
+    { path: '/orders/:orderId(\\d+)/review', name: 'review', component: ReviewView, meta: { requiresAuth: true } },
     { path: '/messages', name: 'messages', component: MessagesView, meta: { requiresAuth: true } },
     { path: '/profiles/:id(\\d+)', name: 'public-profile', component: PublicProfileView, meta: { requiresAuth: true } },
-    { path: '/reports/new', name: 'report-not-integrated', component: Placeholder, props: { module: 'D', title: '举报用户或商品', desc: '举报流程由 D 模块提供，当前尚未接入。' }, meta: { requiresAuth: true } },
+    { path: '/reports/new', name: 'report-not-integrated', component: ReportView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/items' },
   ],
   scrollBehavior: () => ({ top: 0 }),
