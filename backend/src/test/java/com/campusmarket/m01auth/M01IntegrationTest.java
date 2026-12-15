@@ -32,15 +32,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.main.allow-bean-definition-overriding=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = H2OnlyTestDatabaseGuard.class)
-@Import(M01IntegrationTest.Support.class)
+@Import({M01IntegrationTest.Support.class, M01IsolatedAdapters.class})
 class M01IntegrationTest {
     @TestConfiguration static class Support {
         @Bean @Primary MutableClock testClock() { return new MutableClock(); }
         @Bean @Primary RecordingMail testMail() { return new RecordingMail(); }
+        // M01's isolated schema has no D upload_record table; retain B's real disk and image checks.
+        @Bean("reviewUploadStorage") @Primary com.campusmarket.common.UploadStorage testUploadStorage(
+                com.campusmarket.m02item.service.UploadService storage) { return storage::store; }
     }
     static class MutableClock extends Clock {
         private volatile Instant now=Instant.parse("2026-12-12T12:00:00Z");

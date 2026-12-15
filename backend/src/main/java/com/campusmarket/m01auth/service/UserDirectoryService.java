@@ -1,6 +1,7 @@
 package com.campusmarket.m01auth.service;
 
 import com.campusmarket.m01auth.repository.AccountRepository;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -13,7 +14,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** Internal module boundary. Never exposes email or authentication material. */
 @Service
 public class UserDirectoryService {
-    public record User(long id, String nickname, String avatarUrl, String status) {}
+    public record User(long id, String nickname, String avatarUrl, String status, String role) {
+        public User(long id, String nickname, String avatarUrl, String status) {
+            this(id, nickname, avatarUrl, status, null);
+        }
+        @JsonIgnore public String role() { return role; }
+    }
     private final AccountRepository accounts;
     public UserDirectoryService(AccountRepository accounts) { this.accounts = accounts; }
     public User find(long id) { return map(accounts.find(id).orElse(null)); }
@@ -40,6 +46,6 @@ public class UserDirectoryService {
         return List.copyOf(locked);
     }
     private User map(com.campusmarket.m01auth.entity.Account account) {
-        return account == null ? null : new User(account.id(), account.nickname(), account.avatarUrl(), account.status());
+        return account == null ? null : new User(account.id(), account.nickname(), account.avatarUrl(), account.status(), account.role());
     }
 }
