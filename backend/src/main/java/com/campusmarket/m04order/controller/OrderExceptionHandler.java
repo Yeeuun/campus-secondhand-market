@@ -64,6 +64,11 @@ public class OrderExceptionHandler {
         return response(exception.getErrorCode().status(), exception.getErrorCode().name(), exception.getMessage());
     }
 
+    @ExceptionHandler(com.campusmarket.m05message.service.M05Exception.class)
+    public ResponseEntity<ApiResponse<Void>> messageFailure(com.campusmarket.m05message.service.M05Exception exception) {
+        return ResponseEntity.status(exception.status()).body(ApiResponse.error(exception.code(), exception.getMessage()));
+    }
+
     @ExceptionHandler(OrderApplicationService.OrderConflictException.class)
     public ResponseEntity<ApiResponse<Void>> conflict() {
         return response(HttpStatus.CONFLICT, "ORDER_STATE_CONFLICT", "商品状态已变化，请刷新后重试");

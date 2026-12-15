@@ -37,6 +37,8 @@ public class OrderConversationCheck {
         factory.registerSingleton("identity", new com.campusmarket.m04order.service.OrderIdentityPort() {
             public Long currentUserId() { return 2L; }
             public void requireActiveAccount(long id) {}
+            public void lockAndRequireActiveAccounts(java.util.Collection<Long> ids) { ids.forEach(this::requireActiveAccount); }
+            public void lockAccountsAndRequireActive(java.util.Collection<Long> ids, java.util.Collection<Long> required) { required.forEach(this::requireActiveAccount); }
         });
         var itemPort = new com.campusmarket.m04order.service.OrderItemPort() {
             public LockedItem lockById(long id) { return null; }
@@ -47,7 +49,10 @@ public class OrderConversationCheck {
         factory.registerSingleton("items", itemPort);
         factory.registerSingleton("orders", repository);
         factory.registerSingleton("locking", new com.campusmarket.m04order.service.OrderLockingService(repository, itemPort));
-        factory.registerSingleton("notice", (com.campusmarket.m04order.service.OrderNoticePort) command -> 1L);
+        factory.registerSingleton("notice", new com.campusmarket.m04order.service.OrderNoticePort() {
+            public long sendOrderNotice(com.campusmarket.m04order.service.OrderNoticeCommand command) { return 1L; }
+            public java.util.List<Long> sendOrderNotices(java.util.List<com.campusmarket.m04order.service.OrderNoticeCommand> commands) { return commands.stream().map(this::sendOrderNotice).toList(); }
+        });
         try {
             factory.createBean(com.campusmarket.m04order.service.OrderApplicationService.class,
                     org.springframework.beans.factory.config.AutowireCapableBeanFactory.AUTOWIRE_CONSTRUCTOR, false);

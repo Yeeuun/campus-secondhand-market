@@ -8,6 +8,7 @@ import com.campusmarket.m06review.service.OrderPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import java.time.LocalDateTime;
 
 /** C owns item/conversation/collaboration adapters. D only adapts order facts. */
 @Configuration
@@ -26,6 +27,14 @@ public class OrderAdapters {
                 if (query==null) throw new BusinessException(503,"ORDER_SCAN_ADAPTER_REQUIRED","C 尚未提供已完成订单扫描接口，请保持自动好评任务关闭");
                 return query.findCompletedBefore(cutoff,after,limit);
             }
+        };
+    }
+
+    @Bean CompletedOrderQueryPort completedOrders(ObjectProvider<OrderModuleCollaborationService> orders) {
+        return (cutoff, afterId, limit) -> {
+            var service = orders.getIfAvailable();
+            if (service == null) throw new BusinessException(503,"ORDER_ADAPTER_REQUIRED","请先启用 M04 订单服务");
+            return service.findCompletedBefore(cutoff,afterId,limit);
         };
     }
 }

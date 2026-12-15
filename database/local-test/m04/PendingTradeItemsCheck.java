@@ -28,7 +28,7 @@ public class PendingTradeItemsCheck {
         check(jdbc.queryForObject("SELECT COUNT(*) FROM user WHERE id IN (?,?,?)", Long.class, SELLER, OTHER, EMPTY) == 0, "user IDs free");
         check(jdbc.queryForObject("SELECT COUNT(*) FROM item WHERE id BETWEEN ? AND ?", Long.class, SELLER, EMPTY + 5) == 0, "item IDs free");
         var repository = new TradeOrderRepository(jdbc);
-        var service = new OrderModuleCollaborationService(repository, null, null, null);
+        var service = new OrderModuleCollaborationService(repository, null, null, null, null);
         for (long invalid : new long[]{0, -1}) {
             try { service.findPendingTradeItemIds(invalid); throw new AssertionError("invalid seller accepted"); }
             catch (IllegalArgumentException expected) { checks++; }

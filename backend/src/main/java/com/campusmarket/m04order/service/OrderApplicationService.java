@@ -37,8 +37,12 @@ public class OrderApplicationService {
         this.conversations = conversations;
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public CreateOrderResponse create(CreateOrderRequest request) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
+                && !Integer.valueOf(java.sql.Connection.TRANSACTION_READ_COMMITTED).equals(
+                        org.springframework.transaction.support.TransactionSynchronizationManager.getCurrentTransactionIsolationLevel()))
+            throw new IllegalStateException("Order creation requires an explicit READ_COMMITTED transaction");
         long buyerId = currentUserId();
         OrderAppointmentRules.validateForCreation(request.appointTime(), request.appointPlace(), now());
         // Item lock must be the first database row lock in the order creation transaction.
@@ -46,7 +50,6 @@ public class OrderApplicationService {
         if (item == null) {
             throw new OrderItemNotFoundException();
         }
-        identity.requireActiveAccount(buyerId);
         if (item.sellerId() == buyerId) {
             throw new SelfPurchaseException();
         }
@@ -61,6 +64,7 @@ public class OrderApplicationService {
         if (orders.hasPendingForUpdate(item.itemId(), buyerId)) {
             throw new DuplicatePendingException();
         }
+        identity.lockAndRequireActiveAccounts(List.of(buyerId, item.sellerId()));
         if (!conversations.hasConversation(item.itemId(), buyerId, item.sellerId())) {
             throw new ConversationRequiredException();
         }
@@ -79,40 +83,66 @@ public class OrderApplicationService {
         return new CreateOrderResponse(orderId, OrderStatus.PENDING_CONFIRM.getValue());
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public OrderDecisionResponse accept(long orderId) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
+                && !Integer.valueOf(java.sql.Connection.TRANSACTION_READ_COMMITTED).equals(
+                        org.springframework.transaction.support.TransactionSynchronizationManager.getCurrentTransactionIsolationLevel()))
+            throw new IllegalStateException("Order acceptance requires an explicit READ_COMMITTED transaction");
         long sellerId = currentUserId();
-        OrderLockingService.LockedOrder locked = locking.lock(orderId);
-        identity.requireActiveAccount(sellerId);
-        OrderParticipantRules.requireAccept(sellerId, locked.order().getSellerId());
-        if (!"on_sale".equals(locked.item().status())) {
+        if (orderId < 1) throw new IllegalArgumentException("Invalid order ID");
+        long itemId = orders.findItemIdByOrderId(orderId).orElseThrow(OrderNotFoundException::new);
+        var item = items.lockById(itemId);
+        if (item == null) throw new OrderConflictException("Order item disappeared");
+        var ids = new java.util.TreeSet<>(orders.findPendingIdsForItem(itemId));
+        ids.add(orderId);
+        var lockedOrders = new java.util.ArrayList<TradeOrder>();
+        TradeOrder target = null;
+        for (long id : ids) {
+            var order = orders.findByIdForUpdate(id).orElseThrow(OrderNotFoundException::new);
+            if (order.getItemId() != itemId || order.getSellerId() != item.sellerId())
+                throw new OrderConflictException("Order item or seller changed");
+            if (id == orderId) target = order;
+            else if (order.getStatus() == OrderStatus.PENDING_CONFIRM) lockedOrders.add(order);
+        }
+        if (target == null) throw new OrderNotFoundException();
+        OrderParticipantRules.requireAccept(sellerId, target.getSellerId());
+        if (!"on_sale".equals(item.status())) {
             throw new OrderConflictException("Item is not on sale");
         }
         LocalDateTime acceptedAt = now();
         try {
-            OrderStateRules.accept(locked.order().getStatus());
-            OrderAppointmentRules.validateForAcceptance(locked.order().getAppointTime(), acceptedAt);
+            OrderStateRules.accept(target.getStatus());
+            OrderAppointmentRules.validateForAcceptance(target.getAppointTime(), acceptedAt);
         } catch (IllegalStateException exception) {
             throw new OrderConflictException(exception.getMessage());
         }
+        var userIds = new java.util.TreeSet<Long>();
+        userIds.add(sellerId); userIds.add(target.getBuyerId());
+        lockedOrders.forEach(order -> userIds.add(order.getBuyerId()));
+        identity.lockAccountsAndRequireActive(userIds, List.of(sellerId, target.getBuyerId()));
         if (!orders.acceptPending(orderId, acceptedAt)) {
             throw new OrderConflictException("Order status changed");
         }
-        items.markSold(locked.item().itemId());
-        notice(orderId, locked.order(), locked.order().getBuyerId(), OrderNoticeEventType.ORDER_ACCEPTED);
-        List<TradeOrder> closed = orders.closeOtherPending(locked.item().itemId(), orderId,
-                "同商品的其他申请已成交", now());
-        closed.forEach(other -> notice(other.getId(), other, other.getBuyerId(),
-                OrderNoticeEventType.OTHER_REQUEST_CLOSED));
+        items.markSold(itemId);
+        var commands = new java.util.ArrayList<OrderNoticeCommand>();
+        commands.add(new OrderNoticeCommand(orderId,itemId,target.getBuyerId(),target.getSellerId(),target.getBuyerId(),OrderNoticeEventType.ORDER_ACCEPTED));
+        var closedAt = now();
+        for (TradeOrder other : lockedOrders) {
+            if (!orders.cancel(other.getId(), OrderStatus.PENDING_CONFIRM, CancelBy.SYSTEM, "同商品的其他申请已成交", closedAt))
+                throw new OrderConflictException("Order status changed");
+            commands.add(new OrderNoticeCommand(other.getId(),itemId,other.getBuyerId(),other.getSellerId(),other.getBuyerId(),OrderNoticeEventType.OTHER_REQUEST_CLOSED));
+        }
+        notices.sendOrderNotices(commands);
         return new OrderDecisionResponse(orderId, OrderStatus.PENDING_TRADE.getValue());
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public OrderDecisionResponse reject(long orderId) {
         long sellerId = currentUserId();
         OrderLockingService.LockedOrder locked = locking.lock(orderId);
-        identity.requireActiveAccount(sellerId);
         OrderParticipantRules.requireReject(sellerId, locked.order().getSellerId());
+        lockParticipants(locked.order(), sellerId);
         try {
             OrderStateRules.reject(locked.order().getStatus());
         } catch (IllegalStateException exception) {
@@ -125,13 +155,13 @@ public class OrderApplicationService {
         return new OrderDecisionResponse(orderId, OrderStatus.REJECTED.getValue());
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public OrderDecisionResponse cancel(long orderId) {
         long actorId = currentUserId();
         OrderLockingService.LockedOrder locked = locking.lock(orderId);
-        identity.requireActiveAccount(actorId);
         TradeOrder order = locked.order();
         OrderParticipantRules.requireCancel(actorId, order.getBuyerId(), order.getSellerId());
+        lockParticipants(order, actorId);
         try {
             OrderStateRules.cancel(order.getStatus());
         } catch (IllegalStateException exception) {
@@ -156,13 +186,13 @@ public class OrderApplicationService {
         return new OrderDecisionResponse(orderId, OrderStatus.CANCELLED.getValue());
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public OrderDecisionResponse complete(long orderId) {
         long actorId = currentUserId();
         OrderLockingService.LockedOrder locked = locking.lock(orderId);
-        identity.requireActiveAccount(actorId);
         TradeOrder order = locked.order();
         OrderParticipantRules.requireCompleteConfirmation(actorId, order.getBuyerId(), order.getSellerId());
+        lockParticipants(order, actorId);
         boolean buyer = actorId == order.getBuyerId();
         if (order.getStatus() == OrderStatus.COMPLETED) {
             // Provisional idempotent response for the participant who already confirmed.
@@ -243,6 +273,10 @@ public class OrderApplicationService {
                     row.getAppointPlace(), row.getBuyerConfirmedAt(), row.getSellerConfirmedAt());
         }).toList();
         return new OrderListResponse(summaries, total);
+    }
+
+    private void lockParticipants(TradeOrder order, long actorId) {
+        identity.lockAccountsAndRequireActive(List.of(order.getBuyerId(), order.getSellerId()), List.of(actorId));
     }
 
     private long currentUserId() {

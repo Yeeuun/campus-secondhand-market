@@ -16,8 +16,16 @@ public class M05OrderNoticeAdapter implements OrderNoticePort {
 
     @Override
     public long sendOrderNotice(OrderNoticeCommand command) {
-        return service.sendOrderNotice(new com.campusmarket.m05message.service.OrderNoticeCommand(
+        return service.sendOrderNotice(map(command));
+    }
+
+    @Override public java.util.List<Long> sendOrderNotices(java.util.List<OrderNoticeCommand> commands) {
+        return service.sendOrderNotices(commands.stream().map(M05OrderNoticeAdapter::map).toList());
+    }
+
+    private static com.campusmarket.m05message.service.OrderNoticeCommand map(OrderNoticeCommand command) {
+        return new com.campusmarket.m05message.service.OrderNoticeCommand(
                 command.orderId(), command.itemId(), command.buyerId(), command.sellerId(),
-                command.recipientId(), com.campusmarket.m05message.service.OrderNoticeEventType.valueOf(command.eventType().name())));
+                command.recipientId(), com.campusmarket.m05message.service.OrderNoticeEventType.valueOf(command.eventType().name()));
     }
 }

@@ -50,7 +50,7 @@ public class OrderFactContractCheck {
     }
     public static void main(String[] args) {
         var repository = new Repository();
-        var service = new OrderModuleCollaborationService(repository, null, null, null);
+        var service = new OrderModuleCollaborationService(repository, null, null, null, null);
         fails(IllegalArgumentException.class, () -> service.findOrderFactForUpdate(0));
         fails(IllegalStateException.class, () -> service.findOrderFactForUpdate(1));
         check(repository.locked == 0);

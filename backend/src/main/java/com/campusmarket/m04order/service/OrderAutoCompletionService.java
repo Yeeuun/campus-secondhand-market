@@ -15,16 +15,22 @@ public class OrderAutoCompletionService {
     private final OrderLockingService locking;
     private final TradeOrderRepository orders;
     private final OrderNoticePort notices;
+    private final OrderIdentityPort identity;
 
     public OrderAutoCompletionService(OrderLockingService locking, TradeOrderRepository orders,
-                                      OrderNoticePort notices) {
+                                      OrderNoticePort notices, OrderIdentityPort identity) {
         this.locking = locking;
         this.orders = orders;
         this.notices = notices;
+        this.identity = identity;
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public boolean completeIfDue(long orderId, LocalDateTime now) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
+                && !Integer.valueOf(java.sql.Connection.TRANSACTION_READ_COMMITTED).equals(
+                        org.springframework.transaction.support.TransactionSynchronizationManager.getCurrentTransactionIsolationLevel()))
+            throw new IllegalStateException("Automatic completion requires an explicit READ_COMMITTED transaction");
         if (now == null) {
             throw new IllegalArgumentException("Current time is required");
         }
@@ -36,6 +42,8 @@ public class OrderAutoCompletionService {
             return false;
         }
         OrderStateRules.complete(order.getStatus());
+        // System completion permits inactive participants, but locks both before notices.
+        identity.lockAccountsAndRequireActive(java.util.List.of(order.getBuyerId(), order.getSellerId()), java.util.List.of());
         // Does not write either participant's confirmation timestamp.
         boolean completed = orders.completeDue(orderId, now, cutoff);
         if (completed) {
