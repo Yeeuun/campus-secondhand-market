@@ -60,3 +60,10 @@ C 已在 `OrderModuleCollaborationService.findPendingTradeItemIds(long sellerId)
 用户已确认以下浏览器验收全部通过：强制登录弹窗及防绕过、验证码登录、登录后回跳、页面刷新后的 Session 恢复、头像上传与显示、退出登录，以及登录主按钮 hover 渐变修复。该个人验收使用 H2 和 Mock 邮件环境，不代表真实 MySQL 全站联调或 SMTP 验收。
 
 本次修复后前端自动化测试 27 项通过、0 失败；Vite 生产构建成功（1738 个模块）。登录主按钮的通用 hover 覆盖已排除，专用 hover 使用轻微加深渐变；样式修复提交为 `a32a6b3`。
+
+## D 正式交付工程合并（`83452eb`）
+
+- D 的 `upstream/lzy` 与原 ABC `e0eab05` 的共同祖先为 `e0eab05`，已普通合并，保留 A/B/C 的业务文件、登录守卫、请求封装及路由；新增评价与举报页面路由，均要求登录。
+- `V008__m06_m07_review_report.sql`、`V009__shared_upload_record.sql` 仍为 `database/migrations/drafts/` 下的迁移草案，正式编号待团队确认。本轮未对 MySQL 执行 SQL；真实数据库迁移与业务验收由 D 及相关负责人完成。
+- Maven `-DskipTests compile` 成功，202 个源文件按 Java 17 release 编译。`ABCDIntegrationTest` 在隔离 H2 中 6 项通过，`DemoProfileStartupTest` 1 项通过，失败、错误、跳过均为 0。首次沙箱运行的上传用例因目录权限返回 503；在正常文件权限下复验全部通过。
+- 前端 `npm test` 27 项通过、0 失败；`npm run build` 成功，转换 1743 个模块。以上为工程验证，不代表真实 MySQL 或浏览器跨模块业务验收通过。
