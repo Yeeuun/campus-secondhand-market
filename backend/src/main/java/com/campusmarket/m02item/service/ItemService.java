@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
  * 管理员强制下架不可重上、已售/下架商品详情仅相关用户可见。
  */
 @Service
-public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAuditPort, ItemQueryPort {
+public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAuditPort, ItemQueryPort, ItemAdminQueryPort {
 
     private static final Logger log = LoggerFactory.getLogger(ItemService.class);
 
@@ -175,6 +175,11 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     }
 
     // ---------------- M08 审核协作 ----------------
+
+    @Override
+    public List<Item> listForAdminAudit() {
+        return itemRepository.findAllForAdminAudit();
+    }
 
     /** 审核通过只改变审核状态，不把卖家自行下架的商品重新上架。 */
     @Transactional

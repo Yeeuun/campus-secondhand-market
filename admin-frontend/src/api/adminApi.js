@@ -1,7 +1,7 @@
 import { httpAdminApi } from './httpAdminApi.js'
 import { mockAdminApi } from './mockAdminApi.js'
 
-const fullHttpMode = import.meta.env.VITE_ADMIN_API_MODE === 'http'
+const fullHttpMode = import.meta.env.VITE_ADMIN_API_MODE !== 'mock'
 const categoryHttpMode = fullHttpMode || import.meta.env.VITE_ADMIN_CATEGORY_API_MODE === 'http'
 const userHttpMode = fullHttpMode || import.meta.env.VITE_ADMIN_USER_API_MODE === 'http'
 export const adminUserHttpMode = userHttpMode

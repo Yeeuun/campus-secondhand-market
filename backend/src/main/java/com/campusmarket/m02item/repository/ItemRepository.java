@@ -105,6 +105,10 @@ public class ItemRepository {
         return list.isEmpty() ? null : list.get(0);
     }
 
+    public List<Item> findAllForAdminAudit() {
+        return jdbcTemplate.query("SELECT " + COLUMNS + " FROM item ORDER BY created_at DESC, id DESC", ITEM_MAPPER);
+    }
+
     /** 加行锁，供上下架、审核与 C 模块接单复用（设计说明书写入顺序：先锁商品行）。 */
     public Item findByIdForUpdate(Long id) {
         List<Item> list = jdbcTemplate.query(
