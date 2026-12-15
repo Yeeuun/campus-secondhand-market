@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -236,6 +238,98 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE,
                     "待交易商品查询失败，无法完成封禁下架");
         }
+    }
+
+    // ---------------- 封禁联合处置（由 E 统一编排） ----------------
+
+    @Override
+    public DisposalCandidates findDisposalCandidates(Long sellerId) {
+        if (sellerId == null || sellerId < 1) {
+            throw new BizException(ErrorCode.INVALID_INPUT, "卖家 ID 不合法");
+        }
+        List<Long> onSale = itemRepository.findOnSaleIdsBySeller(sellerId);
+        List<Long> pendingTrade = pendingTradeItemIds(sellerId);
+        return new DisposalCandidates(
+                onSale == null ? Collections.emptyList() : onSale,
+                pendingTrade == null ? Collections.emptyList() : pendingTrade);
+    }
+
+    @Override
+    public List<LockedItemDetail> lockByIdsAscending(Collection<Long> itemIds) {
+        requireWritableTransaction("lockByIdsAscending");
+        List<Long> ordered = normalizeItemIds(itemIds);
+        List<LockedItemDetail> facts = new ArrayList<>(ordered.size());
+        for (Long itemId : ordered) {
+            // 逐条加锁：WHERE id IN (...) ORDER BY id 不保证加锁顺序，只有逐条才确定
+            Item item = itemRepository.findByIdForUpdate(itemId);
+            if (item == null) {
+                log.info("预锁时商品不存在，已跳过: itemId={}", itemId);
+                continue;
+            }
+            facts.add(new LockedItemDetail(item.id(), item.sellerId(), item.status(),
+                    item.auditStatus(), item.offShelfSource()));
+        }
+        return facts;
+    }
+
+    @Override
+    public List<DisposalResult> offShelfBatchSilently(Collection<Long> itemIds, String reason) {
+        requireWritableTransaction("offShelfBatchSilently");
+        List<Long> ordered = normalizeItemIds(itemIds);
+        List<DisposalResult> results = new ArrayList<>(ordered.size());
+        // 已售商品是否仍属待交易范围只能由订单侧判定，按卖家缓存查询结果
+        Map<Long, Set<Long>> pendingTradeCache = new HashMap<>();
+        for (Long itemId : ordered) {
+            Item item = itemRepository.findByIdForUpdate(itemId);
+            if (item == null) {
+                results.add(new DisposalResult(itemId, false, "ITEM_NOT_FOUND"));
+                continue;
+            }
+            if (ItemStatus.OFF_SHELF.equals(item.status())) {
+                results.add(new DisposalResult(itemId, false, "ALREADY_OFF_SHELF"));
+                continue;
+            }
+            if (ItemStatus.SOLD.equals(item.status())) {
+                Set<Long> pending = pendingTradeCache.computeIfAbsent(item.sellerId(),
+                        sellerId -> new HashSet<>(pendingTradeItemIds(sellerId)));
+                if (!pending.contains(itemId)) {
+                    // 已完成交易的已售商品不在封禁处置范围
+                    results.add(new DisposalResult(itemId, false, "TRADE_COMPLETED"));
+                    continue;
+                }
+            } else if (!ItemStatus.ON_SALE.equals(item.status())) {
+                results.add(new DisposalResult(itemId, false, "UNSUPPORTED_STATUS"));
+                continue;
+            }
+            // 审核状态保持原值：封禁不是审核结论
+            itemRepository.updateStatus(itemId, ItemStatus.OFF_SHELF, ItemStatus.SOURCE_ADMIN,
+                    truncate(reason), item.auditStatus());
+            results.add(new DisposalResult(itemId, true, null));
+        }
+        return results;
+    }
+
+    /** 封禁处置必须由 E 的统一事务驱动，行锁保留到该事务结束。 */
+    private void requireWritableTransaction(String action) {
+        if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
+                || org.springframework.transaction.support.TransactionSynchronizationManager
+                .isCurrentTransactionReadOnly()) {
+            throw new IllegalStateException(action + " 必须在可写事务内调用");
+        }
+    }
+
+    /** 去空、去重并升序排列，保证多行加锁顺序固定。 */
+    private List<Long> normalizeItemIds(Collection<Long> itemIds) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<Long> ordered = new TreeSet<>();
+        for (Long itemId : itemIds) {
+            if (itemId != null && itemId > 0) {
+                ordered.add(itemId);
+            }
+        }
+        return new ArrayList<>(ordered);
     }
 
     private void doForceOffShelf(Long itemId, String reason) {

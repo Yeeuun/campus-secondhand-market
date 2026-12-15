@@ -304,6 +304,25 @@ A 合入后，B 按原规则 `git merge origin/integration/abc` 同步。
 
 回滚：本条仅文档记录，无代码改动。
 
+## 2026-12-15 新增封禁联合处置接口（供 E 编排）
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemGovernancePort.java` | 新增 `findDisposalCandidates`、`lockByIdsAscending`、`offShelfBatchSilently` 及三个 record | E 的批量封禁要求「先完成商品/订单/用户锁定，再统一处置与通知」 | 仅新增方法；`forceOffShelf`、`forceOffShelfBySeller` 行为与签名均不变 |
+| `m02item/service/ItemService.java` | 实现上述三个方法，新增 `requireWritableTransaction`、`normalizeItemIds` 两个私有辅助 | 同上 | 不改变 B 自身发布、上下架、交易协作流程 |
+
+实现要点：
+
+- `findDisposalCandidates` 只读不加锁，返回在售与待交易商品 ID；待交易部分沿用既有 fail-closed 行为，正式环境端口缺失或异常时抛 503，不降级。
+- `lockByIdsAscending` 与 `offShelfBatchSilently` 都先对 ID 去重并按升序排列，再**逐条** `SELECT ... FOR UPDATE`。不使用 `WHERE id IN (...) ORDER BY id FOR UPDATE`，因为 MySQL 不保证该写法下的加锁顺序。
+- 两个方法都要求调用方已开启可写事务，否则抛 `IllegalStateException`，避免行锁提前释放。
+- 处置时按锁内事实复核，不信任候选列表：`off_shelf` 返回 `ALREADY_OFF_SHELF`；`sold` 商品需再次确认为待交易范围，否则返回 `TRADE_COMPLETED` 并跳过，防止把已完成交易的已售商品误下架；非三态值返回 `UNSUPPORTED_STATUS`。
+- 下架时 `off_shelf_source` 写 `admin`，**`audit_status` 保持原值**，不写 `rejected`：封禁不是审核结论。
+- 全程不调用 `notifyDownstream`，不关单、不改会话、不发通知，通知与收尾由 E 在同一事务内完成。
+- 验证：JDK 17，`mvn -DskipTests compile` BUILD SUCCESS。B 无 m02 单元测试基线，本次未新增测试，验证依赖编译与 E 侧联调。
+
+回滚：`git revert` 本提交即可；删除后 `ItemGovernancePort` 恢复为两个方法，既有封禁流程 `forceOffShelfBySeller` 不受影响。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |
