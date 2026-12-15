@@ -52,10 +52,12 @@ class AccountPrelockTest {
 
     @Test void locksDistinctIdsInAscendingOrderAndReturnsFreshStatus() {
         Account first = account(), second = account();
+        jdbc.update("UPDATE `user` SET role='admin' WHERE id=?", second.id());
         jdbc.update("UPDATE `user` SET status='banned' WHERE id=?", second.id());
         var locked = tx().execute(ignored -> users.lockAll(List.of(second.id(), first.id(), second.id())));
         assertThat(locked).extracting(UserDirectoryService.User::id).containsExactly(first.id(), second.id());
         assertThat(locked).extracting(UserDirectoryService.User::status).containsExactly("active", "banned");
+        assertThat(locked).extracting(UserDirectoryService.User::role).containsExactly("user", "admin");
         var order = inOrder(accounts);
         order.verify(accounts).lock(first.id());
         order.verify(accounts).lock(second.id());

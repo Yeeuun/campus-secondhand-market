@@ -243,6 +243,7 @@ abstract class MessageAcceptance {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.senderId").value(buyer.id()));
         var response=mvc.perform(get("/api/v1/conversations").with(authentication(token(buyer)))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(response).doesNotContain("@mail.","email","code_digest");
+        assertThat(json.readTree(response).path("data").path("items").get(0).path("peer").has("role")).isFalse();
     }
     <T> List<T> parallel(int count,Callable<T> operation) throws Exception {
         ExecutorService pool=Executors.newFixedThreadPool(count);
