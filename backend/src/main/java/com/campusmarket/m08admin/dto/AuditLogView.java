@@ -11,5 +11,6 @@ public record AuditLogView(
         Long targetId,
         String target,
         String reason,
+        String detailJson,
         LocalDateTime time) {
 }
