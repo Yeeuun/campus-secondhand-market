@@ -30,7 +30,7 @@ public class OrderFactMySqlLockCheck {
         var jdbc = new JdbcTemplate(source);
         check("campus_market_m04_dev".equals(jdbc.queryForObject("SELECT DATABASE()", String.class)), "database");
         var repository = new TradeOrderRepository(jdbc);
-        var service = new OrderModuleCollaborationService(repository, null, null, null);
+        var service = new OrderModuleCollaborationService(repository, null, null, null, null);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
         var order = new TradeOrder();
         order.setItemId(100L); order.setBuyerId(2L); order.setSellerId(1L);

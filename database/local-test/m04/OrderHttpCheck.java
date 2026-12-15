@@ -176,7 +176,8 @@ public final class OrderHttpCheck {
             return (itemId, buyerId, sellerId) -> CONVERSATIONS.contains(new Conversation(itemId, buyerId, sellerId));
         }
         @Bean OrderNoticePort orderNoticePort(JdbcTemplate jdbc) {
-            return command -> {
+            return new OrderNoticePort() {
+                @Override public long sendOrderNotice(com.campusmarket.m04order.service.OrderNoticeCommand command) {
                 var attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
                 jdbc.update("INSERT INTO m04_test_order_notice(order_id,item_id,buyer_id,seller_id,recipient_id,event_type) VALUES (?,?,?,?,?,?)",
                         command.orderId(), command.itemId(), command.buyerId(), command.sellerId(),
@@ -186,6 +187,10 @@ public final class OrderHttpCheck {
                     throw new IllegalStateException("Injected test notice failure after transactional write");
                 }
                 return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+                }
+                @Override public java.util.List<Long> sendOrderNotices(java.util.List<com.campusmarket.m04order.service.OrderNoticeCommand> commands) {
+                    return commands.stream().map(this::sendOrderNotice).toList();
+                }
             };
         }
 
@@ -202,6 +207,12 @@ public final class OrderHttpCheck {
                             || jdbc.queryForObject("SELECT COUNT(*) FROM user WHERE id=?", Long.class, userId) == 0L) {
                         throw new OrderApplicationService.AccountInactiveException();
                     }
+                }
+                @Override public void lockAndRequireActiveAccounts(java.util.Collection<Long> ids) {
+                    new java.util.TreeSet<>(ids).forEach(this::requireActiveAccount);
+                }
+                @Override public void lockAccountsAndRequireActive(java.util.Collection<Long> ids, java.util.Collection<Long> required) {
+                    new java.util.TreeSet<>(required).forEach(this::requireActiveAccount);
                 }
             };
         }

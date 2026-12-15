@@ -88,8 +88,7 @@ class ABCDIntegrationTest {
     }
     @Test void automaticReviewsUseRealOrderFactsAndRenderDefaultText() throws Exception {
         jdbc.update("UPDATE trade_order SET completed_at=? WHERE id=100",LocalDateTime.now().minusDays(8));
-        assertEquals("ORDER_SCAN_ADAPTER_REQUIRED",assertThrows(com.campusmarket.integration.abcd.support.BusinessException.class,
-                ()->orders.overdueIds(LocalDateTime.now().minusDays(7),0,50)).code);
+        assertTrue(orders.overdueIds(LocalDateTime.now().minusDays(7),0,50).contains(100L));
         assertEquals(2,reviews.fillOverdue(100));
         assertEquals(0,reviews.fillOverdue(100));
         mvc.perform(get("/api/v1/items/10").with(actor(1))).andExpect(status().isOk())
@@ -106,6 +105,8 @@ class ABCDIntegrationTest {
         assertEquals(1,context.getBeansOfType(com.campusmarket.m04order.service.OrderConversationPort.class).size());
         assertEquals(1,context.getBeansOfType(com.campusmarket.m02item.service.OrderClosePort.class).size());
         assertEquals(1,context.getBeansOfType(com.campusmarket.m02item.service.OrderQueryPort.class).size());
+        assertEquals(1,context.getBeansOfType(com.campusmarket.m06review.service.CompletedOrderQueryPort.class).size());
+        assertInstanceOf(ReviewUploadStorage.class, context.getBean(com.campusmarket.common.UploadStorage.class));
         assertInstanceOf(com.campusmarket.m04order.integration.M02OrderItemAdapter.class,
                 context.getBean(com.campusmarket.m04order.service.OrderItemPort.class));
         assertNotNull(context.getBean(com.campusmarket.m04order.service.OrderApplicationService.class));

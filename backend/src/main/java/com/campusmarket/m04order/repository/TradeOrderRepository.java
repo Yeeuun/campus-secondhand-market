@@ -1,6 +1,7 @@
 package com.campusmarket.m04order.repository;
 
 import com.campusmarket.m04order.entity.TradeOrder;
+import com.campusmarket.m04order.entity.OrderStatus;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -68,6 +69,22 @@ public class TradeOrderRepository {
         return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID, rowMapper, id).stream().findFirst();
     }
 
+    /** Unlocked candidates; a caller must revalidate after locking. */
+    public List<TradeOrder> findActiveForUser(long userId) {
+        if (userId < 1) throw new IllegalArgumentException("userId must be positive");
+        return jdbc.query(TradeOrderJdbcSchema.FIND_ACTIVE_FOR_USER, rowMapper,
+                userId, userId, OrderStatus.PENDING_CONFIRM.getValue(), OrderStatus.PENDING_TRADE.getValue());
+    }
+
+    /** Read-only cursor candidates for D; does not lock or change orders. */
+    public List<Long> findCompletedBefore(LocalDateTime cutoff, long afterId, int limit) {
+        if (cutoff == null || afterId < 0 || limit < 1 || limit > 1000) {
+            throw new IllegalArgumentException("cutoff, nonnegative cursor and limit 1..1000 are required");
+        }
+        return jdbc.queryForList(TradeOrderJdbcSchema.FIND_COMPLETED_BEFORE, Long.class,
+                OrderStatus.COMPLETED.getValue(), Timestamp.valueOf(cutoff), afterId, limit);
+    }
+
     public boolean hasRelatedOrder(long itemId, long userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(TradeOrderJdbcSchema.HAS_RELATED_ORDER,
                 Boolean.class, itemId, userId, userId));
@@ -82,6 +99,12 @@ public class TradeOrderRepository {
     public Optional<TradeOrder> findByIdForUpdate(long orderId) {
         return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID_FOR_UPDATE,
                 rowMapper, orderId).stream().findFirst();
+    }
+
+    /** Caller holds the item lock before collecting and individually locking IDs. */
+    public List<Long> findPendingIdsForItem(long itemId) {
+        return jdbc.queryForList(TradeOrderJdbcSchema.FIND_PENDING_IDS_FOR_ITEM, Long.class,
+                itemId, OrderStatus.PENDING_CONFIRM.getValue());
     }
 
     public List<Long> findPendingTradeItemIds(long sellerId) {
@@ -108,6 +131,12 @@ public class TradeOrderRepository {
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
         return closePendingCandidates(candidates, reason, cancelledAt);
     }
+    /** Current locking read; the caller must already hold the item lock. */
+    public List<TradeOrder> findPendingForItemForUpdate(long itemId) {
+        return jdbc.query(TradeOrderJdbcSchema.FIND_PENDING_FOR_ITEM_UPDATE, rowMapper,
+                itemId, OrderStatus.PENDING_CONFIRM.getValue());
+    }
+
     /** B must lock the item first and call this in its withdrawal transaction. */
     public List<TradeOrder> closePendingForItem(long itemId, String reason, LocalDateTime cancelledAt) {
         List<TradeOrder> candidates = jdbc.query(TradeOrderJdbcSchema.FIND_PENDING_FOR_ITEM_UPDATE,

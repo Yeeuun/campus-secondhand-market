@@ -10,6 +10,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class M05OrderNoticeAdapterTest {
+    @Test void batchDelegatesOnceWithExactEvents() {
+        var service=mock(OrderNoticeService.class);
+        var adapter=new M05OrderNoticeAdapter(service);
+        var commands=java.util.List.of(new OrderNoticeCommand(1,2,3,4,3,OrderNoticeEventType.ORDER_ACCEPTED),
+                new OrderNoticeCommand(5,2,6,4,6,OrderNoticeEventType.OTHER_REQUEST_CLOSED));
+        when(service.sendOrderNotices(anyList())).thenReturn(java.util.List.of(10L,11L));
+        assertEquals(java.util.List.of(10L,11L),adapter.sendOrderNotices(commands));
+        verify(service).sendOrderNotices(argThat(batch -> batch.size()==2
+                && batch.get(0).eventType()==com.campusmarket.m05message.service.OrderNoticeEventType.ORDER_ACCEPTED
+                && batch.get(1).eventType()==com.campusmarket.m05message.service.OrderNoticeEventType.OTHER_REQUEST_CLOSED));
+        verify(service,never()).sendOrderNotice(any());
+    }
     @Test void mapsEveryEventAndReturnsConversationId() {
         var service = mock(OrderNoticeService.class);
         var adapter = new M05OrderNoticeAdapter(service);

@@ -143,17 +143,44 @@ class M02OrderAdaptersTest {
         var jdbc = mock(JdbcTemplate.class);
         var repository = new TradeOrderRepository(jdbc);
         when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(7L), eq(8L), eq(8L))).thenReturn(true, false);
-        var service = new OrderModuleCollaborationService(repository, null, null, null);
+        var service = new OrderModuleCollaborationService(repository, null, null, null, null);
         assertTrue(service.hasRelatedOrder(7, 8));
         assertFalse(service.hasRelatedOrder(7, 8));
         assertThrows(IllegalArgumentException.class, () -> service.hasRelatedOrder(0, 8));
         verify(jdbc, times(2)).queryForObject(contains("buyer_id = ? OR seller_id = ?"), eq(Boolean.class), eq(7L), eq(8L), eq(8L));
     }
 
+    @Test void completedOrderCursorQueryFiltersAndValidatesWithoutLocking() {
+        var jdbc = mock(JdbcTemplate.class);
+        var repository = new TradeOrderRepository(jdbc);
+        var cutoff = LocalDateTime.of(2026, 12, 14, 12, 0);
+        when(jdbc.queryForList(contains("status = ? AND completed_at IS NOT NULL AND completed_at <= ? AND id > ? ORDER BY id ASC LIMIT ?"),
+                eq(Long.class), eq("completed"), any(java.sql.Timestamp.class), eq(7L), eq(100)))
+                .thenReturn(List.of(8L, 10L));
+        assertEquals(List.of(8L, 10L), repository.findCompletedBefore(cutoff, 7, 100));
+        verify(jdbc).queryForList(contains("SELECT id FROM trade_order"), eq(Long.class),
+                eq("completed"), any(java.sql.Timestamp.class), eq(7L), eq(100));
+        for (int invalidLimit : List.of(0, 1001)) {
+            assertThrows(IllegalArgumentException.class, () -> repository.findCompletedBefore(cutoff, 7, invalidLimit));
+        }
+        assertThrows(IllegalArgumentException.class, () -> repository.findCompletedBefore(null, 7, 10));
+        assertThrows(IllegalArgumentException.class, () -> repository.findCompletedBefore(cutoff, -1, 10));
+    }
+
+    @Test void completedOrderQueryCollaborationDoesNotRequireWritableTransaction() {
+        var repository = mock(TradeOrderRepository.class);
+        var cutoff = LocalDateTime.of(2026, 12, 14, 12, 0);
+        when(repository.findCompletedBefore(cutoff, 0, 20)).thenReturn(List.of(2L, 5L));
+        var service = new OrderModuleCollaborationService(repository, null, null, null, null);
+        assertEquals(List.of(2L, 5L), service.findCompletedBefore(cutoff, 0, 20));
+        verify(repository).findCompletedBefore(cutoff, 0, 20);
+    }
+
     @Test void offShelfCloseRequiresWritableTransactionAndPropagatesNoticeFailure() {
         var orders = mock(TradeOrderRepository.class);
         var notices = mock(OrderNoticePort.class);
-        var service = new OrderModuleCollaborationService(orders, null, null, notices);
+        var identity = mock(com.campusmarket.m04order.service.OrderIdentityPort.class);
+        var service = new OrderModuleCollaborationService(orders, null, null, notices, identity);
         assertThrows(IllegalStateException.class, () -> service.closePendingForOffShelf(8));
         org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
@@ -162,11 +189,14 @@ class M02OrderAdaptersTest {
             org.springframework.transaction.support.TransactionSynchronizationManager.setCurrentTransactionReadOnly(false);
             var order = new com.campusmarket.m04order.entity.TradeOrder();
             order.setId(4L); order.setItemId(8L); order.setBuyerId(2L); order.setSellerId(3L);
-            when(orders.closePendingForItem(eq(8L), anyString(), any())).thenReturn(List.of(order));
+            order.setStatus(com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM);
+            when(orders.findPendingForItemForUpdate(8)).thenReturn(List.of(order));
+            when(orders.cancel(eq(4L), any(), any(), anyString(), any())).thenReturn(true);
             assertEquals(1, service.closePendingForOffShelf(8));
-            verify(notices).sendOrderNotice(argThat(command -> command.orderId() == 4 && command.recipientId() == 2));
+            verify(notices).sendOrderNotices(argThat(commands -> commands.size() == 1
+                    && commands.get(0).orderId() == 4 && commands.get(0).recipientId() == 2));
             var failure = new IllegalStateException("notification failure");
-            when(notices.sendOrderNotice(any())).thenThrow(failure);
+            when(notices.sendOrderNotices(anyList())).thenThrow(failure);
             assertSame(failure, assertThrows(IllegalStateException.class, () -> service.closePendingForOffShelf(8)));
         } finally {
             org.springframework.transaction.support.TransactionSynchronizationManager.setCurrentTransactionReadOnly(false);
@@ -179,6 +209,8 @@ class M02OrderAdaptersTest {
                 .withBean(ItemRepository.class, () -> mock(ItemRepository.class))
                 .withBean(ItemImageRepository.class, () -> mock(ItemImageRepository.class))
                 .withBean(TradeOrderRepository.class, () -> mock(TradeOrderRepository.class))
+                .withBean(com.campusmarket.m04order.service.OrderIdentityPort.class,
+                        () -> mock(com.campusmarket.m04order.service.OrderIdentityPort.class))
                 .withBean(OrderNoticePort.class, () -> mock(OrderNoticePort.class));
         runner.run(context -> {
             assertNull(context.getStartupFailure());
