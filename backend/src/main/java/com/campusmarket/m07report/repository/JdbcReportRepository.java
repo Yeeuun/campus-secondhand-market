@@ -28,8 +28,17 @@ public class JdbcReportRepository {
     public Page<Report> list(String status, int size, int offset) {
         return new Page<>(jdbc.query("SELECT * FROM report WHERE status=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",mapper(),status,size,offset),jdbc.queryForObject("SELECT COUNT(*) FROM report WHERE status=?",Long.class,status));
     }
+    public java.util.List<Report> findAll() {
+        return jdbc.query("SELECT * FROM report ORDER BY created_at DESC,id DESC", mapper());
+    }
+    public Report findById(long id) {
+        return jdbc.query("SELECT * FROM report WHERE id=?", mapper(), id).stream().findFirst().orElse(null);
+    }
     public Report resolve(long id, String status, String resolution, LocalDateTime now) {
-        if(jdbc.update("UPDATE report SET status=?,resolution=?,updated_at=? WHERE id=?",status,resolution,now,id)==0) throw new BusinessException(404,"REPORT_NOT_FOUND","举报不存在");
+        if(jdbc.update("UPDATE report SET status=?,resolution=?,updated_at=? WHERE id=? AND status='pending'",status,resolution,now,id)==0) {
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM report WHERE id=?", Long.class, id) == 0) throw new BusinessException(404,"REPORT_NOT_FOUND","举报不存在");
+            throw BusinessException.conflict("REPORT_STATE_CONFLICT", "举报已处理，请刷新后重试");
+        }
         return jdbc.queryForObject("SELECT * FROM report WHERE id=?",mapper(),id);
     }
 }

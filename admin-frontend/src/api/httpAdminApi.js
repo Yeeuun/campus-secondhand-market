@@ -109,7 +109,14 @@ export const httpAdminApi = {
   },
 
   async listReports() {
-    return asRows(await request('/admin/reports'), '举报')
+    const reasons = {
+      false_information: '虚假信息', prohibited_item: '违禁物品', harassment: '骚扰',
+      trade_dispute: '交易纠纷', other: '其他',
+    }
+    return asRows(await request('/admin/reports'), '举报').map((row) => ({
+      ...row,
+      reason: reasons[row.reason] || row.reason,
+    }))
   },
 
   async resolveReport(id, decision, action, reason) {

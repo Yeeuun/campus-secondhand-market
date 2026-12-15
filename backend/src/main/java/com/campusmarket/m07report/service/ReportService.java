@@ -41,6 +41,8 @@ public class ReportService implements ReportQueue {
         if(status==null || !Set.of("pending","processed","rejected").contains(status)) throw BusinessException.invalid("举报状态无效");
         return repository.list(status,size,offset);
     }
+    public java.util.List<Report> all() { return repository.findAll(); }
+    public Report find(long id) { return repository.findById(id); }
     @Transactional
     public Report resolve(long id,String status,String resolution) {
         Validation.id(id);

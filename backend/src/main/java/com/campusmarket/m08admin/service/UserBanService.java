@@ -57,6 +57,10 @@ public class UserBanService {
     }
 
     public UserBanResponse ban(long userId, String reason) {
+        return banWithCompletion(userId, reason, () -> {});
+    }
+
+    public UserBanResponse banWithCompletion(long userId, String reason, Runnable completion) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("封禁重试必须由非事务入口发起");
         }
@@ -75,7 +79,7 @@ public class UserBanService {
             var itemCandidates = items.findDisposalCandidates(userId);
             try {
                 return transaction.execute(status -> banOnce(actorId, userId, normalizedReason,
-                        orderService, orderCandidates, itemCandidates));
+                        orderService, orderCandidates, itemCandidates, completion));
             } catch (AccountBanOrderService.BanScopeConflictException conflict) {
                 if (attempt == 2) {
                     throw new AdminApiException(HttpStatus.CONFLICT, "BAN_SCOPE_CONFLICT",
@@ -110,7 +114,7 @@ public class UserBanService {
 
     private UserBanResponse banOnce(long actorId, long userId, String reason,
                                     AccountBanOrderService orderService, List<BanOrderCandidate> orderCandidates,
-                                    ItemGovernancePort.DisposalCandidates itemCandidates) {
+                                    ItemGovernancePort.DisposalCandidates itemCandidates, Runnable completion) {
         TreeSet<Long> itemIds = new TreeSet<>(itemCandidates.onSaleItemIds());
         itemIds.addAll(itemCandidates.pendingTradeItemIds());
         orderCandidates.forEach(candidate -> itemIds.add(candidate.itemId()));
@@ -175,6 +179,7 @@ public class UserBanService {
             audit.appendBan(actorId, userId, firstBan ? "USER_BANNED" : "USER_BAN_SUPPLEMENTED",
                     reason, toJson(detail));
         }
+        completion.run();
         String message = firstBan ? "封禁成功" : cancelled.isEmpty() && offShelf.isEmpty()
                 ? "该用户已处于封禁状态" : "封禁补充处置完成";
         return new UserBanResponse(userId, "banned", cancelled.size(), offShelf.size(), message);
