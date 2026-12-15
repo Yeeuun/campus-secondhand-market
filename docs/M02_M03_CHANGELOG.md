@@ -319,6 +319,7 @@ A 合入后，B 按原规则 `git merge origin/integration/abc` 同步。
 - 处置时按锁内事实复核，不信任候选列表：`off_shelf` 返回 `ALREADY_OFF_SHELF`；`sold` 商品需再次确认为待交易范围，否则返回 `TRADE_COMPLETED` 并跳过，防止把已完成交易的已售商品误下架；非三态值返回 `UNSUPPORTED_STATUS`。
 - 下架时 `off_shelf_source` 写 `admin`，**`audit_status` 保持原值**，不写 `rejected`：封禁不是审核结论。
 - 全程不调用 `notifyDownstream`，不关单、不改会话、不发通知，通知与收尾由 E 在同一事务内完成。
+- **调用顺序约束**：本批订单必须在商品处置之后才取消。已售商品是否仍属处置范围依赖订单侧待交易查询，订单一旦取消，`sold` 商品就无法再区分「待交易」与「已完成」，会被判为 `TRADE_COMPLETED` 而跳过。
 - 验证：JDK 17，`mvn -DskipTests compile` BUILD SUCCESS。B 无 m02 单元测试基线，本次未新增测试，验证依赖编译与 E 侧联调。
 
 回滚：`git revert` 本提交即可；删除后 `ItemGovernancePort` 恢复为两个方法，既有封禁流程 `forceOffShelfBySeller` 不受影响。

@@ -32,6 +32,8 @@ public interface ItemGovernancePort {
      * 已持锁前提下的静默处置：只把商品置为管理员下架，不回调订单与会话、不发通知。
      * 已完成交易的已售商品不会被下架，跳过原因通过返回值反馈。
      * 审核状态保持不变：封禁不是审核结论，不应写入审核驳回。
+     * 调用顺序要求：必须在本批订单被取消之前调用。已售商品是否仍属处置范围依赖
+     * 订单侧的待交易查询，订单一旦取消就无法再区分「待交易」与「已完成」。
      */
     List<DisposalResult> offShelfBatchSilently(Collection<Long> itemIds, String reason);
 
