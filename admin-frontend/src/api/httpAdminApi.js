@@ -154,13 +154,17 @@ export const httpAdminApi = {
   },
 
   async listUsers() {
-    return asRows(await request('/admin/users'), '用户')
+    return asRows(await request('/admin/users'), '用户').map((row) => ({
+      ...row,
+      name: row.nickname,
+      joinedAt: row.registeredAt?.slice(0, 10) || '',
+    }))
   },
 
   async setUserStatus(id, status, reason) {
-    return request('/admin/users/' + encodeURIComponent(id) + '/status', {
-      method: 'PATCH',
-      body: { status, reason },
+    return request('/admin/users/' + encodeURIComponent(id) + (status === 'banned' ? '/ban' : '/unban'), {
+      method: 'PUT',
+      body: { reason },
     })
   },
 

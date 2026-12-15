@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { adminApi, adminApiMode } from './api/adminApi.js'
+import { adminApi, adminApiMode, adminUserHttpMode } from './api/adminApi.js'
 import { httpAdminApi } from './api/httpAdminApi.js'
 
 const navItems = [
@@ -38,7 +38,7 @@ function statusLabel(status) {
   return ({ pending: '待处理', upheld: '已成立', rejected: '已驳回', active: '正常', banned: '已封禁', muted: '已禁言', on_sale: '在售', sold: '已售', off_shelf: '已下架', approved: '已通过', rejectedAudit: '已驳回', pendingAudit: '待审核' })[status] || status
 }
 function actionLabel(action) {
-  return ({ CATEGORY_CREATED: '新增分类', CATEGORY_UPDATED: '修改分类', CATEGORY_ENABLED: '启用分类', CATEGORY_DISABLED: '停用分类', ORDER_CANCELLED: '管理员取消订单' })[action] || action
+  return ({ CATEGORY_CREATED: '新增分类', CATEGORY_UPDATED: '修改分类', CATEGORY_ENABLED: '启用分类', CATEGORY_DISABLED: '停用分类', ORDER_CANCELLED: '管理员取消订单', USER_BANNED: '封禁用户', USER_BAN_SUPPLEMENTED: '补充封禁处置', USER_UNBANNED: '解除封禁' })[action] || action
 }
 function openDialog(kind, row = null, decision = '') {
   dialog.open = true
@@ -131,7 +131,7 @@ onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检�
     <main class="main-area">
       <header class="topbar">
         <div><div class="breadcrumb">管理后台 <span>/</span> {{ pageTitle }}</div><h1>{{ pageTitle }}</h1></div>
-        <div class="top-actions"><span class="mock-indicator"><i></i>{{ adminApiMode === 'mock' ? '模拟数据' : adminApiMode === 'category-http' ? '分类接口联调 · 其他模块演示数据' : '真实接口' }}</span><button class="icon-button" title="刷新数据" @click="loadAll">↻</button><div class="top-avatar">管</div></div>
+        <div class="top-actions"><span class="mock-indicator"><i></i>{{ adminApiMode === 'mock' ? '模拟数据' : adminApiMode === 'category-http' ? '分类接口联调' : adminApiMode === 'user-http' ? '用户治理接口联调' : adminApiMode === 'category-user-http' ? '分类与用户接口联调' : '真实接口' }}</span><button class="icon-button" title="刷新数据" @click="loadAll">↻</button><div class="top-avatar">管</div></div>
       </header>
 
       <div class="content-area">
@@ -152,7 +152,7 @@ onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检�
               <div v-for="log in logs.slice(0, 3)" :key="log.id" class="mini-log"><span class="log-dot"></span><div><strong>{{ actionLabel(log.action) }}</strong><small>{{ log.target }} · {{ log.time }}</small></div></div>
             </section>
           </div>
-          <div class="notice-strip"><span>i</span><p>所有后台处置均应填写理由并留下审计记录。{{ adminApiMode === 'mock' ? '当前页面使用模拟数据。' : adminApiMode === 'category-http' ? '分类与分类审计使用真实接口，其他模块仍使用演示数据。' : '当前页面使用真实接口。' }}</p></div>
+          <div class="notice-strip"><span>i</span><p>所有后台处置均应填写理由并留下审计记录。{{ adminApiMode === 'mock' ? '当前页面使用模拟数据。' : adminApiMode === 'category-http' ? '分类与审计使用真实接口，其他模块仍使用演示数据。' : adminApiMode === 'user-http' ? '用户治理与审计使用真实接口，其他页面仍使用演示数据。' : adminApiMode === 'category-user-http' ? '分类、用户治理与审计使用真实接口，其他页面仍使用演示数据。' : '当前页面使用真实接口。' }}</p></div>
         </section>
 
         <section v-else-if="page === 'products'" class="page-content">
@@ -186,9 +186,9 @@ onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检�
         </section>
 
         <section v-else-if="page === 'users'" class="page-content">
-          <div class="page-intro"><div><h2>用户治理</h2><p>查看违规用户并执行封禁或解封；实际账号联动将在接入 A 模块时完成。</p></div><span class="count-pill">{{ filteredUsers.length }} 位用户</span></div>
-          <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.users" placeholder="搜索昵称、邮箱或用户 ID" /></label></div><div class="table-wrap"><table><thead><tr><th>用户</th><th>注册时间</th><th>举报记录</th><th>账号状态</th><th class="align-right">操作</th></tr></thead><tbody>
-            <tr v-for="row in filteredUsers" :key="row.id"><td><div class="user-cell"><span class="user-avatar">{{ row.name.slice(0,1) }}</span><div><strong>{{ row.name }}</strong><small>{{ row.email }} · #{{ row.id }}</small></div></div></td><td class="muted">{{ row.joinedAt }}</td><td>{{ row.reports }} 条</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><button v-if="row.status === 'active'" class="button button-danger-light" @click="openDialog('user', row, 'ban')">封禁用户</button><button v-else class="button button-quiet" @click="openDialog('user', row, 'unban')">解除封禁</button></td></tr>
+          <div class="page-intro"><div><h2>用户治理</h2><p>查看用户并执行封禁或解封。</p></div><span class="count-pill">{{ filteredUsers.length }} 位用户</span></div>
+          <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.users" placeholder="搜索昵称、邮箱或用户 ID" /></label></div><div class="table-wrap"><table><thead><tr><th>用户</th><th>注册时间</th><th v-if="!adminUserHttpMode">举报记录</th><th>账号状态</th><th class="align-right">操作</th></tr></thead><tbody>
+            <tr v-for="row in filteredUsers" :key="row.id"><td><div class="user-cell"><span class="user-avatar">{{ row.name.slice(0,1) }}</span><div><strong>{{ row.name }}</strong><small>{{ row.email }} · #{{ row.id }}</small></div></div></td><td class="muted">{{ row.joinedAt }}</td><td v-if="!adminUserHttpMode">{{ row.reports }} 条</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><span v-if="row.role === 'admin'">管理员</span><button v-else-if="row.status === 'active'" class="button button-danger-light" @click="openDialog('user', row, 'ban')">封禁用户</button><button v-else-if="row.status === 'banned'" class="button button-quiet" @click="openDialog('user', row, 'unban')">解除封禁</button></td></tr>
             <tr v-if="!filteredUsers.length"><td colspan="5"><div class="empty-state">没有找到用户</div></td></tr>
           </tbody></table></div></div>
         </section>
@@ -196,12 +196,12 @@ onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检�
         <section v-else class="page-content">
           <div class="page-intro"><div><h2>审计日志</h2><p>查看后台处置记录。日志为只读列表，操作人、对象、理由和时间用于追溯。</p></div><span class="count-pill">{{ filteredLogs.length }} 条记录</span></div>
           <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.logs" placeholder="搜索操作人、动作、对象或理由" /></label><span class="read-only-tag">只读</span></div><div class="table-wrap"><table><thead><tr><th>操作时间</th><th>操作人</th><th>操作动作</th><th>操作对象</th><th>处置理由</th></tr></thead><tbody>
-            <tr v-for="row in filteredLogs" :key="row.id"><td class="muted nowrap">{{ row.time }}</td><td>{{ row.actor }}</td><td><span class="action-label">{{ actionLabel(row.action) }}</span></td><td>{{ row.target }}</td><td class="reason-text">{{ row.reason }}</td></tr>
+            <tr v-for="row in filteredLogs" :key="row.id"><td class="muted nowrap">{{ row.time?.replace('T', ' ') }}</td><td>{{ row.actor }}</td><td><span class="action-label">{{ actionLabel(row.action) }}</span></td><td>{{ row.target }}</td><td class="reason-text">{{ row.reason }}</td></tr>
             <tr v-if="!filteredLogs.length"><td colspan="5"><div class="empty-state">暂无审计记录</div></td></tr>
           </tbody></table></div></div>
         </section>
       </div>
-      <footer class="footer"><span>校园集市管理后台</span><span>{{ adminApiMode === 'mock' ? '前端演示版本 · 使用模拟数据' : adminApiMode === 'category-http' ? '分类接口联调版本 · 其他模块仍为演示数据' : '管理后台接口模式' }}</span></footer>
+      <footer class="footer"><span>校园集市管理后台</span><span>{{ adminApiMode === 'mock' ? '前端演示版本 · 使用模拟数据' : adminApiMode === 'category-http' ? '分类接口联调 · 其他页面为演示数据' : adminApiMode === 'user-http' ? '用户治理接口联调 · 其他页面为演示数据' : adminApiMode === 'category-user-http' ? '分类与用户接口联调 · 其他页面为演示数据' : '管理后台接口模式' }}</span></footer>
     </main>
 
     <div v-if="toast" class="toast-message" role="status">{{ toast }}</div>
@@ -212,7 +212,7 @@ onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检�
         <template v-if="dialog.kind === 'category'"><label class="field-label">分类名称<input v-model="form.name" maxlength="40" placeholder="例如：教材书籍" /></label><div class="form-grid"><label class="field-label">父分类<select v-model="form.parentId"><option :value="null">一级分类</option><option v-for="parent in categories.filter((item) => item.parentId == null && item.id !== dialog.row?.id)" :key="parent.id" :value="parent.id">{{ parent.name }}</option></select></label><label class="field-label">排序值<input v-model.number="form.sort" type="number" min="0" /></label><label class="field-label">分类状态<select v-model="form.enabled"><option :value="true">启用</option><option :value="false">停用</option></select></label></div><label class="field-label">操作理由 <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="说明新增、修改或启停分类的理由，记录会进入审计日志"></textarea></label><p class="form-hint">最多两级；禁止创建交友、约会类目。停用只影响后续选择，不删除已关联数据。</p></template>
         <template v-else-if="dialog.kind === 'product'"><div class="decision-context"><strong>{{ dialog.row?.title }}</strong><span>商品 #{{ dialog.row?.id }} · {{ dialog.row?.seller }}</span></div><label v-if="form.decision === 'remove'" class="field-label">处置理由 <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="说明违规原因，便于发布者查看与后续追溯"></textarea></label><p v-else class="form-hint">审核通过只更新审核状态；不会改变商品当前的在售、已售或下架状态。</p></template>
         <template v-else-if="dialog.kind === 'report'"><div class="decision-context"><strong>{{ dialog.row?.target }}</strong><span>举报人：{{ dialog.row?.reporter }} · 原因：{{ dialog.row?.reason }}</span><p>{{ dialog.row?.description }}</p></div><label v-if="form.decision === 'uphold'" class="field-label">处置动作<select v-model="form.action"><option value="违规下架商品">违规下架商品</option><option value="封禁用户">封禁用户</option><option value="取消违规订单">取消违规订单</option></select></label><label class="field-label">{{ form.decision === 'reject' ? '驳回理由' : '处置理由' }} <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="填写处理依据"></textarea></label><p class="form-hint">实际执行下架、封禁或取消订单，需要等待对应业务模块接口接入。</p></template>
-        <template v-else><div class="decision-context"><strong>{{ dialog.row?.name }}</strong><span>{{ dialog.row?.email }} · 用户 #{{ dialog.row?.id }}</span></div><label class="field-label">操作理由 <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="填写操作依据"></textarea></label><p class="form-hint">接入后端后，封禁还需使已有会话失效，并下架该用户在售商品。</p></template>
+        <template v-else><div class="decision-context"><strong>{{ dialog.row?.name }}</strong><span>{{ dialog.row?.email }} · 用户 #{{ dialog.row?.id }}</span></div><label class="field-label">操作理由 <em>必填</em><textarea v-model="form.reason" rows="3" maxlength="200" placeholder="填写操作依据"></textarea></label><p class="form-hint">{{ form.decision === 'ban' ? '封禁会取消关联的未完成订单，并按规则处置商品和通知。' : '解封只恢复账号状态，不恢复已取消的订单或已下架商品。' }}</p></template>
         <div class="modal-actions"><button class="button button-quiet" :disabled="busy" @click="closeDialog">取消</button><button class="button button-primary" :disabled="busy" @click="dialog.kind === 'category' ? saveCategory() : dialog.kind === 'product' ? submitProductReview() : dialog.kind === 'report' ? submitReportDecision() : submitUserStatus()">{{ busy ? '处理中…' : '确认提交' }}</button></div>
       </section>
     </div>

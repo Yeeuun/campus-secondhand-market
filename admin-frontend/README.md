@@ -1,6 +1,6 @@
 # CampusMarket 管理后台前端
 
-Vue 3 + Vite 的 E（M08 管理员审核与举报处置）前端起步工程，位于仓库根目录 `frontend/`。默认使用 `src/api/mockAdminApi.js`，便于在后端接口未齐备时继续开发页面。
+Vue 3 + Vite 的 E（M08 管理后台）前端工程，位于仓库根目录 `admin-frontend/`。默认使用 `src/api/mockAdminApi.js`，便于在后端接口未齐备时继续开发页面。
 
 ## 本地启动
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Vite 将 `/api` 和 `/uploads` 代理到 `http://localhost:8080`。
+Vite 使用 5174 端口，将 `/api` 和 `/uploads` 代理到 `http://localhost:8080`。
 
 ## 当前页面
 
@@ -24,7 +24,7 @@ Vite 将 `/api` 和 `/uploads` 代理到 `http://localhost:8080`。
 
 ## 接入状态
 
-`VITE_ADMIN_API_MODE=mock` 是默认模式。设置 `VITE_ADMIN_CATEGORY_API_MODE=http` 可单独连接分类与分类审计接口；这要求后端已执行 `database/migrations/V001__create_category_and_audit_log.sql`，并且 M01 已提供管理员会话身份。商品、用户、举报、统计等接口依赖 A/B/C/D 模块服务契约，尚未接通时应继续使用 mock。
+`VITE_ADMIN_API_MODE=mock` 是默认模式。设置 `VITE_ADMIN_CATEGORY_API_MODE=http` 可连接分类接口；设置 `VITE_ADMIN_USER_API_MODE=http` 可连接真实用户列表、封禁、解封与审计接口。真实接口要求后端已执行 M08 审计表迁移，并且 M01 已提供管理员会话身份。商品、举报和其他统计接口仍使用 mock。
 
 服务端管理接口必须校验登录 Principal 和 `ADMIN` 角色；M01 还需由可信认证过滤器设置 `authenticatedUserId` 请求属性。前端隐藏页面或按钮不能代替权限检查。分类变更要求填写理由，并在同一事务写入只读审计日志。
 

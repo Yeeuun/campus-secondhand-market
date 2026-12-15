@@ -11,6 +11,8 @@ npm run dev
 
 前端地址为 `http://127.0.0.1:5173`，后端地址为 `http://127.0.0.1:8080`。Vite 只将相对路径 `/api`、`/uploads` 代理到后端。浏览器统一使用 `127.0.0.1`，通过服务端 Session Cookie 登录；写请求的 CSRF 令牌由 A 的 Axios 请求封装从内存附加。前端不模拟身份，不使用 `X-Debug-User-Id`。
 
+设置 `VITE_ADMIN_FRONTEND_URL` 后，管理员通过校园邮箱登录会跳转到独立的 `admin-frontend/`；普通用户继续进入商品页面。管理员端和用户端需使用同一主机名，以共享后端 Session Cookie。
+
 正式运行要求已启动本地后端并完成数据库迁移。Mock 邮箱验证码仅按后端明确的 dev/test 配置使用，收件说明见 `docs/m01/`。不得对公网启用 Mock。
 
 ## 页面路由

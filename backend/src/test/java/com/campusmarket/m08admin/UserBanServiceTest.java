@@ -79,6 +79,42 @@ class UserBanServiceTest {
         verifyNoInteractions(notices);
     }
 
+    @Test void unbanWritesAccountStatusAndAudit() {
+        when(users.lockAll(anyCollection())).thenReturn(List.of(
+                new UserDirectoryService.User(2, "user", null, "banned", "user")));
+        doAnswer(call -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            jdbc.update("UPDATE account_state SET status='active' WHERE id=2");
+            return null;
+        }).when(accountStatuses).setBanned(2, false);
+        var response = service.unban(2, "  appeal accepted  ");
+        assertEquals("active", response.status());
+        assertEquals("active", jdbc.queryForObject("SELECT status FROM account_state WHERE id=2", String.class));
+        assertEquals("USER_UNBANNED", jdbc.queryForObject("SELECT action FROM audit_log", String.class));
+        assertEquals("appeal accepted", jdbc.queryForObject("SELECT reason FROM audit_log", String.class));
+        verifyNoInteractions(orders, notices, items, tradeItems);
+    }
+
+    @Test void repeatedUnbanDoesNotWriteAudit() {
+        var response = service.unban(2, "reason");
+        assertEquals("该用户未处于封禁状态", response.message());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Integer.class));
+        verify(accountStatuses, never()).setBanned(anyLong(), anyBoolean());
+    }
+
+    @Test void unbanAuditFailureRollsBackAccountStatus() {
+        jdbc.update("UPDATE account_state SET status='banned' WHERE id=2");
+        when(users.lockAll(anyCollection())).thenReturn(List.of(
+                new UserDirectoryService.User(2, "user", null, "banned", "user")));
+        doAnswer(call -> {
+            jdbc.update("UPDATE account_state SET status='active' WHERE id=2");
+            return null;
+        }).when(accountStatuses).setBanned(2, false);
+        jdbc.execute("DROP TABLE audit_log");
+        assertThrows(Exception.class, () -> service.unban(2, "reason"));
+        assertEquals("banned", jdbc.queryForObject("SELECT status FROM account_state WHERE id=2", String.class));
+    }
+
     @Test void repeatedBanWithoutChangesHasNoNewAuditOrStatusWrite() {
         when(users.lockAll(anyCollection())).thenReturn(List.of(new UserDirectoryService.User(2, "user", null, "banned", "user")));
         var response = service.ban(2, "reason");

@@ -86,6 +86,28 @@ public class UserBanService {
         throw new IllegalStateException("封禁重试次数异常");
     }
 
+    public UserBanResponse unban(long userId, String reason) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("解封需要独立的事务入口");
+        }
+        long actorId = actors.requireAdminId();
+        if (userId < 1 || reason == null || reason.trim().isEmpty() || reason.trim().length() > 200) {
+            throw new IllegalArgumentException("用户 ID 或解封理由不合法");
+        }
+        return transaction.execute(status -> {
+            var target = users.lockAll(List.of(userId)).get(0);
+            if (!"user".equals(target.role())) {
+                throw new AdminApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "不能解封管理员账号");
+            }
+            if (!"banned".equals(target.status())) {
+                return new UserBanResponse(userId, target.status(), 0, 0, "该用户未处于封禁状态");
+            }
+            accountStatuses.setBanned(userId, false);
+            audit.append(actorId, "user", userId, "USER_UNBANNED", reason.trim());
+            return new UserBanResponse(userId, "active", 0, 0, "解封成功");
+        });
+    }
+
     private UserBanResponse banOnce(long actorId, long userId, String reason,
                                     AccountBanOrderService orderService, List<BanOrderCandidate> orderCandidates,
                                     ItemGovernancePort.DisposalCandidates itemCandidates) {

@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** Internal module boundary. Never exposes email or authentication material. */
+/** Internal module boundary; only the administrator directory projection contains email. */
 @Service
 public class UserDirectoryService {
     public record User(long id, String nickname, String avatarUrl, String status, String role) {
@@ -20,9 +20,15 @@ public class UserDirectoryService {
         }
         @JsonIgnore public String role() { return role; }
     }
+    public record AdminUser(long id, String email, String nickname, String role, String status,
+                            java.time.Instant registeredAt) {}
     private final AccountRepository accounts;
     public UserDirectoryService(AccountRepository accounts) { this.accounts = accounts; }
     public User find(long id) { return map(accounts.find(id).orElse(null)); }
+    public List<AdminUser> listForAdmin() {
+        return accounts.findAllForAdmin().stream().map(account -> new AdminUser(account.id(), account.email(),
+                account.nickname(), account.role(), account.status(), account.registeredAt())).toList();
+    }
     /** Caller owns a transaction; lock participants in ascending ID order. */
     public User lock(long id) { return map(accounts.lock(id).orElse(null)); }
     /** Locks every distinct account in ID order until the caller's writable transaction ends. */
