@@ -101,6 +101,12 @@ public class TradeOrderRepository {
                 rowMapper, orderId).stream().findFirst();
     }
 
+    /** Caller holds the item lock before collecting and individually locking IDs. */
+    public List<Long> findPendingIdsForItem(long itemId) {
+        return jdbc.queryForList(TradeOrderJdbcSchema.FIND_PENDING_IDS_FOR_ITEM, Long.class,
+                itemId, OrderStatus.PENDING_CONFIRM.getValue());
+    }
+
     public List<Long> findPendingTradeItemIds(long sellerId) {
         return jdbc.queryForList(TradeOrderJdbcSchema.FIND_PENDING_TRADE_ITEM_IDS, Long.class,
                 sellerId, com.campusmarket.m04order.entity.OrderStatus.PENDING_TRADE.getValue());
@@ -125,6 +131,12 @@ public class TradeOrderRepository {
                 com.campusmarket.m04order.entity.OrderStatus.PENDING_CONFIRM.getValue());
         return closePendingCandidates(candidates, reason, cancelledAt);
     }
+    /** Current locking read; the caller must already hold the item lock. */
+    public List<TradeOrder> findPendingForItemForUpdate(long itemId) {
+        return jdbc.query(TradeOrderJdbcSchema.FIND_PENDING_FOR_ITEM_UPDATE, rowMapper,
+                itemId, OrderStatus.PENDING_CONFIRM.getValue());
+    }
+
     /** B must lock the item first and call this in its withdrawal transaction. */
     public List<TradeOrder> closePendingForItem(long itemId, String reason, LocalDateTime cancelledAt) {
         List<TradeOrder> candidates = jdbc.query(TradeOrderJdbcSchema.FIND_PENDING_FOR_ITEM_UPDATE,

@@ -21,13 +21,15 @@ public class OrderModuleCollaborationService {
     private final OrderLockingService locking;
     private final OrderItemPort items;
     private final OrderNoticePort notices;
+    private final OrderIdentityPort identity;
 
     public OrderModuleCollaborationService(TradeOrderRepository orders, OrderLockingService locking,
-                                          OrderItemPort items, OrderNoticePort notices) {
+                                          OrderItemPort items, OrderNoticePort notices, OrderIdentityPort identity) {
         this.orders = orders;
         this.locking = locking;
         this.items = items;
         this.notices = notices;
+        this.identity = identity;
     }
 
     /**
@@ -43,16 +45,35 @@ public class OrderModuleCollaborationService {
                 || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
             throw new IllegalStateException("B must call within a writable item-lock transaction");
         }
-        var closed = orders.closePendingForItem(itemId, "商品已下架", OrderBusinessClock.now());
-        closed.forEach(order -> send(order, order.getBuyerId(), OrderNoticeEventType.ITEM_OFF_SHELF_CLOSED));
-        return closed.size();
+        // B holds the item lock. This current read locks all pending orders before any user lock.
+        var pending = orders.findPendingForItemForUpdate(itemId).stream()
+                .sorted(java.util.Comparator.comparing(TradeOrder::getId)).toList();
+        if (pending.isEmpty()) return 0;
+        var users = new java.util.TreeSet<Long>();
+        for (TradeOrder order : pending) {
+            if (order.getItemId() != itemId || order.getStatus() != OrderStatus.PENDING_CONFIRM)
+                throw new OrderApplicationService.OrderConflictException("Order scope changed");
+            users.add(order.getBuyerId());
+            users.add(order.getSellerId());
+        }
+        identity.lockAccountsAndRequireActive(users, List.of());
+        var commands = new java.util.ArrayList<OrderNoticeCommand>();
+        var cancelledAt = OrderBusinessClock.now();
+        for (TradeOrder order : pending) {
+            if (!orders.cancel(order.getId(), OrderStatus.PENDING_CONFIRM, CancelBy.SYSTEM, "商品已下架", cancelledAt))
+                throw new OrderApplicationService.OrderConflictException("Order status changed");
+            commands.add(new OrderNoticeCommand(order.getId(), itemId, order.getBuyerId(), order.getSellerId(),
+                    order.getBuyerId(), OrderNoticeEventType.ITEM_OFF_SHELF_CLOSED));
+        }
+        notices.sendOrderNotices(commands);
+        return commands.size();
     }
 
     /**
      * Internal E-module capability only. The caller must authorize the administrator and retain
      * its own audit identity; no user-facing M04 REST endpoint is exposed for this operation.
      */
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public OrderDecisionResponse cancelByAdmin(long orderId, String reason) {
         if (orderId < 1) throw new IllegalArgumentException("orderId must be positive");
         if (reason == null || reason.isBlank() || reason.trim().length() > 200) {
@@ -67,8 +88,15 @@ public class OrderModuleCollaborationService {
             throw new OrderApplicationService.OrderConflictException(exception.getMessage());
         }
 
+        identity.lockAccountsAndRequireActive(List.of(order.getBuyerId(), order.getSellerId()), List.of());
+
         if (order.getStatus() == OrderStatus.PENDING_TRADE) {
             if ("sold".equals(locked.item().status())) {
+                // B's restore policy reads account/item facts with ordinary SELECTs.
+                // An older REPEATABLE_READ snapshot could otherwise restore a banned seller's item.
+                if (!Integer.valueOf(java.sql.Connection.TRANSACTION_READ_COMMITTED).equals(
+                        TransactionSynchronizationManager.getCurrentTransactionIsolationLevel()))
+                    throw new IllegalStateException("Admin item restoration requires a READ_COMMITTED transaction");
                 OrderItemPort.AdminCancellationItemDisposition disposition =
                         items.handleAdminCancellation(locked.item());
                 if (disposition == null) throw new IllegalStateException("Admin item disposition is required");
