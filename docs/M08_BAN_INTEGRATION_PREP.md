@@ -60,7 +60,7 @@
 
 ## E 编排实现进度
 
-2026-12-15，已核对 ABC `b070bf9` 中锁内 `User.role()`，以及 `origin/lyj` 的商品批量接口、`origin/ymz` 的 `AccountBanOrderService` 和真实 MySQL 专项结果。E 已新增 `PUT /api/v1/admin/users/{id}/ban`、独立 `READ_COMMITTED` 事务、最多 3 次范围冲突尝试、买卖家差异处置、M05 批量通知及结构化审计。审计明细表脚本暂放 `database/migrations/drafts/M08__create_audit_log_detail.sql`，正式迁移编号待团队确认。
+2026-12-15，已核对 ABC `b070bf9` 中锁内 `User.role()`，以及 `origin/lyj` 的商品批量接口、`origin/ymz` 的 `AccountBanOrderService` 和真实 MySQL 专项结果。E 已新增 `PUT /api/v1/admin/users/{id}/ban`、独立 `READ_COMMITTED` 事务、最多 3 次范围冲突尝试、买卖家差异处置、M05 批量通知及结构化审计。审计明细表脚本已编号为 `database/migrations/V010__m08_audit_log_detail.sql`。
 
 组合 ABC/B/C/E 源码 Java 17 编译成功；E 封禁 8 项 H2 定向测试和原单笔取消 16 项回归通过。隔离 MySQL 已跑通买卖家封禁及缺失会话、审计失败回滚，详见 `docs/M08_BAN_MYSQL_INTEGRATION_RESULTS.md`。C 最终 `311deb6` 已补订单创建账号行锁屏障，E 已按其新隔离要求调整单笔取消并重跑定向回归。**正式合并基线验收、浏览器页面联调和 E 的联合并发验证尚未完成。**
 

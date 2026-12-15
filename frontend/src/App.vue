@@ -12,7 +12,7 @@ async function retry() {
 </script>
 <template>
   <div class="m01-shell">
-    <AppHeader v-if="session.user && !route.meta.adminShell" />
+    <AppHeader v-if="session.user" />
     <main v-if="session.phase === 'idle' || session.phase === 'loading'" class="connection" aria-live="polite">
       <span class="m01-spinner large"></span><h1>正在确认登录状态</h1><p>正在与校园集市连接，请稍候。</p>
     </main>

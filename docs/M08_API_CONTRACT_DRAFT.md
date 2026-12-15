@@ -25,9 +25,10 @@
 | 新增分类 | `POST /categories` | M08 维护 |
 | 修改或启停分类 | `PUT /categories/{categoryId}` | M08 维护 |
 | 停用或启用分类 | `PATCH /categories/{categoryId}/status` | M08 维护；只更新状态，不物理删除 |
-| 用户列表 | `GET /users` | 用户数据归 M01；返回字段需遵守最小必要 |
+| 用户列表 | `GET /users` | 已接入 M01 只读账号目录；仅管理员可访问 |
 | 管理员取消单笔订单 | `POST /orders/{orderId}/cancel` | 已按 C 契约接入，E 鉴权和审计，C 执行取消；详情见 M08_C_ORDER_INTEGRATION.md |
-| 封禁用户 | `PUT /users/{userId}/ban` | E 已接入封禁编排，仍待四方真实 MySQL 联调；解封语义尚未接入 |
+| 封禁用户 | `PUT /users/{userId}/ban` | E 编排账号、商品、订单、通知及审计；请求体 `{ "reason": "..." }` |
+| 解封用户 | `PUT /users/{userId}/unban` | E 调用 M01 恢复账号并写审计；不恢复已取消订单或下架商品 |
 | 审计日志列表 | `GET /audit-logs` | M08 维护，只读、追加写入 |
 
 ## 3. 请求字段草案

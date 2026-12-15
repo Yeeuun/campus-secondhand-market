@@ -12,7 +12,6 @@ import MyItems from '../views/items/MyItems.vue'
 import Favorites from '../views/items/Favorites.vue'
 import ReviewView from '../views/ReviewView.vue'
 import ReportView from '../views/ReportView.vue'
-import AdminConsole from '../views/admin/AdminConsole.vue'
 import { createAuthGuard } from './authGuard.js'
 
 export const router = createRouter({
@@ -31,7 +30,6 @@ export const router = createRouter({
     { path: '/messages', name: 'messages', component: MessagesView, meta: { requiresAuth: true } },
     { path: '/profiles/:id(\\d+)', name: 'public-profile', component: PublicProfileView, meta: { requiresAuth: true } },
     { path: '/reports/new', name: 'report-not-integrated', component: ReportView, meta: { requiresAuth: true } },
-    { path: '/admin', name: 'admin', component: AdminConsole, meta: { requiresAuth: true, adminShell: true } },
     { path: '/:pathMatch(.*)*', redirect: '/items' },
   ],
   scrollBehavior: () => ({ top: 0 }),

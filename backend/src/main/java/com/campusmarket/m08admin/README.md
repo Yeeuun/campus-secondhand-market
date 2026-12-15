@@ -16,7 +16,7 @@
 
 - 分类管理和分类审计接口：`/api/v1/admin/categories`、`/api/v1/admin/audit-logs`。
 - 单笔管理员取消入口：`POST /api/v1/admin/orders/{id}/cancel`，请求体 `{ "reason": "..." }`。E 校验身份并在显式 `READ_COMMITTED` 事务内调用 C 的 `cancelByAdmin`、追加 `ORDER_CANCELLED` 审计。依赖 C 的正式订单模块，验证范围见 `docs/M08_C_ORDER_INTEGRATION.md`。
-- 用户封禁入口：`PUT /api/v1/admin/users/{id}/ban`，请求体 `{ "reason": "..." }`。E 按 A/B/C 的批量接口预锁、复核、处置与通知，在独立 `READ_COMMITTED` 事务中最多尝试 3 次；仅范围冲突重试。首封及补充处置写结构化审计，重复无变化不新增审计。此接口依赖 ABC `b070bf9`、B `lyj` 和 C `ymz` 的未合并源码，以及 `database/migrations/drafts/M08__create_audit_log_detail.sql`；目前仅完成组合源码编译与 E 定向 H2 测试，真实 MySQL 联调未完成。
+- 用户治理入口：`GET /api/v1/admin/users`、`PUT /api/v1/admin/users/{id}/ban` 与 `PUT /api/v1/admin/users/{id}/unban`。封禁/解封请求体均为 `{ "reason": "..." }`。E 按 A/B/C 的批量接口预锁、复核、处置与通知，在独立 `READ_COMMITTED` 事务中最多尝试 3 次；仅范围冲突重试。首封及补充处置写结构化审计，重复无变化不新增审计；解封仅恢复账号状态并写审计，不自动恢复已取消订单或已下架商品。审计明细表见 `database/migrations/V010__m08_audit_log_detail.sql`。
 - 数据库迁移：`database/migrations/V001__create_category_and_audit_log.sql`。
 - 分类最多两级，同级名称唯一；停用只更新状态，不物理删除；禁止交友、约会类目。每次新增、编辑或启停都必须填写理由，并在同一事务写入审计日志。
 - 所有 `/api/v1/admin/**` 接口由 E 拦截器调用 M01 `CurrentUserService.requireAdmin()` 实时校验登录状态、管理员角色和账号状态。写操作的审计操作者 ID 从该服务返回的当前身份中获取，不接受客户端传入的身份字段。前端 `/api/v1/users/me` 的 role/status 仅用于展示入口，不能替代后端鉴权。写请求通过 `GET /api/v1/auth/csrf` 获取令牌，并在 `X-CSRF-TOKEN` 请求头中发送。
