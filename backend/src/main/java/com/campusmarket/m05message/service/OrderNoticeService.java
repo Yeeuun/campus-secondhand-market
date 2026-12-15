@@ -1,5 +1,7 @@
 package com.campusmarket.m05message.service;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -14,6 +16,29 @@ public class OrderNoticeService {
     /** Returns the conversation ID. Requires the caller's order transaction to be active. */
     @Transactional(propagation = Propagation.MANDATORY)
     public long sendOrderNotice(OrderNoticeCommand command) {
+        validate(command);
+        String eventKey = eventKey(command);
+        return notifications.notifyOrderEvent(new OrderNotificationService.OrderNotice(
+                command.itemId(), command.buyerId(), command.sellerId(), command.recipientId(),
+                eventKey, content(command.eventType())));
+    }
+
+    /** Caller has prelocked all item, order and user rows in one writable transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Long> sendOrderNotices(List<OrderNoticeCommand> commands) {
+        if (commands == null || commands.isEmpty())
+            throw new IllegalArgumentException("Order notices are required");
+        List<OrderNotificationService.OrderNotice> batch = new ArrayList<>(commands.size());
+        for (OrderNoticeCommand command : commands) {
+            if (command == null) throw new IllegalArgumentException("Invalid order notice command");
+            validate(command);
+            batch.add(new OrderNotificationService.OrderNotice(command.itemId(), command.buyerId(),
+                    command.sellerId(), command.recipientId(), eventKey(command), content(command.eventType())));
+        }
+        return notifications.notifyOrderEvents(batch);
+    }
+
+    private static void validate(OrderNoticeCommand command) {
         Objects.requireNonNull(command, "command");
         if (command.orderId() <= 0 || command.itemId() <= 0 || command.buyerId() <= 0
                 || command.sellerId() <= 0 || command.buyerId() == command.sellerId()
@@ -21,10 +46,6 @@ public class OrderNoticeService {
                 || command.eventType() == null) {
             throw new IllegalArgumentException("Invalid order notice command");
         }
-        String eventKey = eventKey(command);
-        return notifications.notifyOrderEvent(new OrderNotificationService.OrderNotice(
-                command.itemId(), command.buyerId(), command.sellerId(), command.recipientId(),
-                eventKey, content(command.eventType())));
     }
 
     /** Stable key assumes at most one effective occurrence of each type per order and recipient. */
