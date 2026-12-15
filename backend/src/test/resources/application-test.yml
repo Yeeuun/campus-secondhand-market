@@ -15,4 +15,6 @@ m01:
   verification-secret: unit-test-only-key-not-a-production-secret-123456
   mock-mail-enabled: true
   mock-mailbox-dir: ./target/test-mailbox
+  upload-dir: ${campusmarket.upload-dir}
+campusmarket:
   upload-dir: ./target/test-uploads

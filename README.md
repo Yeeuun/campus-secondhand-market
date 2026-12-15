@@ -1,8 +1,8 @@
 # 校园二手交易平台
 
-Vue 3 + Spring Boot 单体应用 + MySQL。当前分支包含已独立验收的 M01 登录与个人资料；M05 和其他模块按团队分工推进。接口预留、骨架或空数据提示不等于跨模块联调完成。
+Vue 3 + Spring Boot 单体应用 + MySQL。`integration/ab` 第一阶段以 A V1.3 为认证基础合入 B M02/M03 工程；公共工程整合与编译检查不等于真实 A/B 业务联调验收。
 
-M05 开发分支另包含站内消息前后端与两表迁移草案，运行和本机合成商品验收见 [M05 模块说明](backend/src/main/java/com/campusmarket/m05message/README.md)，实际结果见 docs/m05/M05-测试记录.md。B 商品服务尚未接入，不能把测试适配器当作正式商品能力。M01 分支与已提交 PR 不因本轮修改而改变。
+M01/M05 与 M02/M03 页面和 Java 边界的第一阶段接入记录见 [A/B 集成说明](docs/INTEGRATION_AB.md)。V001 编号冲突、数据库迁移及真实 A/B/C/D/E 联调仍待协调和验证；本轮未执行 SQL。
 
 ## 环境要求
 
@@ -85,4 +85,4 @@ Linux 不使用 Windows DPAPI 脚本。用部署平台环境变量或仅运行�
 - 在 frontend 执行 `npm test`、`npm run build`。
 - 不要把会清空测试数据的旧 H2 测试改指真实库。普通回归不会主动发送邮件。
 
-M01 独立登录／资料／头像／MySQL／SMTP 收件闭环已验收。B/D 只预留接口，未接入分区明确提示；E 封禁服务在 M01 内通过测试，但跨模块处置未完成。共享上传当前仅支持 avatar，不支持商品／评价图。详见 [模块协作](docs/m01/M01-模块协作说明.md)、[测试记录](docs/m01/M01-测试记录.md)、[M05 准备](docs/m05/M05-后续开发准备.md)。本轮不开发 M05。
+M01 独立登录／资料／头像／MySQL／SMTP 收件闭环已验收。integration/ab 中 A/B Java 适配已接入；真实 MySQL A/B 验收、C 订单、D 评价及 E 分类／管理仍未完成。共享上传统一处理 avatar/item/review，范围和限制见 [A/B 集成说明](docs/INTEGRATION_AB.md)。

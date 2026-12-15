@@ -109,6 +109,10 @@ M01 已实现后端登录与资料；其他模块状态不变。详见 [API 契�
 
 M01 前端已按原始 HTML 原型实现登录与个人资料，启动见 frontend/README.md。本轮联调统一使用 `http://127.0.0.1:5173` 与 `http://127.0.0.1:8080`，避免混用主机名；Vite 代理 /api 和 /uploads。请求层统一携带 Cookie 与写请求 CSRF，登录后刷新令牌，401 返回登录。上方本地地址表保留初始骨架示例，M01 实际联调以本段为准。H2 浏览器验收结果见 m01/M01-测试记录.md，不代表 MySQL 验收。
 
+### A/B 第一阶段集成分支
+
+`integration/ab` 已将 B 商品／收藏页面与 A 登录、资料、消息页面放入同一前端；B 身份助手调用 A `CurrentUserService`，商品和用户数据通过 Java Service 边界协作。默认的 `POST /api/v1/uploads` 由 A Controller 提供：`avatar` 由 A 校验归属，`item`／`review` 使用公共 `UploadStorage` 委托 B。详细适配及待验收项见 [A/B 集成记录](INTEGRATION_AB.md)。该分支未运行数据库迁移；B V001 与 A V001 草案编号待统一协调。
+
 2026-12-13 补充：M01 已单独通过本机 MySQL 8.0.39 的 17 项自动化验收及浏览器／重启持久化验证，和 25 项 H2／配置回归明确分开记录。两表草案只在确认空的本机 campus_market 执行，V001 尚未团队冻结；其他模块未接入。启动与本机 DPAPI 配置见 M01 README 和数据库设计，真实 SMTP 仍未验收。
 
 ## 10. M05 独立实现补充（待跨模块联调冻结）

@@ -29,7 +29,8 @@ async function logout() {
     <nav class="menu" aria-label="资料菜单">
       <RouterLink to="/me"><AppIcon name="user" :size="18" /> 个人资料 <span class="menu-arrow">›</span></RouterLink>
       <RouterLink :to="`/profiles/${session.user.userId}`"><AppIcon name="globe" :size="18" /> 我的公开主页 <span class="menu-arrow">›</span></RouterLink>
-      <button v-for="item in ['我的订单','我的发布','我的收藏']" :key="item" class="pending-link" @click="pending = `${item}功能尚未接入`">{{ item }} <span class="menu-arrow">›</span></button>
+      <RouterLink to="/orders">我的订单 <span class="menu-arrow">›</span></RouterLink>
+      <button v-for="item in ['我的发布','我的收藏']" :key="item" class="pending-link" @click="pending = `${item}功能尚未接入`">{{ item }} <span class="menu-arrow">›</span></button>
     </nav>
     <div class="sidebar-bottom">
       <p v-if="pending" role="status">{{ pending }}</p>

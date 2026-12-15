@@ -10,7 +10,8 @@ class M01ConfigurationTest {
     private final ApplicationContextRunner runner=new ApplicationContextRunner().withUserConfiguration(M01Configuration.class)
             .withPropertyValues("m01.smtp.enabled=false", "m01.mock-mail-enabled=false", "m01.allowed-email-domains=mail.szpu.edu.cn",
                     "m01.verification-secret=unit-test-only-key-not-for-production-0000",
-                    "m01.upload-dir=target/config-test-uploads","m01.mock-mailbox-dir=target/config-test-mailbox");
+                    "campusmarket.upload-dir=target/config-test-uploads","m01.upload-dir=target/config-test-uploads",
+                    "m01.mock-mailbox-dir=target/config-test-mailbox");
     @Test void defaultDeliveryNeverFallsBackToMock() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();

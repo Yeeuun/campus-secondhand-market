@@ -1,0 +1,345 @@
+<template>
+  <div class="b-card">
+    <h2 class="b-title">{{ isEdit ? '编辑商品' : '发布闲置商品' }}</h2>
+    <p class="b-subtitle">
+      {{ isEdit ? '修改后商品将重新进入审核队列，审核期间仍按当前状态展示' : '填写商品基础信息，发布后即处于“在售”状态并进入管理员审核队列' }}
+    </p>
+
+    <form class="b-form" @submit.prevent="submit">
+      <div class="b-group">
+        <label class="b-label">商品标题 *</label>
+        <div class="b-rel">
+          <input
+            v-model.trim="form.title"
+            maxlength="40"
+            placeholder="2–40 字，例如：高数下册教材九成新"
+            class="b-input b-input--counter"
+          />
+          <span class="b-counter">{{ form.title.length }}/40</span>
+        </div>
+      </div>
+
+      <div class="b-row3">
+        <div class="b-group">
+          <label class="b-label">分类 *</label>
+          <select v-model="form.categoryId" class="b-input">
+            <option :value="null" disabled>请选择分类</option>
+            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </div>
+        <div class="b-group">
+          <label class="b-label">价格（元）*</label>
+          <input
+            v-model="form.price"
+            type="number"
+            min="0"
+            max="99999.99"
+            step="0.01"
+            placeholder="0.00"
+            class="b-input"
+          />
+        </div>
+        <div class="b-group">
+          <label class="b-label">成色 *</label>
+          <select v-model="form.condition" class="b-input">
+            <option :value="null" disabled>请选择成色</option>
+            <option v-for="c in CONDITION_OPTIONS" :key="c.value" :value="c.value">{{ c.label }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="b-group">
+        <label class="b-label">商品描述</label>
+        <div class="b-rel">
+          <textarea
+            v-model="form.description"
+            maxlength="1000"
+            rows="4"
+            placeholder="描述新旧程度、瑕疵与校内交易便利地点…（选填，最多 1000 字）"
+            class="b-input b-textarea"
+          ></textarea>
+          <span class="b-counter b-counter--bottom">{{ form.description.length }}/1000</span>
+        </div>
+      </div>
+
+      <div class="b-group">
+        <label class="b-label">商品图片 *</label>
+        <ImageUploader v-model="form.imageUrls" :max="9" />
+      </div>
+
+      <p v-if="error" class="b-error">{{ error }}</p>
+
+      <div class="b-actions">
+        <button type="submit" class="b-btn-primary" :disabled="submitting">
+          {{ submitting ? '提交中…' : (isEdit ? '保存修改' : '立即发布（状态：在售）') }}
+        </button>
+        <button type="button" class="b-btn-cancel" @click="router.back()">取消</button>
+      </div>
+
+      <p class="b-footnote">发布后商品立即进入在售列表，并进入管理员审核队列；审核驳回或管理员强制下架后不可重新上架。</p>
+    </form>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import ImageUploader from '../../components/items/ImageUploader.vue'
+import { getItem, publishItem, updateItem, listCategories } from '../../api/m02/index.js'
+import { CONDITION_OPTIONS } from '../../utils/items.js'
+
+const route = useRoute()
+const router = useRouter()
+const isEdit = computed(() => Boolean(route.query.id))
+const categories = ref([])
+const submitting = ref(false)
+const error = ref('')
+
+const form = reactive({
+  title: '',
+  categoryId: null,
+  price: '',
+  condition: null,
+  description: '',
+  imageUrls: []
+})
+
+function validate() {
+  const title = form.title.trim()
+  if (title.length < 2) return '标题需 2 至 40 个字符'
+  if (title.length > 40) return '标题不得超过 40 字'
+  if (!form.categoryId) return '请选择分类'
+  if (!form.condition) return '请选择成色'
+  const price = Number(form.price)
+  if (form.price === '' || Number.isNaN(price) || price < 0) return '请填写有效价格'
+  if (price > 99999.99) return '价格不得超过 99999.99'
+  if (!/^\d+(\.\d{1,2})?$/.test(String(form.price))) return '价格最多两位小数'
+  if (!form.imageUrls.length) return '至少上传 1 张图片'
+  if (form.imageUrls.length > 9) return '最多上传 9 张图片'
+  return ''
+}
+
+function payload() {
+  return {
+    title: form.title.trim(),
+    categoryId: form.categoryId,
+    price: Number(form.price),
+    condition: form.condition,
+    description: form.description,
+    imageUrls: form.imageUrls
+  }
+}
+
+async function submit() {
+  error.value = validate()
+  if (error.value) return
+  submitting.value = true
+  try {
+    const result = isEdit.value
+      ? await updateItem(route.query.id, payload())
+      : await publishItem(payload())
+    router.push(`/items/${result.id}`)
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    submitting.value = false
+  }
+}
+
+onMounted(async () => {
+  try {
+    const data = await listCategories()
+    categories.value = Array.isArray(data) ? data : (data.items || [])
+  } catch (e) {
+    categories.value = []
+  }
+
+  if (isEdit.value) {
+    try {
+      const item = await getItem(route.query.id)
+      Object.assign(form, {
+        title: item.title,
+        categoryId: item.categoryId,
+        price: item.price,
+        condition: item.condition,
+        description: item.description || '',
+        imageUrls: item.images || []
+      })
+    } catch (e) {
+      error.value = e.message
+    }
+  }
+})
+</script>
+
+<style scoped>
+.b-card {
+  --b-primary: #4f46e5;
+  --b-line: #e2e8f0;
+  --b-danger: #e11d48;
+  box-sizing: border-box;
+  max-width: 672px;
+  padding: 26px;
+  margin: 0 auto;
+  color: #0f172a;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.b-subtitle {
+  margin: 0 0 20px;
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.6;
+}
+
+.b-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.b-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.b-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.b-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #0f172a;
+  background: #f8fafc;
+  border: 1px solid var(--b-line);
+  border-radius: 12px;
+  outline: none;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.b-input:focus {
+  background: #fff;
+  border-color: #a5b4fc;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.b-input--counter {
+  padding-right: 60px;
+}
+
+.b-textarea {
+  padding-bottom: 26px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.b-rel {
+  position: relative;
+}
+
+.b-counter {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  font-size: 11px;
+  color: #94a3b8;
+  transform: translateY(-50%);
+}
+
+.b-counter--bottom {
+  top: auto;
+  bottom: 10px;
+  transform: none;
+}
+
+.b-row3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.b-error {
+  padding: 10px 14px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--b-danger);
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 12px;
+}
+
+.b-actions {
+  display: flex;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.b-btn-primary {
+  flex: 1;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(90deg, #4f46e5, #2563eb);
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.22);
+  cursor: pointer;
+}
+
+.b-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(90deg, #4338ca, #1d4ed8);
+}
+
+.b-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.b-btn-cancel {
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #475569;
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.b-btn-cancel:hover {
+  background: #f8fafc;
+}
+
+.b-footnote {
+  padding-top: 4px;
+  margin: 0;
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.6;
+}
+
+@media (min-width: 640px) {
+  .b-card {
+    padding: 32px;
+  }
+  .b-row3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+</style>

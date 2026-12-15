@@ -38,7 +38,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 /** Explicit opt-in: real MySQL, existing migration, unique synthetic records; never clears tables. */
 @EnabledIfEnvironmentVariable(named="M01_MYSQL_ACCEPTANCE", matches="true")
 @SpringBootTest(properties={"spring.sql.init.mode=never", "m01.mock-mail-enabled=true", "m01.smtp.enabled=false", "m01.code-source-limit=10000",
-        "m01.mock-mailbox-dir=./target/mysql-acceptance-mailbox", "m01.upload-dir=./target/mysql-acceptance-uploads"})
+        "m01.mock-mailbox-dir=./target/mysql-acceptance-mailbox", "campusmarket.upload-dir=./target/mysql-acceptance-uploads"})
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 @Import(M01MySqlAcceptanceTest.Support.class)

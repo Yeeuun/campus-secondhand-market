@@ -38,6 +38,8 @@ test('countdown follows a deadline even after a background tab was throttled', (
 
 test('post-login redirect cannot leave the known internal routes', () => {
   assert.equal(safeRedirect('/profiles/12'), '/profiles/12')
+  assert.equal(safeRedirect('/orders'), '/orders')
+  assert.equal(safeRedirect('/orders?itemId=42'), '/orders?itemId=42')
   for (const path of ['/items', '/items/12', '/items/publish?id=12', '/my/items', '/my/favorites', '/orders?itemId=12', '/messages?conversation=12']) assert.equal(safeRedirect(path), path)
   for (const value of ['//evil.com', 'https://evil.com', '/me?next=evil', '/unknown', undefined]) assert.equal(safeRedirect(value), '/me')
   for (const value of ['/orders?itemId=bad', '/messages?itemId=0', '/items/%2Fadmin', '/login', '/items\\evil']) assert.equal(safeRedirect(value), '/me')

@@ -5,6 +5,7 @@ import { session } from '../state/session.js'
 import * as api from '../api/m05/index.js'
 import { mergeMessages, validMessage, textLength, readOnlyText, startPolling, canOpenOrder, peerProfileRoute, showRiskBanner, nearBottom } from '../utils/messages.js'
 import MessageBubble from '../components/MessageBubble.vue'
+import CreateOrderDialog from '../components/orders/CreateOrderDialog.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { assessMessage, softRiskTerms } from '../utils/moderation.js'
 
@@ -12,7 +13,7 @@ const route = useRoute(), router = useRouter()
 const threads = ref([]), current = ref(null), messages = ref([]), draft = ref('')
 const error = ref(''), loading = ref(true), sending = ref(false), switching = ref(false)
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
-const dismissedRisk = ref(false), orderNotice = ref(false), productNotice = ref(false)
+const dismissedRisk = ref(false), orderOpen = ref(false)
 const historyContainer = ref(null), hasNewMessages = ref(false)
 const risk = computed(() => assessMessage(draft.value))
 watch(draft, (value, previous) => {
@@ -41,7 +42,7 @@ async function readVisible(thread, rows) {
 async function select(id) {
   const selected = ++generation
   switching.value = true; error.value = ''; messages.value = []; current.value = null; draft.value = ''
-  dismissedRisk.value = false; orderNotice.value = false; productNotice.value = false
+  dismissedRisk.value = false; orderOpen.value = false
   hasNewMessages.value = false
   try {
     const data = await api.history(id)
@@ -150,7 +151,7 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div v-if="route.query.itemId && !current" class="consult"><p>即将咨询商品 #{{ route.query.itemId }}。商品信息由商品服务核验。</p><button class="m01-button primary" :disabled="loading" @click="startConsultation">确认咨询卖家</button></div>
     <section class="messenger" aria-label="站内消息">
-      <aside class="threads"><h2>会话列表</h2><p v-if="loading">正在加载会话…</p><p v-else-if="!threads.length" class="empty">暂无会话。B 商品详情的咨询入口待接入；接入后从商品详情发起沟通。</p>
+      <aside class="threads"><h2>会话列表</h2><p v-if="loading">正在加载会话…</p><p v-else-if="!threads.length" class="empty">暂无会话。可从商品详情发起咨询。</p>
         <button v-for="thread in threads" :key="thread.id" class="thread" :class="{ selected: thread.id === current?.id }" :disabled="sending" @click="select(thread.id)">
           <strong>{{ thread.peer?.nickname || '账号不可用' }} <b v-if="thread.unreadCount">{{ thread.unreadCount }}</b></strong><span>{{ thread.itemTitle }}</span><small>{{ thread.lastMessagePreview || (thread.readOnly ? '只读会话' : '站内沟通') }}</small>
         </button>
@@ -160,9 +161,8 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
         <header>
           <RouterLink v-if="current.peer" class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="40" /><h2>{{ current.peer.nickname }}</h2></RouterLink>
           <h2 v-else>账号不可用</h2>
-          <div class="product"><button type="button" class="product-link" @click="productNotice = true"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderNotice = true">确认下单</button></div>
-          <p v-if="productNotice" role="status">商品详情路由尚待 B 模块确认，商品 ID：{{ current.itemId }}。</p>
-          <p v-if="orderNotice" role="status">订单服务尚未接入，请等待 C 模块提供下单入口。</p>
+          <div class="product"><button type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderOpen = true">确认下单</button></div>
+          <CreateOrderDialog v-model="orderOpen" :item-id="current.itemId" @created="refresh" @conflict="refresh" />
         </header>
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
         <div ref="historyContainer" class="history" aria-label="聊天记录" @scroll="onHistoryScroll"><button v-if="before" class="m01-button" :disabled="switching" @click="older">查看更早消息</button><p v-if="!messages.length" class="empty">还没有消息，开始站内沟通吧。</p><MessageBubble v-for="message in messages" :key="message.id" :message="message" :mine="message.senderId === session.user?.userId" /></div>

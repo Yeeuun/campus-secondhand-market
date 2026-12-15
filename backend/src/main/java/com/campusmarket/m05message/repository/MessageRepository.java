@@ -19,6 +19,10 @@ public class MessageRepository {
     public Conversation find(long id) { return jdbc.query("SELECT * FROM conversation WHERE id=?",THREAD,id).stream().findFirst().orElse(null); }
     public Conversation lock(long id) { return jdbc.query("SELECT * FROM conversation WHERE id=? FOR UPDATE",THREAD,id).stream().findFirst().orElse(null); }
     public Conversation byItem(long itemId,long buyer) { return jdbc.query("SELECT * FROM conversation WHERE item_id=? AND buyer_id=?",THREAD,itemId,buyer).stream().findFirst().orElse(null); }
+    public boolean hasConversationForItem(long itemId,long userId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM conversation WHERE item_id=? AND (buyer_id=? OR seller_id=?)",
+                Integer.class,itemId,userId,userId)>0;
+    }
     public boolean hasConversation(long itemId,long buyerId,long sellerId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM conversation WHERE item_id=? AND buyer_id=? AND seller_id=?",
                 Integer.class,itemId,buyerId,sellerId)>0;
