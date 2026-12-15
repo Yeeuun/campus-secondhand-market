@@ -67,3 +67,10 @@ C 已在 `OrderModuleCollaborationService.findPendingTradeItemIds(long sellerId)
 - `V008__m06_m07_review_report.sql`、`V009__shared_upload_record.sql` 仍为 `database/migrations/drafts/` 下的迁移草案，正式编号待团队确认。本轮未对 MySQL 执行 SQL；真实数据库迁移与业务验收由 D 及相关负责人完成。
 - Maven `-DskipTests compile` 成功，202 个源文件按 Java 17 release 编译。`ABCDIntegrationTest` 在隔离 H2 中 6 项通过，`DemoProfileStartupTest` 1 项通过，失败、错误、跳过均为 0。首次沙箱运行的上传用例因目录权限返回 503；在正常文件权限下复验全部通过。
 - 前端 `npm test` 27 项通过、0 失败；`npm run build` 成功，转换 1743 个模块。以上为工程验证，不代表真实 MySQL 或浏览器跨模块业务验收通过。
+
+## A 封禁协作接口交付（`cda04bc`、`f788bae`）
+
+- `com.campusmarket.m01auth.service.UserDirectoryService.lockAll(Collection<Long> ids): List<UserDirectoryService.User>`：调用方须已有可写事务；按用户 ID 去重、升序取得用户行锁并返回最新状态。缺失账号与数据库异常明确失败。E 外层处置完成前保持同一事务；`AccountStatusService.setBanned(long, boolean)` 沿用已取得的用户锁，提交后才使 Session 失效。
+- `com.campusmarket.m05message.service.OrderNoticeService.sendOrderNotices(List<OrderNoticeCommand> commands): List<Long>`：调用方须在同一可写事务中预锁相关商品、订单、账号并核验订单事实。A 先校验整批命令及已有会话，再按会话 ID 升序加锁、按事件键去重并写入。缺失会话返回 `409 CONVERSATION_REQUIRED`，批量入口不会补建会话；单笔通知接口维持原行为。任一失败须使调用方事务回滚。
+- 两次提交仅改 A 的 M01/M05、定向测试和协作说明。合并后 Maven 编译成功；`AccountPrelockTest` 4 项及 `M05IntegrationTest` 27 项共 31 项通过，失败、错误、跳过均为 0。测试使用隔离 H2，**真实 MySQL 并发预锁与批量事务联调尚未执行**。
+- SRS V1.5 的重复封禁、补充处置审计、有限次并发重试及失败 409 提示由 M08 外层业务编排负责；本次未实现或验收这些规则。
