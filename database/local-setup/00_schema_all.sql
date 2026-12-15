@@ -306,7 +306,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
     KEY idx_audit_log_actor (actor_id, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- [11/11] E · M08 审计明细表  <- M08__create_audit_log_detail.sql
+-- [11/11] E · M08 审计明细表  <- V010__m08_audit_log_detail.sql
 -- ------------------------------------------------------------
 -- Structured results for M08 actions whose affected IDs exceed audit_log.reason (200 chars).
 CREATE TABLE IF NOT EXISTS audit_log_detail (
