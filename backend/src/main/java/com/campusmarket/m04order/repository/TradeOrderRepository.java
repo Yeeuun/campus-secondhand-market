@@ -69,6 +69,13 @@ public class TradeOrderRepository {
         return jdbc.query(TradeOrderJdbcSchema.FIND_BY_ID, rowMapper, id).stream().findFirst();
     }
 
+    /** Unlocked candidates; a caller must revalidate after locking. */
+    public List<TradeOrder> findActiveForUser(long userId) {
+        if (userId < 1) throw new IllegalArgumentException("userId must be positive");
+        return jdbc.query(TradeOrderJdbcSchema.FIND_ACTIVE_FOR_USER, rowMapper,
+                userId, userId, OrderStatus.PENDING_CONFIRM.getValue(), OrderStatus.PENDING_TRADE.getValue());
+    }
+
     /** Read-only cursor candidates for D; does not lock or change orders. */
     public List<Long> findCompletedBefore(LocalDateTime cutoff, long afterId, int limit) {
         if (cutoff == null || afterId < 0 || limit < 1 || limit > 1000) {
