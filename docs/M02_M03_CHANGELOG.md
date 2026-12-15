@@ -324,6 +324,35 @@ A 合入后，B 按原规则 `git merge origin/integration/abc` 同步。
 
 回滚：`git revert` 本提交即可；删除后 `ItemGovernancePort` 恢复为两个方法，既有封禁流程 `forceOffShelfBySeller` 不受影响。
 
+## 2026-12-15 同步 integration/abc（313fdeb）并新增发布/重新上架账号提交屏障
+
+### 同步 abc 313fdeb
+
+按分支规则把 `origin/integration/abc` 最新提交 `313fdeb` 合入 `lyj`（合并提交 `b29a7c3`），**零冲突**，JDK 17 编译通过（主代码 + 测试代码 `test-compile`）。
+
+本次 abc 带入：A 新增 `UserDirectoryService.lockAll(Collection<Long>)`（`@Transactional(MANDATORY)`，升序行锁，返回含 `status` 的 `User`）；A 合入 D 的全套代码（`m06review/`、`m07report/`、`integration/abcd/`、`drafts/V008`、`drafts/V009`、前端评价/举报页面与 `router/index.js` 路由）；M05 批量通知（`OrderNotificationService`）。B 侧仅同步，未改动这些文件。
+
+合并后 `lyj` 相对 `origin/integration/abc` 的差异仍只在 B 自有文件，A 的 `git diff --stat origin/integration/abc...origin/lyj` 范围校验不受影响。
+
+### 新增发布 / 重新上架的封禁提交屏障
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/AccountLockPort.java` | 新增端口 `boolean isActiveLocked(Long userId)` | A 的 `lockAll` 已提供带行锁的账号状态，B 需独立于 `AccountStatusPort`（非锁读）的锁定校验入口，避免发布/上架「查状态→写库」窗口内被并发封禁（TOCTOU） | 仅 B；不改 A 的 `UserDirectoryService` 签名 |
+| `integration/ab/M01AccountLockAdapter.java` | 新增适配器，调 `users.lockAll(List.of(userId))` 并判 `status=="active"` | 复用 A 的 `MANDATORY` 升序行锁；A 侧异常在 integration 层隔离，`ItemService` 不 import A 的异常类 | 仅 B；与 `M01AccountStatusAdapter` 异常传播策略一致 |
+| `m02item/service/ItemService.java` | 注入 `ObjectProvider<AccountLockPort>`，新增私有 `requireAccountActive(userId)`；在 `publish` 插入前、`onShelf` 拿商品锁后调用 | 被封禁用户不得发布或重新上架 | 仅 B 的发布与重新上架入口；`update`/`sellerOffShelf` 未加（按对方消息范围，不扩展） |
+
+实现要点：
+
+- 与既有 `sellerState` 同一 fail-closed 模式：端口缺失时 `m02-standalone` 降级放行，正式环境抛 503 `DEPENDENCY_UNAVAILABLE`；端口返回 false 抛 403 `FORBIDDEN`（"账号已被封禁，不能发布或重新上架商品"）；端口抛异常 catch 后 503。
+- `publish`：`validateContent` 之后、`itemRepository.insert` 之前锁账号行校验；账号行锁随事务提交才释放，A 的封禁事务写 `banned` 需等该锁，从而与发布串行化，消除并发窗口。
+- `onShelf`：`lockItem` + 归属校验之后才锁账号，锁顺序 商品 → 用户，与封禁编排的全局锁顺序一致，无死锁。
+- 不复用 `AccountStatusPort`：该端口是非锁读，供 `restoreOnSaleIfSold` 恢复路径使用，语义不同；新增独立端口避免改变既有适配器行为。
+- 三个跨模块约束 B 侧均已有对应能力，无需改 B 代码：`lockByIdsAscending` 对传入的任意 itemId 加锁（支持 E 合并卖家候选与买家订单 itemId）；`restoreOnSaleIfSold` 已实现买家订单取消后的商品恢复判定（按该商品卖家状态）；B 的静默下架不发通知，事务边界由 A/M05/E 掌控。
+- 验证：JDK 17，`mvn -DskipTests test-compile` BUILD SUCCESS（主代码 + 测试代码，含 D/A 新增的集成测试）；IDE 诊断 0 问题。B 无 m02 单元测试基线，未新增测试，行为验证依赖编译与 E 侧联调。
+
+回滚：`git revert` 屏障提交，删除 `AccountLockPort.java`、`M01AccountLockAdapter.java` 并还原 `ItemService` 的构造器与两处调用即可；merge 回滚用 `git revert -m 1 b29a7c3`。
+
 ## 待办（不属于 B 单方改动）
 
 | 事项 | 依赖 | 说明 |

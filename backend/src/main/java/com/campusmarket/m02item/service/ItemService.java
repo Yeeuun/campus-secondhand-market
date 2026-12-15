@@ -54,6 +54,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<ConversationPort> conversation;
     private final ObjectProvider<ConversationAccessPort> conversationAccess;
     private final ObjectProvider<AccountStatusPort> accountStatus;
+    private final ObjectProvider<AccountLockPort> accountLock;
     private final ObjectProvider<PendingTradeQueryPort> pendingTradeQuery;
     /** 独立测试模式：没有 M01 账号服务，允许账号状态查询降级为「有效」。 */
     private final boolean standaloneMode;
@@ -69,6 +70,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<ConversationPort> conversation,
                        ObjectProvider<ConversationAccessPort> conversationAccess,
                        ObjectProvider<AccountStatusPort> accountStatus,
+                       ObjectProvider<AccountLockPort> accountLock,
                        ObjectProvider<PendingTradeQueryPort> pendingTradeQuery,
                        org.springframework.core.env.Environment environment) {
         this.itemRepository = itemRepository;
@@ -82,6 +84,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.conversation = conversation;
         this.conversationAccess = conversationAccess;
         this.accountStatus = accountStatus;
+        this.accountLock = accountLock;
         this.pendingTradeQuery = pendingTradeQuery;
         this.standaloneMode = java.util.Arrays.asList(environment.getActiveProfiles())
                 .contains("m02-standalone");
@@ -93,6 +96,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     @Transactional
     public ItemSaveResult publish(ItemSaveRequest request, Long sellerId) {
         validateContent(request);
+        // 封禁提交屏障：锁账号行并校验可用，避免并发封禁在「校验→插入」窗口内生效
+        requireAccountActive(sellerId);
         long itemId = itemRepository.insert(sellerId, request.categoryId(), request.title().trim(),
                 request.price(), request.condition(), request.description(),
                 ItemStatus.ON_SALE, ItemStatus.AUDIT_PENDING);
@@ -151,6 +156,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         if (!item.sellerId().equals(userId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "只能重新上架本人的商品");
         }
+        // 封禁提交屏障：已持有商品行锁，再锁账号行校验（锁顺序：商品 → 用户）
+        requireAccountActive(userId);
         if (ItemStatus.ON_SALE.equals(item.status())) {
             return;
         }
@@ -520,6 +527,36 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             throw new BizException(ErrorCode.ITEM_STATE_CONFLICT, "商品恢复在售失败，请刷新后重试");
         }
         return RestoreOutcome.RESTORED_ON_SALE;
+    }
+
+    /**
+     * 封禁提交屏障：在当前可写事务内锁定账号行并校验可用。
+     * 用于发布、重新上架入口，避免「查状态 → 写库」窗口内被并发封禁。
+     * 正式环境 fail-closed：账号服务缺失或异常一律阻断；独立测试模式（m02-standalone）按可用降级。
+     */
+    private void requireAccountActive(Long userId) {
+        AccountLockPort port = accountLock.getIfAvailable();
+        if (port == null) {
+            if (standaloneMode) {
+                log.debug("独立模式未提供 AccountLockPort，按账号可用处理: userId={}", userId);
+                return;
+            }
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "无法校验账号状态，请稍后重试");
+        }
+        boolean active;
+        try {
+            active = port.isActiveLocked(userId);
+        } catch (RuntimeException exception) {
+            if (standaloneMode) {
+                log.warn("独立模式校验账号状态失败，按账号可用处理: userId={}", userId, exception);
+                return;
+            }
+            log.error("校验账号状态失败，阻断写入: userId={}", userId, exception);
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "无法校验账号状态，请稍后重试");
+        }
+        if (!active) {
+            throw new BizException(ErrorCode.FORBIDDEN, "账号已被封禁，不能发布或重新上架商品");
+        }
     }
 
     /** 卖家账号状态：确认有效、确认停用、无法确认。 */
