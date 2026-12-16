@@ -144,14 +144,13 @@ onMounted(loadOrders)
 <template>
   <div class="orders-page m04-scope">
     <section class="page-intro">
-      <div class="intro-copy"><div class="eyebrow"><span class="eyebrow-line"></span> MY ORDERS / 订单中心</div><h1>我的订单<span class="heading-period">.</span></h1><p>从下单到见面，把每一段闲置旅程安排得明明白白。</p></div>
-      <div class="intro-ornament" aria-hidden="true"><span class="ornament-circle"></span><span class="ornament-square"></span><span class="ornament-word">GOOD THINGS<br/>GO AROUND</span></div>
+      <div class="intro-copy"><h1>我的订单</h1><p>查看购买申请和出售订单，跟进每一笔交易。</p></div>
     </section>
 
     <div v-if="demoAllowed" class="mode-bar"><div class="mode-copy"><strong>{{ mode === 'demo' ? '开发演示数据' : '真实接口模式' }}</strong><span>{{ mode === 'demo' ? '当前内容仅供页面预览，非真实订单。' : '直接请求后端；失败时不会使用演示数据。' }}</span></div><div class="mode-switch" role="group" aria-label="数据来源"><button type="button" :class="{ selected: mode === 'demo' }" @click="changeMode('demo')">演示数据</button><button type="button" :class="{ selected: mode === 'live' }" @click="changeMode('live')">真实接口</button></div></div>
 
     <section class="orders-panel" aria-label="订单列表">
-      <div class="panel-heading"><div><div class="section-kicker">YOUR TRANSACTIONS</div><h2>{{ title }}</h2><p>{{ subtitle }}</p></div><div class="heading-end"><button v-if="createItemId" type="button" class="create-trigger" @click="createOpen = true">发起购买申请</button><div class="count-badge">{{ total }} <span>笔订单</span></div></div></div>
+      <div class="panel-heading"><div><h2>{{ title }}</h2><p>{{ subtitle }}</p></div><div class="heading-end"><button v-if="createItemId" type="button" class="create-trigger" @click="createOpen = true">发起购买申请</button><div class="count-badge">{{ total }} <span>笔订单</span></div></div></div>
       <div class="role-tabs" role="tablist" aria-label="订单角色"><button id="buyer-tab" type="button" role="tab" :aria-selected="role === 'buyer'" :class="{ active: role === 'buyer' }" @click="changeRole('buyer')">我的购买</button><button id="seller-tab" type="button" role="tab" :aria-selected="role === 'seller'" :class="{ active: role === 'seller' }" @click="changeRole('seller')">我的出售</button></div>
       <div class="list-area" aria-live="polite">
         <div v-if="loading" class="loading-stack" aria-label="订单加载中"><el-skeleton v-for="n in 3" :key="n" :rows="4" animated /></div>
@@ -166,3 +165,82 @@ onMounted(loadOrders)
     <OrderDetailDialog v-model="detailOpen" :order="detail" :role="role" :loading="detailLoading" :error="detailError" :busy="pendingOrderId !== null" @operate="handleAction" @retry="loadDetail" />
   </div>
 </template>
+
+<style scoped>
+.orders-page {
+  --forest: #4f46e5;
+  --forest-deep: #3730a3;
+  --cream: #f6f7fb;
+  --ink: #0f172a;
+  --text: #334155;
+  --muted: #64748b;
+  --line: #e3e8f1;
+  --shadow: 0 3px 10px #253b6404;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 30px 28px 38px;
+  flex: 1;
+  min-width: 0;
+}
+.page-intro { height: auto; padding: 0; border-radius: 0; background: transparent; color: #0f172a; }
+.page-intro h1 { margin: 0 0 6px; font-size: 20px; line-height: 1.4; letter-spacing: .025em; }
+.page-intro p { color: #64748b; font-size: 12px; line-height: 1.6; letter-spacing: 0; }
+.orders-panel { margin-top: 24px; border-radius: 23px; }
+.panel-heading { padding: 26px 30px 20px; }
+.panel-heading h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: 0; }
+.panel-heading p, .count-badge span { color: #64748b; }
+.count-badge { color: #4f46e5; font-size: 22px; }
+.role-tabs { gap: 28px; padding: 0 30px; }
+.role-tabs button { color: #64748b; }
+.role-tabs button.active { color: #4f46e5; }
+.role-tabs button.active:after { background: #4f46e5; }
+.list-area { min-height: 260px; padding: 20px 24px 24px; }
+.create-trigger { border-radius: 12px; background: linear-gradient(100deg, #4f46e5, #2563eb); }
+.create-trigger:hover { background: #4338ca; }
+:deep(.order-card) { border-color: #e3e8f1; border-radius: 15px; }
+:deep(.order-card:hover) { border-color: #c7d2fe; box-shadow: 0 6px 18px #253b640a; }
+:deep(.order-card-top) { padding: 12px 18px; border-color: #edf0f5; }
+:deep(.order-card-body) { gap: 14px; padding: 14px 18px; }
+:deep(.order-card-bottom) { min-height: 54px; padding: 10px 18px; border-color: #edf0f5; }
+:deep(.order-id), :deep(.counterparty), :deep(.counterparty span), :deep(.item-caption), :deep(.order-meta), :deep(.meta-icon) { color: #64748b; }
+:deep(.order-id-dot) { background: #a5b4fc; }
+:deep(.item-title-row h3), :deep(.order-meta strong) { color: #334155; }
+:deep(.order-cover) { background: #f1f5f9; color: #94a3b8; }
+:deep(.action-btn) { border-color: #dce2ec; border-radius: 10px; color: #475569; font-size: 12px; cursor: pointer; }
+:deep(.action-btn:hover:not(:disabled)) { background: #f1f5ff; border-color: #bec9ef; }
+:deep(.action-btn.primary) { background: #eef2ff; border-color: #e0e7ff; color: #4338ca; }
+:deep(.closed-note) { color: #94a3b8; }
+:deep(.confirm-chip) { color: #64748b; }
+:deep(.confirm-chip i) { background: #f1f5f9; color: #94a3b8; }
+:deep(.confirm-chip.checked), :deep(.own-confirmed) { color: #047857; }
+:deep(.confirm-chip.checked i) { background: #dcfce7; color: #047857; }
+:deep(.confirm-line) { background: #e2e8f0; }
+.pagination-row { padding: 16px 30px; color: #64748b; }
+.state-box { min-height: 250px; }
+.state-icon.empty-icon { background: #eef2ff; color: #818cf8; }
+.page-footnote { color: #64748b; }
+@media (max-width: 760px) {
+  .orders-page { padding: 24px 18px; }
+  .panel-heading { padding: 22px 20px 18px; }
+  .role-tabs { padding: 0 20px; }
+  .list-area { padding: 16px; }
+}
+@media (max-width: 560px) {
+  .orders-page { padding: 20px 14px; }
+  .page-intro { height: auto; padding: 0; border-radius: 0; }
+  .page-intro h1 { margin: 0 0 6px; font-size: 20px; }
+  .page-intro p { max-width: none; font-size: 12px; }
+  .panel-heading { align-items: flex-start; padding: 20px 16px 16px; }
+  .panel-heading h2 { font-size: 18px; }
+  .role-tabs { padding: 0 16px; }
+  .list-area { padding: 14px 12px; min-height: 250px; }
+  :deep(.order-card-top), :deep(.order-card-bottom) { padding: 10px 12px; }
+  :deep(.order-card-body) { padding: 12px; }
+  :deep(.order-cover) { width: 66px; height: 66px; flex-basis: 66px; }
+  :deep(.item-caption) { display: inline; }
+  :deep(.order-id) { min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+  :deep(.order-actions) { max-width: 100%; }
+  .pagination-row { padding: 14px 16px; }
+}
+</style>

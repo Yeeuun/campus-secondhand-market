@@ -40,7 +40,7 @@ const reviewLevel = computed(() => ({ good: '好评', medium: '中评', bad: '�
 </script>
 
 <template>
-  <el-dialog :model-value="modelValue" title="订单详情" width="min(620px, calc(100vw - 28px))" @update:model-value="emit('update:modelValue', $event)">
+  <el-dialog :model-value="modelValue" class="m04-order-detail-dialog" title="订单详情" width="min(620px, calc(100vw - 28px))" @update:model-value="emit('update:modelValue', $event)">
     <div v-if="loading" class="detail-state">正在加载订单…</div>
     <div v-else-if="error" class="detail-state" role="alert">{{ orderErrorMessage(error) }} <button class="action-btn" @click="emit('retry')">重试</button></div>
     <template v-else-if="order">
@@ -85,4 +85,14 @@ const reviewLevel = computed(() => ({ good: '好评', medium: '中评', bad: '�
 .detail-review-content p { margin: 6px 0; white-space: pre-wrap; }
 .detail-review-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .detail-review-images img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; }
+:global(.m04-order-detail-dialog.el-dialog) { --el-dialog-margin-top: 5vh; display: flex; flex-direction: column; max-height: 90vh; max-height: 90dvh; border-radius: 20px; padding: 22px 24px; color: #0f172a; }
+:global(.m04-order-detail-dialog .el-dialog__header) { flex: 0 0 auto; margin: 0; padding: 0 32px 18px 0; border-bottom: 1px solid #edf0f5; }
+:global(.m04-order-detail-dialog .el-dialog__headerbtn) { top: 12px; right: 12px; }
+:global(.m04-order-detail-dialog .el-dialog__body) { min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 18px 0 0; color: #334155; }
+:global(.m04-order-detail-dialog .detail-price) { color: #4f46e5; }
+:global(.m04-order-detail-dialog .detail-grid) { background: #f7f9fc; }
+:global(.m04-order-detail-dialog .action-btn) { border: 1px solid #dce2ec; border-radius: 10px; background: #fff; color: #475569; padding: 8px 12px; cursor: pointer; font-size: 12px; }
+:global(.m04-order-detail-dialog .action-btn:hover:not(:disabled)) { background: #f1f5ff; border-color: #bec9ef; }
+:global(.m04-order-detail-dialog .dialog-actions .action-btn.primary) { border-color: transparent; color: #fff; background: linear-gradient(100deg, #4f46e5, #2563eb); }
+@media (max-width: 560px) { :global(.m04-order-detail-dialog.el-dialog) { padding: 18px; } }
 </style>
