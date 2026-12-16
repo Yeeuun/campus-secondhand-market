@@ -3,6 +3,7 @@ import { session } from '../state/session.js'
 import AppIcon from './AppIcon.vue'
 import UserAvatar from './UserAvatar.vue'
 import MessageBadge from './MessageBadge.vue'
+const adminUrl = import.meta.env.VITE_ADMIN_FRONTEND_URL
 </script>
 
 <template>
@@ -12,14 +13,12 @@ import MessageBadge from './MessageBadge.vue'
         <span class="brand-symbol">校</span>
         <span><strong>校园集市</strong><small>CAMPUS MARKET</small></span>
       </RouterLink>
-      <nav v-if="session.user" class="nav" aria-label="个人中心导航">
+      <nav v-if="session.user" class="nav" aria-label="主导航">
         <RouterLink to="/items">逛商品</RouterLink>
         <RouterLink to="/items/publish">发布</RouterLink>
-        <RouterLink to="/my/items">我的发布</RouterLink>
-        <RouterLink to="/my/favorites">收藏</RouterLink>
-        <RouterLink to="/me">个人中心</RouterLink>
         <RouterLink to="/messages">站内消息<MessageBadge /></RouterLink>
-        <RouterLink :to="`/profiles/${session.user.userId}`">公开主页</RouterLink>
+        <RouterLink to="/me">个人中心</RouterLink>
+        <a v-if="session.user.role === 'admin' && adminUrl" :href="adminUrl">管理后台</a>
       </nav>
       <RouterLink v-if="session.user" class="user-chip" to="/me">
         <UserAvatar :url="session.user.avatarUrl" :nickname="session.user.nickname" :size="30" />
