@@ -2,9 +2,9 @@
 import { computed, ref, watch } from 'vue'
 const props = defineProps({ client: { type: Object, required: true }, targetType: { type: String, required: true }, targetId: { type: Number, required: true }, orderId: { type: Number, default: undefined } })
 const emit = defineEmits(['submitted', 'error'])
-const reason = ref(''), description = ref(''), linkedOrder = ref(''), busy = ref(false), saved = ref(false), error = ref('')
+const reason = ref(''), description = ref(''), linkedOrder = ref(''), busy = ref(false), saved = ref(false), duplicate = ref(false), error = ref('')
 let generation = 0
-watch(() => [props.targetType, props.targetId, props.orderId], () => { generation++; reason.value = ''; description.value = ''; linkedOrder.value = ''; saved.value = false; error.value = '' })
+watch(() => [props.targetType, props.targetId, props.orderId], () => { generation++; reason.value = ''; description.value = ''; linkedOrder.value = ''; saved.value = false; duplicate.value = false; error.value = '' })
 const count = computed(() => [...description.value].length)
 const fixedOrder = computed(() => props.targetType === 'order' ? props.targetId : props.orderId)
 async function submit() {
@@ -16,7 +16,7 @@ async function submit() {
   busy.value = true; error.value = ''; const token = generation
   try {
     const result = await props.client.submitReport({ targetType: props.targetType, targetId: props.targetId, orderId, reason: reason.value, description: description.value })
-    if (token === generation) { saved.value = true; emit('submitted', result) }
+    if (token === generation) { duplicate.value = result.duplicate === true; saved.value = true; emit('submitted', result) }
   } catch (e) { if (token === generation) { error.value = e.message; emit('error', e) } }
   finally { busy.value = false }
 }
@@ -24,7 +24,7 @@ async function submit() {
 
 <template>
   <section class="d-report-form">
-    <div v-if="saved" role="status" class="d-success"><strong>举报已提交</strong><p>管理员将核实并处理。同一对象24小时内的重复举报会合并。</p></div>
+    <div v-if="saved" role="status" class="d-success"><strong>{{ duplicate ? '你已举报过该对象' : '举报已提交' }}</strong><p>{{ duplicate ? '已保留你在24小时内提交的举报，无需重复提交。' : '管理员将核实并处理，感谢你的反馈。' }}</p></div>
     <form v-else @submit.prevent="submit">
       <p class="d-help">请如实说明情况，举报提交后由管理员判断与处置。</p>
       <p v-if="error" role="alert" class="d-error">{{ error }}</p>
