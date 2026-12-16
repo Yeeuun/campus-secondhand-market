@@ -593,10 +593,13 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         }
     }
 
-    /** 价格、标题与图片仍在，才允许恢复在售。 */
+    /**
+     * 标题、价格与图片仍在，才允许恢复在售。
+     * FR-P1-02-05 允许 0.00 元的合法商品，只有价格缺失或为负（数据异常）才判为不可恢复。
+     */
     private boolean isRestorable(Item item) {
         if (item.title() == null || item.title().isBlank()
-                || item.price() == null || item.price().signum() <= 0) {
+                || item.price() == null || item.price().signum() < 0) {
             return false;
         }
         return !itemImageRepository.findUrlsByItemId(item.id()).isEmpty();

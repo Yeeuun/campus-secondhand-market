@@ -1,8 +1,15 @@
 <template>
   <div class="b-card" @click="$emit('open', item.id)">
     <div class="b-cover">
-      <img v-if="item.coverUrl" :src="item.coverUrl" :alt="item.title" loading="lazy" class="b-img" />
-      <div v-else class="b-noimg">暂无图片</div>
+      <img
+        v-if="item.coverUrl && !imageFailed"
+        :src="item.coverUrl"
+        :alt="item.title"
+        loading="lazy"
+        class="b-img"
+        @error="imageFailed = true"
+      />
+      <div v-else class="b-noimg">{{ item.coverUrl ? '图片加载失败' : '暂无图片' }}</div>
 
       <span class="b-cond">{{ conditionText(item.condition) }}</span>
       <span v-if="showStatus" class="b-badge" :class="statusClass">{{ statusText }}</span>
@@ -21,7 +28,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
 
 const props = defineProps({
@@ -29,6 +36,10 @@ const props = defineProps({
   showStatus: { type: Boolean, default: false }
 })
 defineEmits(['open'])
+
+/** 图片 404 或跨域失败时不留白，退回「图片加载失败」占位 */
+const imageFailed = ref(false)
+watch(() => props.item.coverUrl, () => { imageFailed.value = false })
 
 const statusText = computed(() => STATUS_TEXT[props.item.status] || props.item.status)
 const statusClass = computed(() => STATUS_CLASS[props.item.status] || '')
@@ -87,7 +98,8 @@ const timeText = computed(() => {
   width: 100%;
   height: 100%;
   font-size: 12px;
-  color: #cbd5e1;
+  color: #94a3b8;
+  background: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 10px, #f1f5f9 10px, #f1f5f9 20px);
 }
 
 .b-cond {

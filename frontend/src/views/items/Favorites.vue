@@ -12,7 +12,7 @@
     <div v-else class="b-grid">
       <div v-for="f in items" :key="f.itemId" class="b-fav">
         <div class="b-fav-imgwrap" @click="open(f.itemId)">
-          <img :src="f.coverUrl || placeholder" alt="商品图" class="b-fav-img" />
+          <img :src="f.coverUrl || placeholder" alt="商品图" class="b-fav-img" @error="onImgError" />
           <span class="b-badge" :class="statusClass(f.itemStatus)">{{ statusText(f.itemStatus) }}</span>
         </div>
         <div class="b-fav-body">
@@ -47,7 +47,15 @@ const page = ref(1)
 const pageSize = 12
 const loading = ref(false)
 const error = ref('')
-const placeholder = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"><rect width="100%" height="100%" fill="%23f8fafc"/></svg>'
+const placeholder = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"><rect width="100%" height="100%" fill="%23f1f5f9"/><text x="50%" y="52%" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="14" fill="%2394a3b8" text-anchor="middle" dominant-baseline="middle">暂无图片</text></svg>'
+
+/** 图片 404 时退回占位图，避免出现空白灰块 */
+function onImgError(event) {
+  const el = event.target
+  if (el.dataset.fallback === '1') return
+  el.dataset.fallback = '1'
+  el.src = placeholder
+}
 
 const statusText = (s) => STATUS_TEXT[s] || s
 const statusClass = (s) => STATUS_CLASS[s] || ''
@@ -88,7 +96,11 @@ onMounted(() => load(1))
   --b-line: #e2e8f0;
   --b-danger: #e11d48;
   --b-primary: #4f46e5;
+  width: 100%;
+  max-width: 1180px;
+  box-sizing: border-box;
   padding: 22px;
+  margin: 24px auto 48px;
   color: #0f172a;
   background: #fff;
   border: 1px solid rgba(226, 232, 240, 0.8);
@@ -281,6 +293,13 @@ onMounted(() => load(1))
 @media (min-width: 1024px) {
   .b-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .b-card {
+    margin: 16px 12px 36px;
+    padding: 16px;
   }
 }
 </style>

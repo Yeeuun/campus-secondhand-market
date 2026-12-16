@@ -6,7 +6,7 @@
     </p>
 
     <form class="b-form" @submit.prevent="submit">
-      <div class="b-group">
+      <div class="b-group b-group--title">
         <label class="b-label">商品标题 *</label>
         <div class="b-rel">
           <input
@@ -22,10 +22,14 @@
       <div class="b-row3">
         <div class="b-group">
           <label class="b-label">分类 *</label>
-          <select v-model="form.categoryId" class="b-input">
-            <option :value="null" disabled>请选择分类</option>
-            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
+          <BaseSelect
+            v-model="form.categoryId"
+            :options="categoryOptions"
+            aria-label="选择商品分类"
+          />
+          <p v-if="!categories.length" class="b-hint">
+            分类数据暂未加载，暂时无法提交发布，可先用关键词在列表页检索
+          </p>
         </div>
         <div class="b-group">
           <label class="b-label">价格（元）*</label>
@@ -41,20 +45,21 @@
         </div>
         <div class="b-group">
           <label class="b-label">成色 *</label>
-          <select v-model="form.condition" class="b-input">
-            <option :value="null" disabled>请选择成色</option>
-            <option v-for="c in CONDITION_OPTIONS" :key="c.value" :value="c.value">{{ c.label }}</option>
-          </select>
+          <BaseSelect
+            v-model="form.condition"
+            :options="conditionOptions"
+            aria-label="选择商品成色"
+          />
         </div>
       </div>
 
-      <div class="b-group">
+      <div class="b-group b-group--desc">
         <label class="b-label">商品描述</label>
         <div class="b-rel">
           <textarea
             v-model="form.description"
             maxlength="1000"
-            rows="4"
+            rows="9"
             placeholder="描述新旧程度、瑕疵与校内交易便利地点…（选填，最多 1000 字）"
             class="b-input b-textarea"
           ></textarea>
@@ -62,7 +67,7 @@
         </div>
       </div>
 
-      <div class="b-group">
+      <div class="b-group b-group--images">
         <label class="b-label">商品图片 *</label>
         <ImageUploader v-model="form.imageUrls" :max="9" />
       </div>
@@ -85,6 +90,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ImageUploader from '../../components/items/ImageUploader.vue'
+import BaseSelect from '../../components/items/BaseSelect.vue'
 import { getItem, publishItem, updateItem, listCategories } from '../../api/m02/index.js'
 import { CONDITION_OPTIONS } from '../../utils/items.js'
 
@@ -94,6 +100,16 @@ const isEdit = computed(() => Boolean(route.query.id))
 const categories = ref([])
 const submitting = ref(false)
 const error = ref('')
+
+/** 下拉选项：首项为占位提示，配合校验阻止空提交 */
+const categoryOptions = computed(() => [
+  { value: null, label: '请选择分类' },
+  ...categories.value.map((c) => ({ value: c.id, label: c.name }))
+])
+const conditionOptions = [
+  { value: null, label: '请选择成色' },
+  ...CONDITION_OPTIONS.map((c) => ({ value: c.value, label: c.label }))
+]
 
 const form = reactive({
   title: '',
@@ -178,9 +194,10 @@ onMounted(async () => {
   --b-line: #e2e8f0;
   --b-danger: #e11d48;
   box-sizing: border-box;
-  max-width: 672px;
+  width: 100%;
+  max-width: 1080px;
   padding: 26px;
-  margin: 0 auto;
+  margin: 24px auto 48px;
   color: #0f172a;
   background: #fff;
   border: 1px solid rgba(226, 232, 240, 0.8);
@@ -236,6 +253,19 @@ onMounted(async () => {
   background: #fff;
   border-color: #a5b4fc;
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+/* 占位文字降低对比度，避免与真实输入值混淆 */
+.b-input::placeholder {
+  color: #a3aebf;
+  opacity: 1;
+}
+
+.b-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #b45309;
+  line-height: 1.5;
 }
 
 .b-input--counter {
@@ -340,6 +370,26 @@ onMounted(async () => {
   }
   .b-row3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 桌面端恢复横向布局：描述与图片左右并排，充分利用宽度 */
+@media (min-width: 960px) {
+  .b-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 18px 24px;
+    align-items: start;
+  }
+  .b-group--title,
+  .b-row3,
+  .b-error,
+  .b-actions,
+  .b-footnote {
+    grid-column: 1 / -1;
+  }
+  .b-group--desc .b-textarea {
+    min-height: 188px;
   }
 }
 </style>
