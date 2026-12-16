@@ -24,6 +24,9 @@ $env:M01_VERIFICATION_SECRET = 'local-dev-secret-0123456789abcdefghijklmnop'
 $env:M01_MOCK_MAIL_ENABLED = 'true'
 $env:SPRING_PROFILES_ACTIVE = 'dev'
 
+# 订单模块（M04）默认不加载，未开启时 /api/v1/orders 返回 503 ORDER_UNAVAILABLE
+if (-not $env:M04_ORDER_ENABLED) { $env:M04_ORDER_ENABLED = 'true' }
+
 # 4. 数据库（按需修改，或提前在外部设好环境变量）
 if (-not $env:DB_URL) { $env:DB_URL = 'jdbc:mysql://127.0.0.1:3306/campus_market?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai' }
 if (-not $env:DB_USERNAME) { $env:DB_USERNAME = 'campus_market' }
