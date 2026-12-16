@@ -1,6 +1,8 @@
 <template>
   <div class="b-page">
-    <button class="b-back" @click="router.back()">← 返回</button>
+    <button class="b-back" type="button" @click="router.back()">
+      <span class="b-back-arrow" aria-hidden="true">←</span> 返回商品列表
+    </button>
 
     <div v-if="loading" class="b-state">加载中…</div>
     <div v-else-if="error" class="b-state is-error">{{ error }}</div>
@@ -9,15 +11,26 @@
       <div class="b-detail">
         <!-- 图片区 -->
         <div>
-          <img :src="activeImage" :alt="item.title" class="b-main-img" />
+          <img
+            v-if="activeImage && !mainImageFailed"
+            :src="activeImage"
+            :alt="item.title"
+            class="b-main-img"
+            @error="mainImageFailed = true"
+          />
+          <div v-else class="b-main-img b-img-fallback">
+            {{ activeImage ? '图片加载失败' : '卖家未上传商品图' }}
+          </div>
           <div v-if="item.images.length > 1" class="b-thumbs">
             <img
               v-for="(url, i) in item.images"
+              v-show="!thumbFailed[i]"
               :key="url"
               :src="url"
               class="b-thumb"
               :class="{ 'is-active': i === imageIndex }"
               @click="imageIndex = i"
+              @error="thumbFailed[i] = true"
             />
           </div>
         </div>
@@ -101,7 +114,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
@@ -122,6 +135,10 @@ const activeImage = computed(() => {
   if (!item.value) return ''
   return item.value.images[imageIndex.value] || item.value.images[0] || ''
 })
+/** 图片兜底：主图或缩略图 404 时展示占位，不再留白 */
+const mainImageFailed = ref(false)
+const thumbFailed = ref({})
+watch(activeImage, () => { mainImageFailed.value = false })
 const statusText = computed(() => STATUS_TEXT[item.value.status] || item.value.status)
 const statusClass = computed(() => STATUS_CLASS[item.value.status] || '')
 const myId = computed(() => (me.value && (me.value.userId ?? me.value.id)) || null)
@@ -226,25 +243,50 @@ onMounted(async () => {
   --b-muted: #64748b;
   --b-line: #e2e8f0;
   --b-danger: #e11d48;
+  /* 与顶部导航同一内容宽度（1180 / 28），保证左右留白一致 */
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
   color: var(--b-text);
 }
 
 .b-back {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0;
+  gap: 6px;
+  min-height: 38px;
   margin-bottom: 16px;
-  font-size: 12px;
+  padding: 8px 16px 8px 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: #64748b;
-  background: none;
-  border: none;
+  color: #475569;
+  background: #fff;
+  border: 1px solid #dce2ec;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   cursor: pointer;
+  transition: background 0.18s, border-color 0.18s, color 0.18s;
 }
 
 .b-back:hover {
   color: var(--b-primary);
+  background: #f1f5ff;
+  border-color: #bec9ef;
+}
+
+.b-back-arrow {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.b-img-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #94a3b8;
+  background: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 12px, #f1f5f9 12px, #f1f5f9 24px);
 }
 
 .b-state {
@@ -591,6 +633,12 @@ onMounted(async () => {
 @media (min-width: 768px) {
   .b-detail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .b-page {
+    padding: 18px 16px 36px;
   }
 }
 </style>
