@@ -15,4 +15,15 @@ class PublicSectionPrivacyTest {
         assertThat(item.items().get(0).toString()).contains("title=book").doesNotContain("email","orders","favorites","location","private");
         assertThat(service.safeSection(null,false).status()).isEqualTo("NOT_INTEGRATED");
     }
+
+    @Test void reviewProjectionIncludesOnlySafePublicImagesAndFields() {
+        var service=new ProfileService(null,null,null,null,null,null,new ObjectMapper(),null);
+        var input=new ProfileQueries.Section("AVAILABLE",List.of(Map.of(
+                "id",1,"rating","good","content","很好","images",
+                List.of("/uploads/202612/example.png","https://example.org/private.png","/uploads/../secret.png"),
+                "email","private","orderId",2)));
+        var result=service.safeSection(input,true).items().get(0).toString();
+        assertThat(result).contains("rating=good","/uploads/202612/example.png")
+                .doesNotContain("email","orderId","example.org","secret");
+    }
 }

@@ -72,13 +72,20 @@ public class ProfileService {
                 itemAdapter==null?ProfileQueries.Section.disconnected():safeSection(itemAdapter.findSold(id),false),
                 reviewAdapter==null?ProfileQueries.Section.disconnected():safeSection(reviewAdapter.findReceived(id),true));
     }
-    /** Explicit scalar allowlist prevents adapters accidentally exposing private records. */
+    /** Explicit allowlist prevents adapters accidentally exposing private records. */
     ProfileQueries.Section safeSection(ProfileQueries.Section section,boolean review) {
         if(section==null || !"AVAILABLE".equals(section.status()) || section.items()==null) return ProfileQueries.Section.disconnected();
         Set<String> allowed=review?Set.of("id","content","rating","createdAt","reviewerNickname"):Set.of("id","title","price","thumbnailUrl","status");
         var safe=section.items().stream().limit(50).map(item->{
             JsonNode node=mapper.valueToTree(item); var result=new LinkedHashMap<String,Object>();
             for(String key:allowed) { JsonNode field=node.path(key); if(field.isValueNode() && !field.isNull()) result.put(key,mapper.convertValue(field,Object.class)); }
+            if(review && node.path("images").isArray()) {
+                var images=new ArrayList<String>();
+                for(JsonNode image:node.path("images")) {
+                    if(image.isTextual() && image.textValue().matches("/uploads/(\\d{6}/)?[A-Za-z0-9_-]+\\.(jpg|jpeg|png)") && images.size()<3) images.add(image.textValue());
+                }
+                result.put("images",images);
+            }
             return result;
         }).toList();
         return new ProfileQueries.Section("AVAILABLE",safe);

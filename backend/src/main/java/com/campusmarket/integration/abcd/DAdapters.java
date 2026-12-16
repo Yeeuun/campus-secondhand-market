@@ -28,7 +28,7 @@ public class DAdapters {
             try { return new ProfileQueries.Section("AVAILABLE",reviews.list(null,userId,50,0).items().stream().map(r->{
             var author=users.find(r.fromUserId());
             return new PublicReview(r.id(),author==null?"":author.nickname(),r.level(),
-                    r.isAutoGood() && (r.content()==null || r.content().isBlank())?"默认好评":r.content(),r.createdAt());
+                    r.isAutoGood() && (r.content()==null || r.content().isBlank())?"默认好评":r.content(),r.createdAt(),r.images());
             }).toList()); }
             catch (org.springframework.dao.DataAccessException failure) {
                 org.slf4j.LoggerFactory.getLogger(DAdapters.class).warn("评价区暂不可用，请检查 D 模块迁移",failure);
@@ -36,7 +36,7 @@ public class DAdapters {
             }
         };
     }
-    public record PublicReview(long id,String reviewerNickname,String rating,String content,java.time.LocalDateTime createdAt) { }
+    public record PublicReview(long id,String reviewerNickname,String rating,String content,java.time.LocalDateTime createdAt,java.util.List<String> images) { }
     @Bean TargetPort teamTargets(ItemQueryPort items, UserDirectoryService users, OrderPort orders) {
         return (actor,type,id,orderId)->{
             if ("item".equals(type) && items.findStatus(id)==null
