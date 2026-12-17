@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { formatDateTime } from '../utils/orderPresentation.js'
 const props = defineProps({ client: { type: Object, required: true }, orderId: { type: Number, required: true } })
 const emit = defineEmits(['submitted', 'error'])
 const level = ref(''), content = ref(''), files = ref([]), eligibility = ref(null), loading = ref(false), busy = ref(false), error = ref(''), saved = ref(false)
@@ -59,7 +60,7 @@ async function submit() {
       <p v-else-if="!eligibility.canReview" class="d-notice">{{ unavailable }}</p>
       <form v-else @submit.prevent="submit">
         <p class="d-help">订单完成后7天内可评价；超时未评默认好评。提交后不可修改或追评。</p>
-        <p v-if="eligibility.deadline" class="d-help">截止时间：{{ eligibility.deadline.replace('T', ' ') }}（北京时间）</p>
+        <p v-if="eligibility.deadline" class="d-help">截止时间：{{ formatDateTime(eligibility.deadline) }}（北京时间）</p>
         <fieldset :disabled="busy"><legend>这次交易体验如何？ <span aria-hidden="true">*</span></legend>
           <div class="d-levels"><label v-for="option in [{value:'good',label:'好评'},{value:'medium',label:'中评'},{value:'bad',label:'差评'}]" :key="option.value" :class="{selected:level===option.value}"><input v-model="level" type="radio" :value="option.value" :name="`review-level-${orderId}`">{{ option.label }}</label></div>
           <label class="d-field">评价内容（选填）<textarea v-model="content" rows="4" placeholder="商品情况、面交体验，分享给其他同学" /></label>

@@ -63,6 +63,16 @@ class ABCDIntegrationTest {
         mvc.perform(get("/api/v1/users/2/profile").with(actor(1)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews.status").value("AVAILABLE"));
     }
+    @Test void repeatedReportReturnsTheSameRecordWithDuplicateFlag() throws Exception {
+        String body="{\"targetType\":\"item\",\"targetId\":10,\"reason\":\"other\"}";
+        var first=mvc.perform(post("/api/v1/reports").with(actor(1)).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.duplicate").value(false)).andReturn();
+        long id=json.readTree(first.getResponse().getContentAsString()).path("data").path("id").asLong();
+        mvc.perform(post("/api/v1/reports").with(actor(1)).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.duplicate").value(true))
+                .andExpect(jsonPath("$.data.id").value(id));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM report",Integer.class));
+    }
     @Test void foreignAndWrongUsageUploadsAreRejected() throws Exception {
         uploads.record(2,"review","/uploads/202612/foreign.png");
         uploads.record(1,"item","/uploads/202612/item.png");
