@@ -5,6 +5,7 @@ import com.campusmarket.m01auth.service.UserDirectoryService.User;
 import com.campusmarket.m05message.dto.MessageViews;
 import com.campusmarket.m05message.entity.Conversation;
 import com.campusmarket.m05message.repository.MessageRepository;
+import com.campusmarket.m13block.service.BlockService;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -17,9 +18,10 @@ public class MessageService {
     private final ItemMessagingQuery items;
     private final MessageRepository repository;
     private final ContactPolicy contacts;
+    private final BlockService blocks;
     private final Clock clock;
-    public MessageService(CurrentUserService identity,UserDirectoryService users,ItemMessagingQuery items,MessageRepository repository,ContactPolicy contacts,Clock clock) {
-        this.identity=identity;this.users=users;this.items=items;this.repository=repository;this.contacts=contacts;this.clock=clock;
+    public MessageService(CurrentUserService identity,UserDirectoryService users,ItemMessagingQuery items,MessageRepository repository,ContactPolicy contacts,BlockService blocks,Clock clock) {
+        this.identity=identity;this.users=users;this.items=items;this.repository=repository;this.contacts=contacts;this.blocks=blocks;this.clock=clock;
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public MessageViews.Thread create(long itemId) {
@@ -29,6 +31,7 @@ public class MessageService {
         if(item==null) throw new M05Exception(404,"ITEM_NOT_FOUND","商品不存在或不可咨询");
         if(item.sellerId()==actor) throw new M05Exception(400,"SELF_CONVERSATION","不能咨询自己的商品");
         lockUsers(actor,item.sellerId());
+        checkBlock(actor,item.sellerId());
         Conversation existing=repository.byItem(itemId,actor);
         if(existing!=null) return view(existing,actor);
         if(!"on_sale".equals(item.status())) throw new M05Exception(409,"ITEM_NOT_OPEN","当前商品不开放新会话");
@@ -49,6 +52,7 @@ public class MessageService {
         long actor=identity.requireCurrentUserId(); Conversation initial=participant(id,actor);
         var item=items.lock(initial.itemId());
         lockUsers(initial.buyerId(),initial.sellerId());
+        checkBlock(initial.buyerId(),initial.sellerId());
         Conversation c=repository.lock(id);
         String reason=reason(c,item);
         if(reason!=null) throw new M05Exception(409,"CONVERSATION_READ_ONLY","会话只读："+reason);
@@ -78,6 +82,9 @@ public class MessageService {
     private void lockUsers(long a,long b) {
         users.lock(Math.min(a,b)); users.lock(Math.max(a,b));
         identity.requireCurrentUserId(); // Recheck actor after waiting for the account locks.
+    }
+    private void checkBlock(long a,long b) {
+        if(blocks.isEitherBlocked(a,b)) throw new M05Exception(409,"USER_BLOCKED","对方或您已设置屏蔽，无法继续交互");
     }
     private MessageViews.Thread view(Conversation c,long actor) {
         ItemMessagingQuery.Item item;
