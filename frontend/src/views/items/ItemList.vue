@@ -19,10 +19,11 @@
             class="b-field b-span2"
             placeholder="搜索教材、鼠标、台灯..."
           />
-          <select v-model="q.categoryId" class="b-field">
-            <option :value="null">全部分类</option>
-            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
+          <BaseSelect
+            v-model="q.categoryId"
+            :options="categoryOptions"
+            aria-label="按分类筛选"
+          />
           <div class="b-span2 b-price-range">
             <input v-model="q.minPrice" type="number" min="0" placeholder="最低 ¥" class="b-field" />
             <span class="b-price-sep">-</span>
@@ -46,6 +47,7 @@
           <button type="button" class="b-link-reset" @click="reset">重置筛选</button>
         </div>
       </form>
+      <p v-if="categoriesError" class="b-tip">{{ categoriesError }}</p>
     </div>
 
     <!-- 结果头 -->
@@ -75,9 +77,10 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ItemCard from '../../components/items/ItemCard.vue'
+import BaseSelect from '../../components/items/BaseSelect.vue'
 import { listItems, listCategories } from '../../api/m02/index.js'
 import { CONDITION_OPTIONS } from '../../utils/items.js'
 
@@ -89,6 +92,12 @@ const pageSize = 12
 const loading = ref(false)
 const error = ref('')
 const categories = ref([])
+/** 分类接口（E 模块）未就绪时的提示，避免只看到「全部分类」却不知原因 */
+const categoriesError = ref('')
+const categoryOptions = computed(() => [
+  { value: null, label: '全部分类' },
+  ...categories.value.map((c) => ({ value: c.id, label: c.name }))
+])
 
 const q = reactive({
   keyword: '',
@@ -146,8 +155,10 @@ onMounted(async () => {
   try {
     const data = await listCategories()
     categories.value = Array.isArray(data) ? data : (data.items || [])
+    categoriesError.value = categories.value.length ? '' : '分类数据暂未返回，暂时只能按关键词检索'
   } catch (e) {
-    // 分类由 E 模块提供，失败时仍可按关键词检索
+    // 分类由 E 模块提供，接口未就绪时按关键词检索仍可用
+    categoriesError.value = '分类服务暂不可用，暂时只能按关键词检索'
   }
 })
 </script>
@@ -160,6 +171,11 @@ onMounted(async () => {
   --b-muted: #64748b;
   --b-line: #e2e8f0;
   --b-danger: #e11d48;
+  /* 与顶部导航同一内容宽度（1180 / 28），保证左右留白一致 */
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
   color: var(--b-text);
 }
 
@@ -248,6 +264,21 @@ onMounted(async () => {
   background: #fff;
   border-color: #a5b4fc;
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.b-field::placeholder {
+  color: #a3aebf;
+  opacity: 1;
+}
+
+.b-tip {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 8px 12px;
 }
 
 .b-price-range {
@@ -446,6 +477,12 @@ onMounted(async () => {
 @media (min-width: 1024px) {
   .b-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .b-page {
+    padding: 18px 16px 36px;
   }
 }
 </style>

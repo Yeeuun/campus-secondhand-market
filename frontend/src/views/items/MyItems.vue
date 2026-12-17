@@ -2,7 +2,7 @@
   <div class="b-card">
     <div class="b-head">
       <div class="b-head-text">
-        <h2 class="b-head-title">我的发布（三态管理）</h2>
+        <h2 class="b-head-title">我的发布</h2>
         <p class="b-head-hint">在售可下架；卖家自主下架可重新上架；已售与管理员强制下架不可重上</p>
       </div>
       <div class="b-tabs">
@@ -23,8 +23,14 @@
     <div v-else class="b-list">
       <div v-for="it in items" :key="it.id" class="b-row">
         <div class="b-row-main">
-          <img v-if="it.coverUrl" :src="it.coverUrl" :alt="it.title" class="b-thumb" />
-          <div v-else class="b-thumb b-thumb--empty">无图</div>
+          <img
+            v-if="it.coverUrl && !brokenIds.has(it.id)"
+            :src="it.coverUrl"
+            :alt="it.title"
+            class="b-thumb"
+            @error="brokenIds.add(it.id)"
+          />
+          <div v-else class="b-thumb b-thumb--empty">{{ it.coverUrl ? '加载失败' : '无图' }}</div>
           <div class="b-row-body">
             <div class="b-row-titleline">
               <span class="b-badge" :class="statusClass(it.status)">{{ statusText(it.status) }}</span>
@@ -52,7 +58,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { listMyItems, changeItemStatus } from '../../api/m02/index.js'
 import { STATUS_TEXT, STATUS_CLASS } from '../../utils/items.js'
@@ -71,6 +77,8 @@ const page = ref(1)
 const pageSize = 12
 const loading = ref(false)
 const error = ref('')
+/** 缩略图 404 的商品 id，避免破图只留灰块 */
+const brokenIds = reactive(new Set())
 
 const statusText = (s) => STATUS_TEXT[s] || s
 const statusClass = (s) => STATUS_CLASS[s] || ''
@@ -132,7 +140,11 @@ onMounted(() => load(1))
   --b-primary: #4f46e5;
   --b-line: #e2e8f0;
   --b-danger: #e11d48;
+  width: 100%;
+  max-width: 1180px;
+  box-sizing: border-box;
   padding: 22px;
+  margin: 24px auto 48px;
   color: #0f172a;
   background: #fff;
   border: 1px solid rgba(226, 232, 240, 0.8);
@@ -369,5 +381,12 @@ onMounted(() => load(1))
 .b-pager-info {
   font-size: 12px;
   color: #64748b;
+}
+
+@media (max-width: 720px) {
+  .b-card {
+    margin: 16px 12px 36px;
+    padding: 16px;
+  }
 }
 </style>
