@@ -4,6 +4,7 @@ import com.campusmarket.m01auth.entity.Account;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -17,6 +18,9 @@ public class AccountRepository {
     public AccountRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public Optional<Account> find(long id) {
         return jdbc.query("SELECT * FROM `user` WHERE id=?", MAPPER, id).stream().findFirst();
+    }
+    public List<Account> findAllForAdmin() {
+        return jdbc.query("SELECT * FROM `user` ORDER BY id DESC", MAPPER);
     }
     public Optional<Account> lockByEmail(String email) {
         return jdbc.query("SELECT * FROM `user` WHERE email=? FOR UPDATE", MAPPER, email).stream().findFirst();

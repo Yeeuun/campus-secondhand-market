@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,7 +36,7 @@ import java.util.regex.Pattern;
  * 管理员强制下架不可重上、已售/下架商品详情仅相关用户可见。
  */
 @Service
-public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAuditPort, ItemQueryPort {
+public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAuditPort, ItemQueryPort, ItemAdminQueryPort {
 
     private static final Logger log = LoggerFactory.getLogger(ItemService.class);
 
@@ -52,6 +54,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<ConversationPort> conversation;
     private final ObjectProvider<ConversationAccessPort> conversationAccess;
     private final ObjectProvider<AccountStatusPort> accountStatus;
+    private final ObjectProvider<AccountLockPort> accountLock;
     private final ObjectProvider<PendingTradeQueryPort> pendingTradeQuery;
     /** 独立测试模式：没有 M01 账号服务，允许账号状态查询降级为「有效」。 */
     private final boolean standaloneMode;
@@ -67,6 +70,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<ConversationPort> conversation,
                        ObjectProvider<ConversationAccessPort> conversationAccess,
                        ObjectProvider<AccountStatusPort> accountStatus,
+                       ObjectProvider<AccountLockPort> accountLock,
                        ObjectProvider<PendingTradeQueryPort> pendingTradeQuery,
                        org.springframework.core.env.Environment environment) {
         this.itemRepository = itemRepository;
@@ -80,6 +84,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.conversation = conversation;
         this.conversationAccess = conversationAccess;
         this.accountStatus = accountStatus;
+        this.accountLock = accountLock;
         this.pendingTradeQuery = pendingTradeQuery;
         this.standaloneMode = java.util.Arrays.asList(environment.getActiveProfiles())
                 .contains("m02-standalone");
@@ -91,6 +96,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     @Transactional
     public ItemSaveResult publish(ItemSaveRequest request, Long sellerId) {
         validateContent(request);
+        // 封禁提交屏障：锁账号行并校验可用，避免并发封禁在「校验→插入」窗口内生效
+        requireAccountActive(sellerId);
         long itemId = itemRepository.insert(sellerId, request.categoryId(), request.title().trim(),
                 request.price(), request.condition(), request.description(),
                 ItemStatus.ON_SALE, ItemStatus.AUDIT_PENDING);
@@ -149,6 +156,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         if (!item.sellerId().equals(userId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "只能重新上架本人的商品");
         }
+        // 封禁提交屏障：已持有商品行锁，再锁账号行校验（锁顺序：商品 → 用户）
+        requireAccountActive(userId);
         if (ItemStatus.ON_SALE.equals(item.status())) {
             return;
         }
@@ -166,6 +175,11 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     }
 
     // ---------------- M08 审核协作 ----------------
+
+    @Override
+    public List<Item> listForAdminAudit() {
+        return itemRepository.findAllForAdminAudit();
+    }
 
     /** 审核通过只改变审核状态，不把卖家自行下架的商品重新上架。 */
     @Transactional
@@ -236,6 +250,98 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE,
                     "待交易商品查询失败，无法完成封禁下架");
         }
+    }
+
+    // ---------------- 封禁联合处置（由 E 统一编排） ----------------
+
+    @Override
+    public DisposalCandidates findDisposalCandidates(Long sellerId) {
+        if (sellerId == null || sellerId < 1) {
+            throw new BizException(ErrorCode.INVALID_INPUT, "卖家 ID 不合法");
+        }
+        List<Long> onSale = itemRepository.findOnSaleIdsBySeller(sellerId);
+        List<Long> pendingTrade = pendingTradeItemIds(sellerId);
+        return new DisposalCandidates(
+                onSale == null ? Collections.emptyList() : onSale,
+                pendingTrade == null ? Collections.emptyList() : pendingTrade);
+    }
+
+    @Override
+    public List<LockedItemDetail> lockByIdsAscending(Collection<Long> itemIds) {
+        requireWritableTransaction("lockByIdsAscending");
+        List<Long> ordered = normalizeItemIds(itemIds);
+        List<LockedItemDetail> facts = new ArrayList<>(ordered.size());
+        for (Long itemId : ordered) {
+            // 逐条加锁：WHERE id IN (...) ORDER BY id 不保证加锁顺序，只有逐条才确定
+            Item item = itemRepository.findByIdForUpdate(itemId);
+            if (item == null) {
+                log.info("预锁时商品不存在，已跳过: itemId={}", itemId);
+                continue;
+            }
+            facts.add(new LockedItemDetail(item.id(), item.sellerId(), item.status(),
+                    item.auditStatus(), item.offShelfSource()));
+        }
+        return facts;
+    }
+
+    @Override
+    public List<DisposalResult> offShelfBatchSilently(Collection<Long> itemIds, String reason) {
+        requireWritableTransaction("offShelfBatchSilently");
+        List<Long> ordered = normalizeItemIds(itemIds);
+        List<DisposalResult> results = new ArrayList<>(ordered.size());
+        // 已售商品是否仍属待交易范围只能由订单侧判定，按卖家缓存查询结果
+        Map<Long, Set<Long>> pendingTradeCache = new HashMap<>();
+        for (Long itemId : ordered) {
+            Item item = itemRepository.findByIdForUpdate(itemId);
+            if (item == null) {
+                results.add(new DisposalResult(itemId, false, "ITEM_NOT_FOUND"));
+                continue;
+            }
+            if (ItemStatus.OFF_SHELF.equals(item.status())) {
+                results.add(new DisposalResult(itemId, false, "ALREADY_OFF_SHELF"));
+                continue;
+            }
+            if (ItemStatus.SOLD.equals(item.status())) {
+                Set<Long> pending = pendingTradeCache.computeIfAbsent(item.sellerId(),
+                        sellerId -> new HashSet<>(pendingTradeItemIds(sellerId)));
+                if (!pending.contains(itemId)) {
+                    // 已完成交易的已售商品不在封禁处置范围
+                    results.add(new DisposalResult(itemId, false, "TRADE_COMPLETED"));
+                    continue;
+                }
+            } else if (!ItemStatus.ON_SALE.equals(item.status())) {
+                results.add(new DisposalResult(itemId, false, "UNSUPPORTED_STATUS"));
+                continue;
+            }
+            // 审核状态保持原值：封禁不是审核结论
+            itemRepository.updateStatus(itemId, ItemStatus.OFF_SHELF, ItemStatus.SOURCE_ADMIN,
+                    truncate(reason), item.auditStatus());
+            results.add(new DisposalResult(itemId, true, null));
+        }
+        return results;
+    }
+
+    /** 封禁处置必须由 E 的统一事务驱动，行锁保留到该事务结束。 */
+    private void requireWritableTransaction(String action) {
+        if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
+                || org.springframework.transaction.support.TransactionSynchronizationManager
+                .isCurrentTransactionReadOnly()) {
+            throw new IllegalStateException(action + " 必须在可写事务内调用");
+        }
+    }
+
+    /** 去空、去重并升序排列，保证多行加锁顺序固定。 */
+    private List<Long> normalizeItemIds(Collection<Long> itemIds) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<Long> ordered = new TreeSet<>();
+        for (Long itemId : itemIds) {
+            if (itemId != null && itemId > 0) {
+                ordered.add(itemId);
+            }
+        }
+        return new ArrayList<>(ordered);
     }
 
     private void doForceOffShelf(Long itemId, String reason) {
@@ -426,6 +532,36 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             throw new BizException(ErrorCode.ITEM_STATE_CONFLICT, "商品恢复在售失败，请刷新后重试");
         }
         return RestoreOutcome.RESTORED_ON_SALE;
+    }
+
+    /**
+     * 封禁提交屏障：在当前可写事务内锁定账号行并校验可用。
+     * 用于发布、重新上架入口，避免「查状态 → 写库」窗口内被并发封禁。
+     * 正式环境 fail-closed：账号服务缺失或异常一律阻断；独立测试模式（m02-standalone）按可用降级。
+     */
+    private void requireAccountActive(Long userId) {
+        AccountLockPort port = accountLock.getIfAvailable();
+        if (port == null) {
+            if (standaloneMode) {
+                log.debug("独立模式未提供 AccountLockPort，按账号可用处理: userId={}", userId);
+                return;
+            }
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "无法校验账号状态，请稍后重试");
+        }
+        boolean active;
+        try {
+            active = port.isActiveLocked(userId);
+        } catch (RuntimeException exception) {
+            if (standaloneMode) {
+                log.warn("独立模式校验账号状态失败，按账号可用处理: userId={}", userId, exception);
+                return;
+            }
+            log.error("校验账号状态失败，阻断写入: userId={}", userId, exception);
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "无法校验账号状态，请稍后重试");
+        }
+        if (!active) {
+            throw new BizException(ErrorCode.FORBIDDEN, "账号已被封禁，不能发布或重新上架商品");
+        }
     }
 
     /** 卖家账号状态：确认有效、确认停用、无法确认。 */

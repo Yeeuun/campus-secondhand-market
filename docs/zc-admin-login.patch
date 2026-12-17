@@ -1,0 +1,88 @@
+diff --git a/frontend/src/router/authGuard.js b/frontend/src/router/authGuard.js
+index adece10..2cab0bc 100644
+--- a/frontend/src/router/authGuard.js
++++ b/frontend/src/router/authGuard.js
+@@ -1,9 +1,14 @@
++import { redirectAdmin } from '../utils/adminNavigation.js'
++
+ /** Resolve authentication before a protected route can mount or request its data. */
+-export function createAuthGuard(restoreSession, session) {
++export function createAuthGuard(restoreSession, session, navigateAdmin = redirectAdmin) {
+   return async to => {
+     await restoreSession()
+     if (session.phase === 'error') return true
+     if (to.meta.requiresAuth && !session.user) return { name: 'login', query: { redirect: to.fullPath } }
+-    if (to.name === 'login' && session.user) return { name: 'me' }
++    if (to.name === 'login' && session.user) {
++      if (navigateAdmin(session.user)) return false
++      return { name: 'me' }
++    }
+   }
+ }
+diff --git a/frontend/src/views/LoginView.vue b/frontend/src/views/LoginView.vue
+index f38d830..077d18c 100644
+--- a/frontend/src/views/LoginView.vue
++++ b/frontend/src/views/LoginView.vue
+@@ -5,6 +5,7 @@ import { ensureCsrf, sendCode } from '../api/m01/index.js'
+ import { session, clearNotice, signIn } from '../state/session.js'
+ import { getCodeDeadline, startCodeCooldown } from '../state/codeCooldown.js'
+ import { canonicalEmail, emailError, remainingSeconds, safeRedirect } from '../utils/m01.js'
++import { redirectAdmin } from '../utils/adminNavigation.js'
+ import AppIcon from '../components/AppIcon.vue'
+ import StatusMessage from '../components/StatusMessage.vue'
+
+@@ -69,6 +70,7 @@ async function submit() {
+   try {
+     await signIn(canonicalEmail(email.value), code.value)
+     code.value = ''
++    if (redirectAdmin(session.user)) return
+     await router.replace(safeRedirect(route.query.redirect))
+   } catch (failure) { error.value = failure.message }
+   finally { submitting.value = false }
+diff --git a/frontend/src/utils/adminNavigation.js b/frontend/src/utils/adminNavigation.js
+new file mode 100644
+index 0000000..fdb842d
+--- /dev/null
++++ b/frontend/src/utils/adminNavigation.js
+@@ -0,0 +1,8 @@
++const adminUrl = import.meta.env?.VITE_ADMIN_URL
++  || (import.meta.env?.DEV ? 'http://127.0.0.1:5173/' : '/admin/')
++
++export function redirectAdmin(user, navigate = url => window.location.assign(url)) {
++  if (user?.role !== 'admin' || user.status !== 'active') return false
++  navigate(adminUrl)
++  return true
++}
+diff --git a/frontend/tests/adminNavigation.test.js b/frontend/tests/adminNavigation.test.js
+new file mode 100644
+index 0000000..24392c8
+--- /dev/null
++++ b/frontend/tests/adminNavigation.test.js
+@@ -0,0 +1,27 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { redirectAdmin } from '../src/utils/adminNavigation.js'
++import { createAuthGuard } from '../src/router/authGuard.js'
++
++test('active administrators navigate to the admin frontend', () => {
++  const destinations = []
++  assert.equal(redirectAdmin({ role: 'admin', status: 'active' }, url => destinations.push(url)), true)
++  assert.deepEqual(destinations, ['/admin/'])
++})
++
++test('ordinary, banned and anonymous users are not sent to admin', () => {
++  for (const user of [null, { role: 'user', status: 'active' }, { role: 'admin', status: 'banned' }]) {
++    assert.equal(redirectAdmin(user, () => assert.fail('unexpected navigation')), false)
++  }
++})
++
++test('restored admin login sessions leave the user frontend', async () => {
++  const user = { role: 'admin', status: 'active' }
++  const guard = createAuthGuard(async () => {}, { phase: 'ready', user }, account => account === user)
++  assert.equal(await guard({ name: 'login', meta: {} }), false)
++})
++
++test('restored ordinary login sessions retain the personal center destination', async () => {
++  const guard = createAuthGuard(async () => {}, { phase: 'ready', user: { role: 'user', status: 'active' } })
++  assert.deepEqual(await guard({ name: 'login', meta: {} }), { name: 'me' })
++})

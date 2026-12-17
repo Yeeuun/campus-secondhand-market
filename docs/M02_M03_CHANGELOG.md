@@ -170,6 +170,14 @@
 
 回滚：`git revert` 本次提交；恢复返回 `void` 需同步回退 C 的适配。
 
+## 2026-12-14 新增 M06/M07 对接文档
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `docs/M02_M06_M07_CONTRACT.md` | 新增 | 与 D（`lzy`）联调核对后发现 4 处缺口：图片 URL 正则不兼容 B 的月份目录、未实现 `ReviewQueryPort`、`ImagePort` 缺少上传归属数据源、评价昵称需 M01 能力 | 仅文档，不改代码 |
+
+核对方式：拉取 `lzy`（`b7f519a`）源码逐文件比对，非推测。
+
 ## 2026-12-14 封禁候选查询改为 fail-closed
 
 | 文件 | 变更 | 原因 | 影响 |
@@ -182,6 +190,168 @@
 验证：JDK 17 编译通过。TC-P1-02-042 待联调。
 
 回滚：`git revert` 本次提交，回到「异常时只下架在售」的降级行为。
+
+## 2026-12-14 同步 integration/abc（e0eab05）到 lyj
+
+按已确认的分支规则（ABC 稳定后各成员把 `integration/abc` merge 进个人分支，在个人分支开发，不用 rebase），把 `origin/integration/abc` 最新提交 `e0eab05` 合入 `lyj`。合并提交 `97ae178`，**零冲突**，JDK 17 编译通过（174 个源文件）。
+
+合并后 `lyj` 相对 `integration/abc` 只剩 B 自有文档两处差异（`docs/M02_M03_CHANGELOG.md`、`docs/M02_M06_M07_CONTRACT.md`），未夹带任何代码改动。
+
+**C 的 M04 适配已随 abc 进入 B 分支，B 侧契约全部落实：**
+
+| 契约 | 合并后状态 |
+|---|---|
+| `ItemTradePort.ItemSnapshot` | 含 `coverUrl`（C 的订单快照需要） |
+| `ItemTradePort.restoreOnSaleIfSold` | 返回 `RestoreOutcome`，C 已按枚举分支处理 |
+| `AccountStatusPort` + `integration/ab/M01AccountStatusAdapter` | A 已提供实现，B 的账号 fail-closed 校验可用 |
+| `PendingTradeQueryPort` | C 的 `findPendingTradeItemIds` 已接入 |
+| `OrderClosePort` / `OrderQueryPort` | C 已适配 |
+| `common/UploadRoot` | A 的统一存储根，B 的 `UploadService`/`UploadWebConfig` 已随 abc 切换 |
+
+**合并过程中被 abc 版本覆盖的 B 文件（均为 A 的提交所改，非 B 主动修改）：**
+
+| 文件 | 来源提交 | 改动 |
+|---|---|---|
+| `m02item/controller/UploadController.java` | `49554df` | 上传入口统一到 A 的 `UploadStorage` |
+| `m02item/service/UploadService.java` | `49554df` | 存储根改用 `UploadRoot` |
+| `m02item/support/UploadWebConfig.java` | `49554df` | 静态映射改用 `UploadRoot` |
+| `m02item/support/CurrentUser.java` | A 的登录弹层重构 | 对齐新的会话读取方式 |
+| `frontend/src/views/items/ItemDetail.vue` | `a13a6eb` 等 | 下单入口改由 A 的路由/弹层驱动 |
+
+回滚：`git revert -m 1 97ae178`。
+
+## 2026-12-14 重写 M06/M07 对接文档（第二轮核对）
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `docs/M02_M06_M07_CONTRACT.md` | 整篇重写 | 第一版按 `lzy@b7f519a` 写的「四处缺口」已被 D 在 `24c9926` 全部补齐，原文已过期会误导 | 仅文档，不改代码 |
+
+第二轮核对基线：`lzy@24c9926` 对照 `integration/abc@e0eab05`，逐文件比对。
+
+新增结论：
+
+| 结论 | 依据 |
+|---|---|
+| `lzy` 仍不能整树合并 | 51 个共同文件与 abc 不一致，缺 7 个关键类（`AccountStatusPort`、`PendingTradeQueryPort`、`M01AccountStatusAdapter`、三个 M04 适配器、`UploadRoot`） |
+| `integration/abcd/OrderAdapters.java` 必须裁剪 | 与 C 的 `M02OrderItemAdapter` / `M02OrderCollaborationAdapter` / `M05OrderConversationAdapter` 重复声明 4 个订单端口 Bean，`OrderApplicationService` 按类型注入会 `NoUniqueBeanDefinitionException` |
+| 迁移脚本重复 | 根目录 `V001__d_review_report.sql` 与 `drafts/V008` 内容完全相同；`V007__m04_order.sql` 与 ABC 的 `V007__m04_trade_order.sql` 撞号 |
+| `common/` 扩张需 A 评审 | 新增 11 个文件，并修改 `GlobalExceptionHandler`、`UploadStorage` |
+| 评价发图的运行期依赖 | 正式环境 `ImagePort` 走 `UploadRecords`，依赖未评审的 `drafts/V009` |
+
+结论来自源码比对与 Bean 依赖分析，未执行合并，未改动任何代码。
+
+回滚：`git revert` 本次提交，恢复第一版文档。
+
+## 2026-12-14 BD 代码兼容性验证（仅验证，不合入 lyj）
+
+D 在 `lzy@1bdf22c` 按上一轮反馈收敛了整合范围：`lzy` 现在等于 `integration/abc@e0eab05` + 自有 45 个文件，`common/`、`application.yml`、`demo` 环境零改动，`OrderAdapters` 只保留 `OrderPort`。
+
+为确认能否合并，在**临时分支** `try/bd-lzy-merge` 上执行了 `git merge origin/lzy`：
+
+| 项 | 结果 |
+|---|---|
+| 冲突 | 零冲突，合并提交 `4e2892a` |
+| 规模 | 36 个文件，+988 / -4 |
+| 编译 | JDK 17，202 个源文件，BUILD SUCCESS |
+| 集成测试 | `ABCDIntegrationTest` 6 项 + `DemoProfileStartupTest` 1 项，7/7 通过 |
+| Bean 冲突 | 无 `NoUniqueBeanDefinitionException`（`OrderAdapters` 只剩 `OrderPort`，与 C 的三个适配器不冲突） |
+| 路由冲突 | 无 `Ambiguous mapping`（D 已删除 `demo/DemoController` 的上传路由） |
+
+**结论：`lzy@1bdf22c` 与 `abc@e0eab05` 可以无冲突合并，且合并后能编译、能启动。**
+
+**决策：不把 D 的代码合入 `lyj`**，临时分支验证后已删除，`lyj` 保持 `7a44110`。原因：
+
+1. 按已确认的分支规则，D 的代码应经 `integration/abc` 流入 B，不由 B 直接拉 `lzy`，避免绕过 A 的统一合并入口；
+2. 同一份代码若同时存在于 `lyj` 与 `lzy`，D 后续继续提交时 `lyj` 里的副本不会同步，A 若从 `lyj` 取值可能把旧版 D 覆盖进 abc；
+3. `lyj` 需要保持「B 自有文件 + 公共基线」，A 用 `git diff --stat origin/integration/abc...origin/lyj` 做范围校验时才能只看 B 的差异。
+
+**验证时发现的两个待办（归属他人）：**
+
+| 事项 | 归属 | 说明 |
+|---|---|---|
+| `drafts/V008`、`V009` 未评审 | A | 不执行则 `review`/`report`/`upload_record` 表不存在，评价与举报接口会 500 |
+| D 的前端页面在收敛时丢失 | D | `24c9926` 有 `ReviewView.vue`、`ReportView.vue`、`api/d.js`，`1bdf22c` 中已不存在，abc 也没有；前端 `/reports/new` 仍是占位页 |
+
+回滚：本条仅文档记录，无代码改动。
+
+## 2026-12-14 更新 BD 状态与职责分工
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `docs/M02_M06_M07_CONTRACT.md` | 补「状态更新」提示与第八节；第二节保留为历史记录 | 上一条记录的两个待办已变化，原文「不能整树合并」已过期，会误导 D 与 A | 仅文档 |
+| `docs/M02_M03_CHANGELOG.md` | 新增本节 | 记录 D 的最新提交与各方确认的职责分工 | 仅文档 |
+
+D 已完成两轮修正：
+
+| 提交 | 内容 |
+|---|---|
+| `1bdf22c` | 以 `abc@e0eab05` 为基线收敛，合并障碍全部消除 |
+| `3414b3f` | 补回 `ReviewView.vue`、`ReportView.vue`、`api/d.js`、`d-styles.css`，路由待 A 接入 |
+
+至此上一条列出的「D 前端页面丢失」已闭环，代码层面 BD 无需再改。
+
+与 A 确认后的职责分工（B 不再跟）：
+
+| 事项 | 负责人 |
+|---|---|
+| `lzy` 合入 `integration/abc` | A，等 D 正式交付后统一合入 |
+| `V008`、`V009` 执行验证 | D |
+| 正式数据库迁移方案 | 组长组织确认；`V007` 不通过单纯加 `IF NOT EXISTS` 解决重复迁移 |
+| `m04.order.enabled` 启用策略 | C |
+| `/reviews`、`/reports/new` 前端路由 | A，需改 `router/index.js` |
+
+A 合入后，B 按原规则 `git merge origin/integration/abc` 同步。
+
+回滚：本条仅文档记录，无代码改动。
+
+## 2026-12-15 新增封禁联合处置接口（供 E 编排）
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/ItemGovernancePort.java` | 新增 `findDisposalCandidates`、`lockByIdsAscending`、`offShelfBatchSilently` 及三个 record | E 的批量封禁要求「先完成商品/订单/用户锁定，再统一处置与通知」 | 仅新增方法；`forceOffShelf`、`forceOffShelfBySeller` 行为与签名均不变 |
+| `m02item/service/ItemService.java` | 实现上述三个方法，新增 `requireWritableTransaction`、`normalizeItemIds` 两个私有辅助 | 同上 | 不改变 B 自身发布、上下架、交易协作流程 |
+
+实现要点：
+
+- `findDisposalCandidates` 只读不加锁，返回在售与待交易商品 ID；待交易部分沿用既有 fail-closed 行为，正式环境端口缺失或异常时抛 503，不降级。
+- `lockByIdsAscending` 与 `offShelfBatchSilently` 都先对 ID 去重并按升序排列，再**逐条** `SELECT ... FOR UPDATE`。不使用 `WHERE id IN (...) ORDER BY id FOR UPDATE`，因为 MySQL 不保证该写法下的加锁顺序。
+- 两个方法都要求调用方已开启可写事务，否则抛 `IllegalStateException`，避免行锁提前释放。
+- 处置时按锁内事实复核，不信任候选列表：`off_shelf` 返回 `ALREADY_OFF_SHELF`；`sold` 商品需再次确认为待交易范围，否则返回 `TRADE_COMPLETED` 并跳过，防止把已完成交易的已售商品误下架；非三态值返回 `UNSUPPORTED_STATUS`。
+- 下架时 `off_shelf_source` 写 `admin`，**`audit_status` 保持原值**，不写 `rejected`：封禁不是审核结论。
+- 全程不调用 `notifyDownstream`，不关单、不改会话、不发通知，通知与收尾由 E 在同一事务内完成。
+- **调用顺序约束**：本批订单必须在商品处置之后才取消。已售商品是否仍属处置范围依赖订单侧待交易查询，订单一旦取消，`sold` 商品就无法再区分「待交易」与「已完成」，会被判为 `TRADE_COMPLETED` 而跳过。
+- 验证：JDK 17，`mvn -DskipTests compile` BUILD SUCCESS。B 无 m02 单元测试基线，本次未新增测试，验证依赖编译与 E 侧联调。
+
+回滚：`git revert` 本提交即可；删除后 `ItemGovernancePort` 恢复为两个方法，既有封禁流程 `forceOffShelfBySeller` 不受影响。
+
+## 2026-12-15 同步 integration/abc（313fdeb）并新增发布/重新上架账号提交屏障
+
+### 同步 abc 313fdeb
+
+按分支规则把 `origin/integration/abc` 最新提交 `313fdeb` 合入 `lyj`（合并提交 `b29a7c3`），**零冲突**，JDK 17 编译通过（主代码 + 测试代码 `test-compile`）。
+
+本次 abc 带入：A 新增 `UserDirectoryService.lockAll(Collection<Long>)`（`@Transactional(MANDATORY)`，升序行锁，返回含 `status` 的 `User`）；A 合入 D 的全套代码（`m06review/`、`m07report/`、`integration/abcd/`、`drafts/V008`、`drafts/V009`、前端评价/举报页面与 `router/index.js` 路由）；M05 批量通知（`OrderNotificationService`）。B 侧仅同步，未改动这些文件。
+
+合并后 `lyj` 相对 `origin/integration/abc` 的差异仍只在 B 自有文件，A 的 `git diff --stat origin/integration/abc...origin/lyj` 范围校验不受影响。
+
+### 新增发布 / 重新上架的封禁提交屏障
+
+| 文件 | 变更 | 原因 | 影响 |
+|---|---|---|---|
+| `m02item/service/AccountLockPort.java` | 新增端口 `boolean isActiveLocked(Long userId)` | A 的 `lockAll` 已提供带行锁的账号状态，B 需独立于 `AccountStatusPort`（非锁读）的锁定校验入口，避免发布/上架「查状态→写库」窗口内被并发封禁（TOCTOU） | 仅 B；不改 A 的 `UserDirectoryService` 签名 |
+| `integration/ab/M01AccountLockAdapter.java` | 新增适配器，调 `users.lockAll(List.of(userId))` 并判 `status=="active"` | 复用 A 的 `MANDATORY` 升序行锁；A 侧异常在 integration 层隔离，`ItemService` 不 import A 的异常类 | 仅 B；与 `M01AccountStatusAdapter` 异常传播策略一致 |
+| `m02item/service/ItemService.java` | 注入 `ObjectProvider<AccountLockPort>`，新增私有 `requireAccountActive(userId)`；在 `publish` 插入前、`onShelf` 拿商品锁后调用 | 被封禁用户不得发布或重新上架 | 仅 B 的发布与重新上架入口；`update`/`sellerOffShelf` 未加（按对方消息范围，不扩展） |
+
+实现要点：
+
+- 与既有 `sellerState` 同一 fail-closed 模式：端口缺失时 `m02-standalone` 降级放行，正式环境抛 503 `DEPENDENCY_UNAVAILABLE`；端口返回 false 抛 403 `FORBIDDEN`（"账号已被封禁，不能发布或重新上架商品"）；端口抛异常 catch 后 503。
+- `publish`：`validateContent` 之后、`itemRepository.insert` 之前锁账号行校验；账号行锁随事务提交才释放，A 的封禁事务写 `banned` 需等该锁，从而与发布串行化，消除并发窗口。
+- `onShelf`：`lockItem` + 归属校验之后才锁账号，锁顺序 商品 → 用户，与封禁编排的全局锁顺序一致，无死锁。
+- 不复用 `AccountStatusPort`：该端口是非锁读，供 `restoreOnSaleIfSold` 恢复路径使用，语义不同；新增独立端口避免改变既有适配器行为。
+- 三个跨模块约束 B 侧均已有对应能力，无需改 B 代码：`lockByIdsAscending` 对传入的任意 itemId 加锁（支持 E 合并卖家候选与买家订单 itemId）；`restoreOnSaleIfSold` 已实现买家订单取消后的商品恢复判定（按该商品卖家状态）；B 的静默下架不发通知，事务边界由 A/M05/E 掌控。
+- 验证：JDK 17，`mvn -DskipTests test-compile` BUILD SUCCESS（主代码 + 测试代码，含 D/A 新增的集成测试）；IDE 诊断 0 问题。B 无 m02 单元测试基线，未新增测试，行为验证依赖编译与 E 侧联调。
+
+回滚：`git revert` 屏障提交，删除 `AccountLockPort.java`、`M01AccountLockAdapter.java` 并还原 `ItemService` 的构造器与两处调用即可；merge 回滚用 `git revert -m 1 b29a7c3`。
 
 ## 待办（不属于 B 单方改动）
 

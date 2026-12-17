@@ -69,6 +69,10 @@ async function submit() {
   try {
     await signIn(canonicalEmail(email.value), code.value)
     code.value = ''
+    if (session.user?.role === 'admin' && import.meta.env.VITE_ADMIN_FRONTEND_URL) {
+      window.location.assign(import.meta.env.VITE_ADMIN_FRONTEND_URL)
+      return
+    }
     await router.replace(safeRedirect(route.query.redirect))
   } catch (failure) { error.value = failure.message }
   finally { submitting.value = false }
