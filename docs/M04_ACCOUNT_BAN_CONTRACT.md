@@ -60,3 +60,12 @@ M05 没有删除会话的业务接口或逻辑。正常先聊后买的会话不�
 - 日志及计划位于 Git 忽略的 `backend/target/c-barrier-*`。测试数据已清理，ABC 联调库 8 张表的前后校验和一致。独立库保留空结构供复验，凭据仅在本机安全保存。
 - 复验需设置 `C_BARRIER_MYSQL_TEST=true`、`C_BARRIER_MYSQL_URL`、`C_BARRIER_MYSQL_USER`、`C_BARRIER_MYSQL_PASSWORD`。锁等待观测还需临时授予测试账号对 `performance_schema.data_locks` 和 `data_lock_waits` 的 SELECT 权限，本次已在验收后撤销。
 - C 单模块集中验收通过。ABC 已合入 A 的 `UserDirectoryService.User.role()`，取值为 `user` 或 `admin`。E 可使用 `lockAll` 返回的锁内 role 信息判断管理员封禁限制，具体权限规则由 E 负责。B 跨商品预锁及 E 外层事务协议、真实联合封禁与代表性数据压力验收仍需协作完成。
+
+
+## 2026-12-17 C/E 联合验收结论
+
+基线 `8812e74a18a68ad1a80457311e5940086f997ee5`，真实 MySQL 8.0.45、正式 A/B/C/E/M05 服务及 Spring 事务，7 组通过。覆盖管理员取消待交易订单、买家及卖家封禁、创建与封禁交错、接单与封禁交错、缺失会话及审计失败回滚。核对订单来源、商品、账号、双方通知及审计。锁等待观测为用户和商品 PRIMARY 记录锁。范围扩展后两笔订单均被处置，未观察到死锁和超时。
+
+E 的 OrderAdminService 和 UserBanService 使用 READ_COMMITTED。保持商品 → 订单 → 用户 → 会话 → 消息顺序，同类行按 ID 升序。复核冲突仅在原事务回滚后重收候选，最多三次。通知以实际取消结果为准，审计与业务同事务。B 卖家静默下架先于 C 关单，买家待交易商品由 B 按锁内事实恢复。E 使用 A 锁内 role 拒绝管理员目标。
+
+缺失会话返回 409 `CONVERSATION_REQUIRED`，不补建、不逐笔绕过、不自动重试。单次受控并发不能排除其他死锁风险。本轮未进行压力测试和 C/E HTTP 端到端验收。复现与证据见 [C/E 验收资产](acceptance/m04-ce/README.md)。

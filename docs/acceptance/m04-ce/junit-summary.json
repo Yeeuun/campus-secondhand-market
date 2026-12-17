@@ -1,0 +1,18 @@
+{
+  "baseline": "8812e74a18a68ad1a80457311e5940086f997ee5",
+  "mysql": "8.0.45",
+  "suite": "com.campusmarket.m08admin.CeFinalAcceptanceTest",
+  "tests": 7,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "cases": [
+    "g7AuditFailure",
+    "g1AdminCancel",
+    "g3SellerBan",
+    "g2BuyerBan",
+    "g6MissingConversation",
+    "g4CreateBarrierAndScopeRetry",
+    "g5AcceptBan"
+  ]
+}
