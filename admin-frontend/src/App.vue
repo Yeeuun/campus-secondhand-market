@@ -19,7 +19,13 @@ const products = ref([])
 const reports = ref([])
 const categories = ref([])
 const users = ref([])
-const logs = ref([])
+const auditPage = ref({ items: [], page: 1, size: 20, total: 0 })
+const recentLogs = ref([])
+const loadingLogs = ref(false)
+const access = ref(adminApiMode === 'mock' ? 'ready' : 'loading')
+const loginUrl = import.meta.env.VITE_ADMIN_LOGIN_URL || (import.meta.env.DEV
+  ? new URL('/login', `${window.location.protocol}//${window.location.hostname}:5173`).href
+  : '/login')
 const filters = reactive({ products: 'all', reports: 'all', users: '', logs: '' })
 const dialog = reactive({ open: false, kind: '', row: null })
 const form = reactive({ name: '', parentId: null, sort: 10, enabled: true, decision: '', action: '', reason: '' })
@@ -28,7 +34,8 @@ const pageTitle = computed(() => navItems.find((item) => item.id === page.value)
 const filteredProducts = computed(() => products.value.filter((x) => filters.products === 'all' || x.auditStatus === filters.products))
 const filteredReports = computed(() => reports.value.filter((x) => filters.reports === 'all' || x.status === filters.reports))
 const filteredUsers = computed(() => users.value.filter((x) => `${x.name} ${x.email} ${x.id}`.toLowerCase().includes(filters.users.toLowerCase())))
-const filteredLogs = computed(() => logs.value.filter((x) => `${x.actor} ${x.action} ${x.target} ${x.reason}`.toLowerCase().includes(filters.logs.toLowerCase())))
+const auditPageCount = computed(() => Math.max(1, Math.ceil(auditPage.value.total / auditPage.value.size)))
+const filteredLogs = computed(() => auditPage.value.items.filter((x) => `${x.actor} ${x.action} ${x.target} ${x.reason}`.toLowerCase().includes(filters.logs.toLowerCase())))
 
 function notify(message) {
   toast.value = message
@@ -57,17 +64,45 @@ async function loadAll() {
   if (adminApiMode !== 'mock') {
     const identity = await httpAdminApi.getCurrentIdentity()
     if (identity?.role !== 'admin' || identity?.status !== 'active') {
-      throw new Error('当前账号没有管理员权限。')
+      access.value = 'forbidden'
+      return
     }
   }
-  const [s, p, r, c, u, l] = await Promise.all([adminApi.getSummary(), adminApi.listProducts(), adminApi.listReports(), adminApi.listCategories(), adminApi.listUsers(), adminApi.listAuditLogs()])
-  summary.value = s; products.value = p; reports.value = r; categories.value = c; users.value = u; logs.value = l
+  access.value = 'ready'
+  const [s, p, r, c, u] = await Promise.all([adminApi.getSummary(), adminApi.listProducts(), adminApi.listReports(), adminApi.listCategories(), adminApi.listUsers(), loadAuditPage(1)])
+  summary.value = s; products.value = p; reports.value = r; categories.value = c; users.value = u
+}
+async function loadAuditPage(page) {
+  if (loadingLogs.value) return
+  loadingLogs.value = true
+  try {
+    auditPage.value = await adminApi.listAuditLogs({ page, size: auditPage.value.size })
+    if (page === 1) recentLogs.value = auditPage.value.items.slice(0, 3)
+  } finally {
+    loadingLogs.value = false
+  }
+}
+function handleError(error) {
+  if (error.status === 401) {
+    closeDialog()
+    access.value = 'login'
+  } else if (error.status === 403 && access.value === 'loading') {
+    access.value = 'forbidden'
+  } else if (access.value === 'loading') {
+    access.value = 'error'
+  } else {
+    notify(error.message || '操作失败，请稍后重试。')
+  }
+}
+function refresh() {
+  if (access.value === 'error') access.value = 'loading'
+  return loadAll().catch(handleError)
 }
 async function run(action) {
   if (busy.value) return false
   busy.value = true
   try { await action(); await loadAll(); closeDialog(); return true }
-  catch (error) { notify(error?.message || '操作失败，请稍后重试。'); return false }
+  catch (error) { handleError(error); return false }
   finally { busy.value = false }
 }
 async function saveCategory() {
@@ -105,11 +140,23 @@ async function quickCategoryEnabled(row) {
   openDialog('category', row)
   form.enabled = !row.enabled
 }
-onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检查接口和登录状态。')))
+onMounted(refresh)
 </script>
 
 <template>
-  <div class="app-shell">
+  <main v-if="access !== 'ready'" class="empty-state">
+    <p v-if="access === 'loading'" role="status">正在检查登录状态…</p>
+    <template v-else-if="access === 'login'">
+      <p>请使用管理员账号登录。</p>
+      <a :href="loginUrl">前往登录</a>
+    </template>
+    <p v-else-if="access === 'forbidden'">当前账号没有管理员权限。</p>
+    <template v-else>
+      <p>无法检查登录状态，请稍后重试。</p>
+      <button class="button" @click="refresh">重试</button>
+    </template>
+  </main>
+  <div v-else class="app-shell">
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark">集</div>
@@ -131,7 +178,7 @@ onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检�
     <main class="main-area">
       <header class="topbar">
         <div><div class="breadcrumb">管理后台 <span>/</span> {{ pageTitle }}</div><h1>{{ pageTitle }}</h1></div>
-        <div class="top-actions"><span class="mock-indicator"><i></i>{{ adminApiMode === 'mock' ? '模拟数据' : adminApiMode === 'category-http' ? '分类接口联调' : adminApiMode === 'user-http' ? '用户治理接口联调' : adminApiMode === 'category-user-http' ? '分类与用户接口联调' : '真实接口' }}</span><button class="icon-button" title="刷新数据" @click="loadAll">↻</button><div class="top-avatar">管</div></div>
+        <div class="top-actions"><span class="mock-indicator"><i></i>{{ adminApiMode === 'mock' ? '模拟数据' : adminApiMode === 'category-http' ? '分类接口联调' : adminApiMode === 'user-http' ? '用户治理接口联调' : adminApiMode === 'category-user-http' ? '分类与用户接口联调' : '真实接口' }}</span><button class="icon-button" title="刷新数据" :disabled="loadingLogs" @click="refresh">↻</button><div class="top-avatar">管</div></div>
       </header>
 
       <div class="content-area">
@@ -149,7 +196,7 @@ onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检�
               <button class="task-row" @click="page = 'reports'"><span class="task-icon coral">⚑</span><span><strong>举报处置</strong><small>{{ summary.pendingReports }} 条举报等待核实</small></span><b>→</b></button>
             </section>
             <section class="panel"><div class="panel-heading"><div><h3>最近操作</h3><p>最新的后台处置记录</p></div><button class="text-button" @click="page = 'logs'">查看全部 →</button></div>
-              <div v-for="log in logs.slice(0, 3)" :key="log.id" class="mini-log"><span class="log-dot"></span><div><strong>{{ actionLabel(log.action) }}</strong><small>{{ log.target }} · {{ log.time }}</small></div></div>
+              <div v-for="log in recentLogs" :key="log.id" class="mini-log"><span class="log-dot"></span><div><strong>{{ actionLabel(log.action) }}</strong><small>{{ log.target }} · {{ log.time }}</small></div></div>
             </section>
           </div>
           <div class="notice-strip"><span>i</span><p>所有后台处置均应填写理由并留下审计记录。{{ adminApiMode === 'mock' ? '当前页面使用模拟数据。' : adminApiMode === 'category-http' ? '分类与审计使用真实接口，其他模块仍使用演示数据。' : adminApiMode === 'user-http' ? '用户治理与审计使用真实接口，其他页面仍使用演示数据。' : adminApiMode === 'category-user-http' ? '分类、用户治理与审计使用真实接口，其他页面仍使用演示数据。' : '当前页面使用真实接口。' }}</p></div>
@@ -194,11 +241,17 @@ onMounted(() => loadAll().catch(() => notify('管理数据加载失败，请检�
         </section>
 
         <section v-else class="page-content">
-          <div class="page-intro"><div><h2>审计日志</h2><p>查看后台处置记录。日志为只读列表，操作人、对象、理由和时间用于追溯。</p></div><span class="count-pill">{{ filteredLogs.length }} 条记录</span></div>
-          <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.logs" placeholder="搜索操作人、动作、对象或理由" /></label><span class="read-only-tag">只读</span></div><div class="table-wrap"><table><thead><tr><th>操作时间</th><th>操作人</th><th>操作动作</th><th>操作对象</th><th>处置理由</th></tr></thead><tbody>
+          <div class="page-intro"><div><h2>审计日志</h2><p>查看后台处置记录。日志为只读列表，操作人、对象、理由和时间用于追溯。</p></div><span class="count-pill">共 {{ auditPage.total }} 条记录</span></div>
+          <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.logs" placeholder="搜索本页的操作人、动作、对象或理由" /></label><span class="read-only-tag">只读</span></div><div class="table-wrap"><table><thead><tr><th>操作时间</th><th>操作人</th><th>操作动作</th><th>操作对象</th><th>处置理由</th></tr></thead><tbody>
             <tr v-for="row in filteredLogs" :key="row.id"><td class="muted nowrap">{{ row.time?.replace('T', ' ') }}</td><td>{{ row.actor }}</td><td><span class="action-label">{{ actionLabel(row.action) }}</span></td><td>{{ row.target }}</td><td class="reason-text">{{ row.reason }}</td></tr>
             <tr v-if="!filteredLogs.length"><td colspan="5"><div class="empty-state">暂无审计记录</div></td></tr>
-          </tbody></table></div></div>
+          </tbody></table></div>
+            <nav class="toolbar" aria-label="审计日志分页">
+              <button class="button button-quiet" :disabled="loadingLogs || auditPage.page <= 1" @click="loadAuditPage(auditPage.page - 1).catch(handleError)">上一页</button>
+              <span role="status">第 {{ auditPage.page }} / {{ auditPageCount }} 页</span>
+              <button class="button button-quiet" :disabled="loadingLogs || auditPage.page >= auditPageCount" @click="loadAuditPage(auditPage.page + 1).catch(handleError)">下一页</button>
+            </nav>
+          </div>
         </section>
       </div>
       <footer class="footer"><span>校园集市管理后台</span><span>{{ adminApiMode === 'mock' ? '前端演示版本 · 使用模拟数据' : adminApiMode === 'category-http' ? '分类接口联调 · 其他页面为演示数据' : adminApiMode === 'user-http' ? '用户治理接口联调 · 其他页面为演示数据' : adminApiMode === 'category-user-http' ? '分类与用户接口联调 · 其他页面为演示数据' : '管理后台接口模式' }}</span></footer>

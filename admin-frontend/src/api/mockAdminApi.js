@@ -111,5 +111,8 @@ export const mockAdminApi = {
     log(status === 'banned' ? '用户封禁' : '用户解封', `用户 #${id} · ${row.name}`, reason)
     return delay(row)
   },
-  async listAuditLogs() { return delay(auditLogs) },
+  async listAuditLogs({ page = 1, size = 20 } = {}) {
+    const offset = (page - 1) * size
+    return delay({ items: auditLogs.slice(offset, offset + size), page, size, total: auditLogs.length })
+  },
 }
