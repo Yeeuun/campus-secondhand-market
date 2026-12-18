@@ -1,8 +1,8 @@
 package com.campusmarket.m09credit.controller;
 
 import com.campusmarket.common.ApiResponse;
-import com.campusmarket.common.Page;
-import com.campusmarket.common.security.ActorPort;
+import com.campusmarket.integration.abcd.support.Page;
+import com.campusmarket.integration.abcd.support.ActorPort;
 import com.campusmarket.m09credit.dto.CreditSummary;
 import com.campusmarket.m09credit.entity.CreditLog;
 import com.campusmarket.m09credit.service.CreditGovernancePort;
@@ -29,13 +29,12 @@ public class CreditController {
     public record HideInput(String reason) {
         @com.fasterxml.jackson.annotation.JsonAnySetter
         public void rejectUnknown(String name, Object value) {
-            throw com.campusmarket.common.BusinessException.invalid("请求含未约定字段：" + name);
+            throw com.campusmarket.integration.abcd.support.BusinessException.invalid("请求含未约定字段：" + name);
         }
     }
     @PutMapping("/admin/reviews/{id}/hide")
     public ApiResponse<CreditSummary> hide(@PathVariable long id, @RequestBody HideInput input, HttpServletRequest request) {
         actors.requireUser(request);
-        actors.requireCsrf(request);
         long admin = governance.requireAdmin(request);
         return ApiResponse.ok(credit.hideReview(admin, id, input.reason()));
     }

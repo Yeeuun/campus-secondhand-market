@@ -1,7 +1,0 @@
-com.campusmarket.common.config.ModuleConfiguration
-com.campusmarket.common.config.DemoJdbcAdapters
-com.campusmarket.common.config.DemoActorConfiguration
-com.campusmarket.common.config.ImageConfiguration
-com.campusmarket.common.config.WebSecurity
-com.campusmarket.common.config.TeamServiceConfiguration
-com.campusmarket.m09credit.config.CreditConfiguration

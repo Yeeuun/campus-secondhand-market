@@ -1,6 +1,6 @@
 package com.campusmarket.m06review.service;
 
-import com.campusmarket.common.BusinessException;
+import com.campusmarket.integration.abcd.support.BusinessException;
 import com.campusmarket.m06review.entity.Review;
 import com.campusmarket.m06review.repository.JdbcReviewRepository;
 import org.springframework.stereotype.Service;

@@ -1,8 +1,8 @@
 package com.campusmarket.m09credit.service;
 
-import com.campusmarket.common.BusinessException;
-import com.campusmarket.common.Page;
-import com.campusmarket.common.Validation;
+import com.campusmarket.integration.abcd.support.BusinessException;
+import com.campusmarket.integration.abcd.support.Page;
+import com.campusmarket.integration.abcd.support.Validation;
 import com.campusmarket.m06review.entity.Review;
 import com.campusmarket.m06review.service.ReviewModerationService;
 import com.campusmarket.m09credit.dto.CreditSummary;
@@ -24,7 +24,7 @@ public class CreditService {
     private final Clock clock;
     public CreditService(CreditAccountPort accounts, CreditGovernancePort governance,
                          JdbcCreditRepository logs, ReviewModerationService reviews, Clock clock) {
-        this.accounts = accounts; this.governance = governance; this.logs = logs; this.reviews = reviews; this.clock = clock;
+        this.accounts = accounts; this.governance = governance; this.logs = logs; this.reviews = reviews; this.clock = clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));
     }
     public CreditSummary summary(long user) { return CreditSummary.of(Validation.id(user), accounts.score(user)); }
     public Page<CreditLog> logs(long user, int page, int size) {

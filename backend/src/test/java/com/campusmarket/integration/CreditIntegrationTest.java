@@ -1,6 +1,6 @@
 package com.campusmarket.integration;
 
-import com.campusmarket.common.BusinessException;
+import com.campusmarket.integration.abcd.support.BusinessException;
 import com.campusmarket.m06review.dto.ReviewInput;
 import com.campusmarket.m06review.entity.Review;
 import com.campusmarket.m06review.service.ReviewService;

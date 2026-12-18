@@ -16,7 +16,7 @@ import java.util.UUID;
  * Credentials are environment-only. The generated schema is dropped after the tests.
  */
 @EnabledIfEnvironmentVariable(named="M09_MYSQL_TEST_SERVER", matches="jdbc:mysql://127\\.0\\.0\\.1:[0-9]+/")
-@SpringBootTest(classes=com.campusmarket.CampusMarketApplication.class)
+@SpringBootTest(classes=com.campusmarket.integration.m09fixture.M09TestConfiguration.class)
 class CreditMySqlTest extends CreditIntegrationTest {
     private static DriverManagerDataSource server;
     private static String schema;
@@ -32,11 +32,11 @@ class CreditMySqlTest extends CreditIntegrationTest {
         var source=new DriverManagerDataSource(url,user,password);
         new ResourceDatabasePopulator(
             new FileSystemResource("src/test/resources/m09-mysql-fixtures.sql"),
-            new FileSystemResource("../database/migrations/V001__d_review_report.sql"),
-            new FileSystemResource("../database/migrations/V002__d_shared_foreign_keys.sql"),
-            new FileSystemResource("../database/migrations/V003__m09_credit.sql")
+            new FileSystemResource("../database/migrations/drafts/V008__m06_m07_review_report.sql"),
+            new FileSystemResource("../database/migrations/drafts/V010__m09_credit.sql")
         ).execute(source);
         properties.add("spring.datasource.url",()->url);
+        properties.add("spring.datasource.driver-class-name",()->"com.mysql.cj.jdbc.Driver");
         properties.add("spring.datasource.username",()->user);
         properties.add("spring.datasource.password",()->password);
         properties.add("spring.sql.init.mode",()->"never");

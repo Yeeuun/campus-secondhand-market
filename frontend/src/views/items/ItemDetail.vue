@@ -1,0 +1,599 @@
+<template>
+  <div class="b-page">
+    <button class="b-back" @click="router.back()">← 返回</button>
+
+    <div v-if="loading" class="b-state">加载中…</div>
+    <div v-else-if="error" class="b-state is-error">{{ error }}</div>
+
+    <template v-else-if="item">
+      <div class="b-detail">
+        <!-- 图片区 -->
+        <div>
+          <img :src="activeImage" :alt="item.title" class="b-main-img" />
+          <div v-if="item.images.length > 1" class="b-thumbs">
+            <img
+              v-for="(url, i) in item.images"
+              :key="url"
+              :src="url"
+              class="b-thumb"
+              :class="{ 'is-active': i === imageIndex }"
+              @click="imageIndex = i"
+            />
+          </div>
+        </div>
+
+        <!-- 信息区 -->
+        <div class="b-info">
+          <div>
+            <div class="b-badges">
+              <span class="b-badge" :class="statusClass">{{ statusText }}</span>
+              <span class="b-badge b-badge--muted">{{ item.categoryName || '未分类' }}</span>
+              <span class="b-badge b-badge--condition">{{ conditionText(item.condition) }}</span>
+            </div>
+
+            <h1 class="b-title">{{ item.title }}</h1>
+            <div class="b-price">¥{{ Number(item.price).toFixed(2) }}</div>
+            <p v-if="!item.restricted" class="b-desc">{{ item.description || '卖家未填写描述' }}</p>
+
+            <RouterLink v-if="!item.restricted" :to="`/profiles/${item.sellerId}`" class="b-seller b-seller-link">
+              <img v-if="item.seller && item.seller.avatarUrl" :src="item.seller.avatarUrl" class="b-avatar" />
+              <div v-else class="b-avatar b-avatar--fallback">{{ sellerInitial }}</div>
+              <div class="b-seller-meta">
+                <div class="b-seller-name">卖家：{{ sellerName }}</div>
+                <div class="b-seller-sub">发布于 {{ item.createdAt }} · 仅限校内当面交易</div>
+              </div>
+            </RouterLink>
+            <CreditBadge v-if="!item.restricted" :client="creditClient" :user-id="Number(item.sellerId)" />
+
+            <p v-if="item.restricted" class="b-notice">
+              该商品已由卖家下架，仅可查看基础信息。
+            </p>
+            <p v-else-if="item.status !== 'on_sale'" class="b-notice">
+              该商品当前{{ statusText }}，不可下单；历史会话与评价仍可查看。
+            </p>
+          </div>
+
+          <div v-if="!item.restricted" class="b-actions">
+            <button class="b-btn b-btn--ghost" @click="toggleFavorite">
+              {{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}
+            </button>
+
+            <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
+
+            <template v-if="item.status === 'on_sale'">
+              <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
+              <span v-if="needConsult" class="b-hint">请先点击「站内咨询」与卖家沟通，约定时间地点后再下单</span>
+              <span v-else-if="!eligibility" class="b-hint">下单资格暂不可用，请稍后刷新</span>
+            </template>
+            <span v-else class="b-hint">当前状态不可下单</span>
+
+            <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
+
+            <template v-if="isOwner">
+              <button v-if="item.status !== 'sold'" class="b-btn b-btn--ghost" @click="edit">编辑</button>
+              <button v-if="item.status === 'on_sale'" class="b-btn b-btn--danger" @click="offShelf">下架</button>
+            </template>
+          </div>
+          <p v-if="actionError" class="b-error">{{ actionError }}</p>
+        </div>
+      </div>
+
+      <!-- 评价区 -->
+      <div v-if="!item.restricted" class="b-reviews">
+        <h3 class="b-reviews-title">商品已买评价</h3>
+        <p v-if="!item.reviewsAvailable" class="b-review-empty">评价服务暂不可用，稍后再试</p>
+        <p v-else-if="!item.reviews.length" class="b-review-empty">暂无已买评价（订单完成后 7 天内可评，超 7 天默认好评）</p>
+        <div v-else>
+          <div v-for="(r, i) in item.reviews" :key="i" class="b-review">
+            <div class="b-review-head">
+              <span class="b-review-name">
+                {{ r.reviewerNickname || '匿名用户' }}
+                <span class="b-level">{{ r.level }}</span>
+                <span v-if="r.autoDefault" class="b-auto">系统默认好评</span>
+              </span>
+              <span class="b-review-time">{{ r.createdAt }}</span>
+            </div>
+            <p class="b-review-body">{{ r.content || '（无文字评价）' }}</p>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { creditClient } from '../../api/credit.js'
+import CreditBadge from '../../components/CreditBadge.vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility } from '../../api/m02/index.js'
+import { getMe } from '../../api/m01/index.js'
+import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
+
+const route = useRoute()
+const router = useRouter()
+const item = ref(null)
+const loading = ref(true)
+const error = ref('')
+const actionError = ref('')
+const imageIndex = ref(0)
+const me = ref(null)
+/** A 的会话资格结果：{ itemId, hasConversation, canOrder }；null 表示未取到 */
+const eligibility = ref(null)
+
+const activeImage = computed(() => {
+  if (!item.value) return ''
+  return item.value.images[imageIndex.value] || item.value.images[0] || ''
+})
+const statusText = computed(() => STATUS_TEXT[item.value.status] || item.value.status)
+const statusClass = computed(() => STATUS_CLASS[item.value.status] || '')
+const myId = computed(() => (me.value && (me.value.userId ?? me.value.id)) || null)
+const isOwner = computed(() => !!myId.value && !!item.value && myId.value === item.value.sellerId)
+const sellerName = computed(() => {
+  if (!item.value) return ''
+  return (item.value.seller && item.value.seller.nickname) || ('用户 ' + item.value.sellerId)
+})
+const sellerInitial = computed(() => (sellerName.value || '用').slice(0, 1))
+
+/** V1.4 强制先聊后买：资格查询失败时关闭入口；C 后端仍须独立校验。 */
+const canOrder = computed(() => {
+  if (!item.value || item.value.status !== 'on_sale') return false
+  return Boolean(eligibility.value?.canOrder)
+})
+const needConsult = computed(() => Boolean(
+  item.value && item.value.status === 'on_sale' && eligibility.value && !eligibility.value.hasConversation
+))
+
+async function loadEligibility() {
+  eligibility.value = null
+  if (!item.value || item.value.restricted || item.value.status !== 'on_sale') return
+  try {
+    eligibility.value = await getConversationEligibility(item.value.id)
+  } catch (e) {
+    eligibility.value = null
+  }
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    item.value = await getItem(route.params.id)
+    imageIndex.value = 0
+    await loadEligibility()
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+async function toggleFavorite() {
+  actionError.value = ''
+  try {
+    if (item.value.favorited) {
+      await removeFavorite(item.value.id)
+      item.value.favorited = false
+    } else {
+      await addFavorite(item.value.id)
+      item.value.favorited = true
+    }
+  } catch (e) {
+    actionError.value = e.message
+  }
+}
+
+function order() {
+  if (!canOrder.value) return
+  router.push({ path: '/orders', query: { itemId: item.value.id } })
+}
+
+function consult() {
+  router.push({ path: '/messages', query: { itemId: item.value.id } })
+}
+
+/** 跳转 D 模块举报表单，携带商品 ID（FR-P1-07-01）。 */
+function report() {
+  router.push({ path: '/reports/new', query: { itemId: item.value.id } })
+}
+
+function edit() {
+  router.push({ path: '/items/publish', query: { id: item.value.id } })
+}
+
+async function offShelf() {
+  if (!window.confirm('确认下架该商品？下架后相关会话将转为只读。')) return
+  actionError.value = ''
+  try {
+    await changeItemStatus(item.value.id, 'off_shelf')
+    await load()
+  } catch (e) {
+    actionError.value = e.message
+  }
+}
+
+onMounted(async () => {
+  load()
+  try {
+    me.value = await getMe({ silent: true })
+  } catch (e) {
+    me.value = null
+  }
+})
+</script>
+
+<style scoped>
+.b-page {
+  --b-primary: #4f46e5;
+  --b-text: #0f172a;
+  --b-muted: #64748b;
+  --b-line: #e2e8f0;
+  --b-danger: #e11d48;
+  color: var(--b-text);
+}
+
+.b-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  margin-bottom: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.b-back:hover {
+  color: var(--b-primary);
+}
+
+.b-state {
+  padding: 78px 16px;
+  font-size: 14px;
+  color: #94a3b8;
+  text-align: center;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+}
+
+.b-state.is-error {
+  color: var(--b-danger);
+}
+
+.b-detail {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+  padding: 22px;
+  margin-bottom: 22px;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-main-img {
+  width: 100%;
+  height: 300px;
+  object-fit: cover;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 16px;
+}
+
+.b-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.b-thumb {
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.b-thumb:hover {
+  border-color: #cbd5e1;
+}
+
+.b-thumb.is-active {
+  border-color: var(--b-primary);
+}
+
+.b-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.b-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.b-badge {
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.b-badge--muted {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.b-badge--condition {
+  color: #4f46e5;
+  background: #eef2ff;
+}
+
+.badge-on-sale {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.badge-sold {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.badge-off-shelf {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.b-title {
+  margin: 0 0 8px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.b-price {
+  margin-bottom: 16px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--b-danger);
+}
+
+.b-desc {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #475569;
+  white-space: pre-wrap;
+}
+
+.b-seller {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 16px;
+}
+
+.b-seller-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.b-avatar {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.b-avatar--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #4f46e5, #06b6d4);
+}
+
+.b-seller-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.b-seller-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.b-notice {
+  padding: 10px 14px;
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+}
+
+.b-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 18px;
+  margin-top: 18px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.b-btn {
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.b-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.b-btn--ghost:hover:not(:disabled) {
+  background: #f8fafc;
+}
+
+.b-btn--consult {
+  font-weight: 600;
+  color: var(--b-primary);
+  background: #eef2ff;
+  border-color: #c7d2fe;
+}
+
+.b-btn--consult:hover:not(:disabled) {
+  background: #e0e7ff;
+}
+
+.b-btn--primary {
+  flex: 1;
+  min-width: 140px;
+  padding: 10px 20px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(90deg, #4f46e5, #2563eb);
+  border: none;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.22);
+}
+
+.b-btn--primary:hover:not(:disabled) {
+  background: linear-gradient(90deg, #4338ca, #1d4ed8);
+}
+
+.b-btn--primary:disabled {
+  box-shadow: none;
+}
+
+.b-btn--plain-danger {
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--b-danger);
+  border: none;
+}
+
+.b-btn--plain-danger:hover {
+  background: #fff1f2;
+}
+
+.b-btn--danger {
+  color: var(--b-danger);
+  border-color: #fecdd3;
+}
+
+.b-btn--danger:hover {
+  background: #fff1f2;
+}
+
+.b-hint {
+  align-self: center;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.b-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--b-danger);
+}
+
+.b-reviews {
+  padding: 22px;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-reviews-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.b-review-empty {
+  padding: 24px 0;
+  margin: 0;
+  font-size: 12px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.b-review {
+  padding: 14px 0;
+  border-top: 1px solid #f1f5f9;
+}
+
+.b-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.b-review-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.b-level {
+  padding: 2px 8px;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #047857;
+  background: #ecfdf5;
+  border-radius: 999px;
+}
+
+.b-auto {
+  padding: 2px 8px;
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-radius: 999px;
+}
+
+.b-review-time {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.b-review-body {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+@media (min-width: 768px) {
+  .b-detail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

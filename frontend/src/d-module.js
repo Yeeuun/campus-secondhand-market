@@ -1,8 +1,0 @@
-import './credit.css'
-export { createDClient, ApiError } from './api/client.js'
-export { default as ReviewForm } from './components/ReviewForm.vue'
-export { default as ReviewList } from './components/ReviewList.vue'
-export { default as ReportForm } from './components/ReportForm.vue'
-export { default as CreditBadge } from './components/CreditBadge.vue'
-export { default as CreditPanel } from './components/CreditPanel.vue'
-export { default as AdminReviewHide } from './components/AdminReviewHide.vue'

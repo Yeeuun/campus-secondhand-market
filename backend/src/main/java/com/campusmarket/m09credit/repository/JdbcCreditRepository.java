@@ -1,6 +1,6 @@
 package com.campusmarket.m09credit.repository;
 
-import com.campusmarket.common.Page;
+import com.campusmarket.integration.abcd.support.Page;
 import com.campusmarket.m09credit.entity.CreditLog;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;

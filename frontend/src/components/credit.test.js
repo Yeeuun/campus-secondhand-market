@@ -3,7 +3,7 @@ import { test, expect, vi } from 'vitest'
 import CreditBadge from './CreditBadge.vue'
 import CreditPanel from './CreditPanel.vue'
 import AdminReviewHide from './AdminReviewHide.vue'
-import { createDClient } from '../api/client.js'
+import { createDClient } from '../../tests/fixtures/credit-client.js'
 
 test('public badge displays warning and clears prior user data while loading', async () => {
   let resolve

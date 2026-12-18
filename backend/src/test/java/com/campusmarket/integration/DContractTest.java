@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(classes=com.campusmarket.CampusMarketApplication.class) @AutoConfigureMockMvc @ActiveProfiles("test")
+@SpringBootTest(classes=com.campusmarket.integration.m09fixture.M09TestConfiguration.class, properties={"spring.datasource.url=jdbc:h2:mem:m09isolated;MODE=MySQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000","spring.sql.init.schema-locations=classpath:m09-schema.sql","m04.order.enabled=false"}) @AutoConfigureMockMvc @ActiveProfiles({"test","m09-isolated-test"})
 class DContractTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;

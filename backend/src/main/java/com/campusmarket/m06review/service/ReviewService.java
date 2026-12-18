@@ -1,8 +1,8 @@
 package com.campusmarket.m06review.service;
 
-import com.campusmarket.common.BusinessException;
-import com.campusmarket.common.Validation;
-import com.campusmarket.common.Page;
+import com.campusmarket.integration.abcd.support.BusinessException;
+import com.campusmarket.integration.abcd.support.Validation;
+import com.campusmarket.integration.abcd.support.Page;
 import com.campusmarket.m06review.entity.Review;
 import com.campusmarket.m06review.dto.ReviewInput;
 import com.campusmarket.m06review.dto.Eligibility;
@@ -22,7 +22,7 @@ public class ReviewService {
     private final JdbcReviewRepository reviews;
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
-    public ReviewService(OrderPort orders,ImagePort images,JdbcReviewRepository reviews,Clock clock,org.springframework.context.ApplicationEventPublisher events) {this.orders=orders;this.images=images;this.reviews=reviews;this.clock=clock;this.events=events;}
+    public ReviewService(OrderPort orders,ImagePort images,JdbcReviewRepository reviews,Clock clock,org.springframework.context.ApplicationEventPublisher events) {this.orders=orders;this.images=images;this.reviews=reviews;this.clock=clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));this.events=events;}
     @Transactional
     public Review submit(long actor,ReviewInput input) {
         var order=orders.lock(Validation.id(input.orderId()));
@@ -34,7 +34,7 @@ public class ReviewService {
         if(input.level()==null || !Set.of("good","medium","bad").contains(input.level())) throw BusinessException.invalid("请选择好评、中评或差评");
         String content=Validation.text(input.content(),200);
         List<String> urls=input.images()==null?List.of():input.images();
-        if(urls.size()>3 || urls.stream().anyMatch(u->u==null || !u.matches("/uploads/[A-Za-z0-9_-]+\\.(jpg|jpeg|png)"))) throw BusinessException.invalid("评价最多3张有效返图");
+        if(urls.size()>3 || urls.stream().anyMatch(u->u==null || !u.matches("/uploads/(\\d{6}/)?[A-Za-z0-9_-]+\\.(jpg|jpeg|png)"))) throw BusinessException.invalid("评价最多3张有效返图");
         if(urls.stream().distinct().count()!=urls.size()) throw BusinessException.invalid("返图不可重复");
         if(!urls.isEmpty()) images.requireOwnedReviewImages(actor,urls);
         var review=reviews.insert(order.id(),order.itemId(),actor,order.recipient(actor),input.level(),content,urls,false,now);

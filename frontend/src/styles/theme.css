@@ -1,0 +1,21 @@
+.m04-scope {
+  --forest: #123f34;
+  --forest-deep: #0d3029;
+  --forest-soft: #e6f1ec;
+  --mint: #b7d7c3;
+  --cream: #f8f8f4;
+  --surface: #fff;
+  --ink: #1b2924;
+  --text: #384942;
+  --muted: #798780;
+  --line: #e5eae5;
+  --amber: #a96d26;
+  --amber-bg: #fcf1de;
+  --teal: #1c7370;
+  --teal-bg: #e6f5f1;
+  --radius: 18px;
+  --shadow: 0 14px 38px rgba(24, 56, 42, .045);
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  color: var(--ink);
+  background: var(--cream);
+}
