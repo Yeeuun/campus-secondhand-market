@@ -1,34 +1,30 @@
 package com.campusmarket.m05message.service;
 
 import com.campusmarket.m05message.config.MessageRiskProperties;
+import com.campusmarket.m10audit.AiAuditIntake;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Called after saving a text message while holding the conversation row lock. */
 @Service
 public class MessageRiskService {
-    private static final Logger log = LoggerFactory.getLogger(MessageRiskService.class);
     private final MessageRiskProperties settings;
     private final ContactPolicy contacts;
     private final MessageRiskRedactor redactor;
     private final JdbcTemplate jdbc;
-    private final ApplicationEventPublisher events;
+    private final AiAuditIntake intake;
 
     public MessageRiskService(MessageRiskProperties settings, ContactPolicy contacts,
-                              MessageRiskRedactor redactor, JdbcTemplate jdbc, ApplicationEventPublisher events) {
+                              MessageRiskRedactor redactor, JdbcTemplate jdbc, AiAuditIntake intake) {
         this.settings = settings;
         this.contacts = contacts;
         this.redactor = redactor;
         this.jdbc = jdbc;
-        this.events = events;
+        this.intake = intake;
     }
 
     /** Caller owns the writable transaction and the conversation lock. */
@@ -57,15 +53,8 @@ public class MessageRiskService {
         String context = context(conversationId, knownNames);
         jdbc.update("INSERT INTO m05_risk_event(source_key,conversation_id,message_id,created_at) VALUES(?,?,?,?)",
                 key, conversationId, messageId, Timestamp.from(now));
-        var event = new MessageRiskEvent(conversationId, key, context);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCommit() {
-                try { events.publishEvent(event); }
-                catch (RuntimeException failure) {
-                    log.warn("M05 risk handoff failed for source {}", key, failure);
-                }
-            }
-        });
+        // M10 registers its own after-commit dispatch in this transaction.
+        intake.submit(AiAuditIntake.Target.conversation, conversationId, key, context, List.of());
     }
 
     /** Keeps the most recent text within the limit, in chronological order. */

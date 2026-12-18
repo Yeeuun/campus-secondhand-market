@@ -23,11 +23,26 @@ import static org.assertj.core.api.Assertions.*;
         "m05.risk.context-messages=2", "m05.risk.context-characters=20",
         "m05.risk.cooldown-seconds=300"})
 @ActiveProfiles("test") @AutoConfigureMockMvc
-@Import(MessageAcceptance.Support.class) @RecordApplicationEvents
+@Import({MessageAcceptance.Support.class, MessageRiskIntegrationTest.IntakeSupport.class}) @RecordApplicationEvents
 class MessageRiskIntegrationTest extends MessageAcceptance {
+    @org.springframework.boot.test.context.TestConfiguration
+    static class IntakeSupport {
+        @org.springframework.context.annotation.Bean @org.springframework.context.annotation.Primary
+        com.campusmarket.m10audit.AiAuditIntake testIntake(org.springframework.context.ApplicationEventPublisher publisher) {
+            return (target, id, key, context, images) -> {
+                if (target != com.campusmarket.m10audit.AiAuditIntake.Target.conversation || key.length() > 80)
+                    throw new IllegalArgumentException();
+                org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() { publisher.publishEvent(new MessageRiskEvent(id, key, context)); }
+                    });
+            };
+        }
+    }
     @Autowired ApplicationEvents events;
     @Autowired MessageRiskService risk;
     @Autowired BlockService blocks;
+    @Autowired org.springframework.context.ApplicationEventPublisher publisher;
 
     long count(long id) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM m05_risk_event WHERE conversation_id=?", Long.class, id);
@@ -95,5 +110,21 @@ class MessageRiskIntegrationTest extends MessageAcceptance {
         parallel(8, () -> { as(buyer); return messages.send(id, "私聊").id(); });
         assertThat(count(id)).isEqualTo(1);
         assertThat(published()).isEqualTo(1);
+    }
+    @Test void highRiskEventCreatesOneNoticePerParticipantWithoutBlocking() throws Exception {
+        long id = conversation();
+        var message = messages.send(id, "正常消息");
+        var event = new com.campusmarket.m10audit.AiAuditIntake.ConversationRiskDetected(
+                id, MessageRiskEvent.sourceKey(id, message.id()));
+        parallel(6, () -> { publisher.publishEvent(event); return true; });
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=? AND msg_type='system_notice'",
+                Integer.class, id)).isEqualTo(2);
+        assertThat(messages.history(id, null, null, 30).items()).anyMatch(m -> m.riskNotice());
+        messages.send(id, "继续正常沟通");
+        as(seller);
+        assertThat(messages.history(id, null, null, 30).items()).anyMatch(m -> m.riskNotice());
+        publisher.publishEvent(new com.campusmarket.m10audit.AiAuditIntake.ConversationRiskDetected(id, "invalid"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=? AND msg_type='system_notice'",
+                Integer.class, id)).isEqualTo(2);
     }
 }

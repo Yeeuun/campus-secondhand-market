@@ -15,7 +15,8 @@ public class MessageRepository {
     public MessageRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
     private static final RowMapper<Conversation> THREAD=(r,n)->new Conversation(r.getLong("id"),r.getLong("item_id"),
             r.getLong("buyer_id"),r.getLong("seller_id"),r.getString("item_title"),r.getLong("buyer_read_id"),r.getLong("seller_read_id"),r.getTimestamp("last_message_at").toInstant());
-    private static final RowMapper<Message> MESSAGE=(r,n)->new Message(r.getLong("id"),(Long)r.getObject("sender_id"),r.getString("content"),r.getTimestamp("created_at").toInstant(),r.getString("msg_type"));
+    private static final RowMapper<Message> MESSAGE=(r,n)->new Message(r.getLong("id"),(Long)r.getObject("sender_id"),r.getString("content"),r.getTimestamp("created_at").toInstant(),r.getString("msg_type"),
+            r.getString("event_key")!=null && r.getString("event_key").startsWith("m05-risk:"));
     public Conversation find(long id) { return jdbc.query("SELECT * FROM conversation WHERE id=?",THREAD,id).stream().findFirst().orElse(null); }
     public Conversation lock(long id) { return jdbc.query("SELECT * FROM conversation WHERE id=? FOR UPDATE",THREAD,id).stream().findFirst().orElse(null); }
     public Conversation byItem(long itemId,long buyer) { return jdbc.query("SELECT * FROM conversation WHERE item_id=? AND buyer_id=?",THREAD,itemId,buyer).stream().findFirst().orElse(null); }
