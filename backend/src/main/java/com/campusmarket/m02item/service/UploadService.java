@@ -84,9 +84,6 @@ public class UploadService implements com.campusmarket.common.UploadStorage {
                 throw new BizException(ErrorCode.INVALID_IMAGE, "非法文件路径");
             }
             Files.createDirectories(dir);
-            if (!Files.isWritable(dir)) {
-                throw new BizException(ErrorCode.UPLOAD_UNAVAILABLE, "上传目录不可写");
-            }
             Files.write(dir.resolve(filename), bytes);
         } catch (BizException exception) {
             throw exception;
