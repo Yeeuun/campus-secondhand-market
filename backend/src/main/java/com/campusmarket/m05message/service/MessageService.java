@@ -95,6 +95,7 @@ public class MessageService {
     }
     private String reason(Conversation c,ItemMessagingQuery.Item item) {
         if(!active(users.find(c.buyerId())) || !active(users.find(c.sellerId()))) return "ACCOUNT_UNAVAILABLE";
+        if(blocks.isEitherBlocked(c.buyerId(),c.sellerId())) return "USER_BLOCKED";
         if(item==null || item.sellerId()!=c.sellerId()) return "ITEM_UNAVAILABLE";
         if("off_shelf".equals(item.status())) return "ITEM_OFF_SHELF";
         if(!Set.of("on_sale","sold").contains(item.status())) return "ITEM_UNAVAILABLE";

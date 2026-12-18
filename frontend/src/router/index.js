@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { restoreSession, session } from '../state/session.js'
 import LoginView from '../views/LoginView.vue'
 import ProfileView from '../views/ProfileView.vue'
+import BlocksView from '../views/BlocksView.vue'
 import PublicProfileView from '../views/PublicProfileView.vue'
 import OrdersView from '../views/orders/OrdersView.vue'
 import MessagesView from '../views/MessagesView.vue'
@@ -25,6 +26,7 @@ export const router = createRouter({
     { path: '/my/items', name: 'my-items', component: MyItems, meta: { requiresAuth: true } },
     { path: '/my/favorites', name: 'favorites', component: Favorites, meta: { requiresAuth: true } },
     { path: '/me', name: 'me', component: ProfileView, meta: { requiresAuth: true } },
+    { path: '/me/blocks', name: 'blocks', component: BlocksView, meta: { requiresAuth: true } },
     { path: '/orders', name: 'orders', component: OrdersView, meta: { requiresAuth: true } },
     { path: '/orders/:orderId(\\d+)/review', name: 'review', component: ReviewView, meta: { requiresAuth: true } },
     { path: '/messages', name: 'messages', component: MessagesView, meta: { requiresAuth: true } },
