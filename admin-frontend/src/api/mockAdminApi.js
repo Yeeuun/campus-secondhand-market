@@ -34,11 +34,32 @@ let auditLogs = [
 ]
 
 const nextId = (rows) => Math.max(0, ...rows.map((row) => row.id)) + 1
+const aiAudits = [
+  { id: 1, targetType: 'item', targetId: 3, riskLevel: 'low', status: 'success', riskPoints: '', summary: '图文未发现明显风险。', suggestion: 'approve_item', createdAt: '2026-12-17 09:00' },
+  { id: 2, targetType: 'report', targetId: 1002, riskLevel: null, status: 'degraded', riskPoints: '', summary: '模型调用超时。', suggestion: 'manual_review', createdAt: '2026-12-17 10:00' },
+  { id: 3, targetType: 'conversation', targetId: 21, riskLevel: 'high', status: 'success', riskPoints: '先款、站外引流', summary: '多轮对话中出现先付款再面交的要求。', suggestion: 'review_conversation', createdAt: '2026-12-17 09:30' },
+  { id: 4, targetType: 'item', targetId: 5, riskLevel: 'medium', status: 'success', riskPoints: '图片含疑似二维码', summary: '图片可能含站外引流信息。', suggestion: 'manual_review', createdAt: '2026-12-17 09:45' },
+]
+const riskPriority = { high: 3, medium: 2, low: 1 }
+
 function log(action, target, reason) {
   auditLogs.unshift({ id: nextId(auditLogs), time: new Date().toLocaleString('zh-CN', { hour12: false }), actor: '当前管理员', action, target, reason })
 }
 
 export const mockAdminApi = {
+  async listAiAudits() {
+    return delay([...aiAudits].sort((a, b) =>
+      Number(Boolean(a.reviewDecision)) - Number(Boolean(b.reviewDecision))
+      || (riskPriority[b.riskLevel] ?? 0) - (riskPriority[a.riskLevel] ?? 0)
+      || b.createdAt.localeCompare(a.createdAt) || b.id - a.id))
+  },
+  async reviewConversationAudit(id, decision, reason) {
+    const row = aiAudits.find((item) => item.id === id && item.targetType === 'conversation')
+    if (!row || row.reviewDecision) throw new Error('对话预警已复核或不存在')
+    row.reviewDecision = decision
+    log(decision === 'confirmed' ? '确认对话风险' : '排除对话风险', `对话 #${row.targetId}`, reason)
+    return delay(null)
+  },
   async getSummary() {
     return delay({ pendingProducts: products.filter((x) => x.auditStatus === 'pending').length, pendingReports: reports.filter((x) => x.status === 'pending').length, activeCategories: categories.filter((x) => x.enabled).length, restrictedUsers: users.filter((x) => x.status !== 'active').length })
   },

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { adminApi, adminApiMode, adminUserHttpMode } from './api/adminApi.js'
 import { httpAdminApi } from './api/httpAdminApi.js'
 
@@ -7,6 +7,7 @@ const navItems = [
   { id: 'overview', label: '工作台', icon: '◫' },
   { id: 'products', label: '商品审核', icon: '▧' },
   { id: 'reports', label: '举报处置', icon: '⚑' },
+  ...(adminApi.listAiAudits ? [{ id: 'ai-audits', label: 'AI 审核队列', icon: '◇' }] : []),
   { id: 'categories', label: '分类管理', icon: '▦' },
   { id: 'users', label: '用户治理', icon: '♙' },
   { id: 'logs', label: '审计日志', icon: '≡' },
@@ -17,6 +18,18 @@ const toast = ref('')
 const summary = ref({ pendingProducts: 0, pendingReports: 0, activeCategories: 0, restrictedUsers: 0 })
 const products = ref([])
 const reports = ref([])
+const aiAudits = ref([])
+const riskLabels = { high: '高风险', medium: '中风险', low: '低风险' }
+const aiTargetLabels = { item: '商品', report: '举报', conversation: '对话' }
+const aiSuggestions = { approve_item: '建议通过', manual_review: '待人工复核', review_report: '核查举报', review_conversation: '核查对话预警' }
+const conversationReview = reactive({ id: null, decision: 'confirmed', reason: '' })
+const aiAuditError = ref('')
+const aiAuditErrorCode = ref('')
+const aiAuditUpdatedAt = ref('')
+const aiAuditLoading = ref(false)
+let aiAuditRequest
+const productsById = computed(() => new Map(products.value.map((row) => [row.id, row])))
+const reportsById = computed(() => new Map(reports.value.map((row) => [row.id, row])))
 const categories = ref([])
 const users = ref([])
 const auditPage = ref({ items: [], page: 1, size: 20, total: 0 })
@@ -69,8 +82,50 @@ async function loadAll() {
     }
   }
   access.value = 'ready'
-  const [s, p, r, c, u] = await Promise.all([adminApi.getSummary(), adminApi.listProducts(), adminApi.listReports(), adminApi.listCategories(), adminApi.listUsers(), loadAuditPage(1)])
+  const [s, p, r, c, u] = await Promise.all([adminApi.getSummary(), adminApi.listProducts(), adminApi.listReports(), adminApi.listCategories(), adminApi.listUsers(), loadAuditPage(1), page.value === 'ai-audits' && loadAiAudits()])
   summary.value = s; products.value = p; reports.value = r; categories.value = c; users.value = u
+}
+function loadAiAudits() {
+  if (aiAuditRequest) return aiAuditRequest
+  aiAuditLoading.value = true
+  aiAuditRequest = fetchAiAudits().finally(() => {
+    aiAuditLoading.value = false
+    aiAuditRequest = null
+  })
+  return aiAuditRequest
+}
+async function fetchAiAudits() {
+  try {
+    aiAudits.value = await adminApi.listAiAudits()
+    aiAuditError.value = ''
+    aiAuditErrorCode.value = ''
+    aiAuditUpdatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      closeDialog()
+      access.value = error.status === 401 ? 'login' : 'forbidden'
+      return
+    }
+    aiAuditErrorCode.value = error.code ?? ''
+    aiAuditError.value = error.code === 'AI_AUDIT_SCHEMA_MISSING' ? error.message
+      : '请确认后台已连接到运行 M10 的后端，再重试。'
+  }
+}
+watch([page, access], ([currentPage, currentAccess], _, onCleanup) => {
+  if (currentPage !== 'ai-audits' || currentAccess !== 'ready') return
+  loadAiAudits()
+  const timer = window.setInterval(() => {
+    if (!document.hidden && !busy.value && aiAuditErrorCode.value !== 'AI_AUDIT_SCHEMA_MISSING') loadAiAudits()
+  }, 3000)
+  onCleanup(() => window.clearInterval(timer))
+})
+async function submitConversationReview() {
+  const reason = conversationReview.reason.trim()
+  if (!reason) return notify('请填写对话复核理由。')
+  if (await run(() => adminApi.reviewConversationAudit(conversationReview.id, conversationReview.decision, reason))) {
+    conversationReview.id = null
+    notify('对话复核完成，审计日志已记录。')
+  }
 }
 async function loadAuditPage(page) {
   if (loadingLogs.value) return
@@ -101,7 +156,13 @@ function refresh() {
 async function run(action) {
   if (busy.value) return false
   busy.value = true
-  try { await action(); await loadAll(); closeDialog(); return true }
+  try {
+    await action()
+    if (page.value === 'ai-audits' && aiAuditRequest) await aiAuditRequest
+    await loadAll()
+    closeDialog()
+    return true
+  }
   catch (error) { handleError(error); return false }
   finally { busy.value = false }
 }
@@ -206,7 +267,7 @@ onMounted(refresh)
           <div class="page-intro"><div><h2>商品审核</h2><p>检查商品信息，审核通过或对违规商品执行强制下架。</p></div><span class="count-pill">{{ filteredProducts.length }} 条记录</span></div>
           <div class="panel table-panel"><div class="toolbar"><div class="segmented"><button v-for="f in [{id:'all',label:'全部'},{id:'pending',label:'待审核'},{id:'approved',label:'已通过'},{id:'rejected',label:'已驳回'}]" :key="f.id" :class="{ selected: filters.products === f.id }" @click="filters.products = f.id">{{ f.label }}</button></div><span class="toolbar-hint">审核通过只更新审核状态</span></div>
             <div class="table-wrap"><table><thead><tr><th>商品信息</th><th>发布者</th><th>价格</th><th>商品状态</th><th>审核状态</th><th>发布时间</th><th class="align-right">操作</th></tr></thead><tbody>
-              <tr v-for="row in filteredProducts" :key="row.id"><td><div class="product-cell"><div class="product-thumb">物</div><div><strong>{{ row.title }}</strong><small>{{ categories.find((category) => category.id === row.categoryId)?.name || row.category }} · {{ row.detail }}</small></div></div></td><td>{{ row.seller }}</td><td class="price">¥{{ row.price.toFixed(2) }}</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td><span class="status" :class="`status-${row.auditStatus}`">{{ row.auditStatus === 'pending' ? '待审核' : statusLabel(row.auditStatus) }}</span></td><td class="muted">{{ row.createdAt }}</td><td class="align-right"><div v-if="row.auditStatus === 'pending'" class="row-actions"><button class="button button-quiet" @click="openDialog('product', row, 'approve')">通过</button><button class="button button-danger-light" @click="openDialog('product', row, 'remove')">强制下架</button></div><span v-else class="muted">已处理</span></td></tr>
+              <tr v-for="row in filteredProducts" :key="row.id"><td><div class="product-cell"><div class="product-thumb">物</div><div><strong>{{ row.title }}</strong><small>{{ categories.find((category) => category.id === row.categoryId)?.name || row.category }} · {{ row.detail }}</small></div></div></td><td>{{ row.seller }}</td><td class="price">¥{{ row.price.toFixed(2) }}</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td><span class="status" :class="`status-${row.auditStatus}`">{{ row.auditStatus === 'pending' ? '待审核' : statusLabel(row.auditStatus) }}</span></td><td class="table-time">{{ row.createdAt }}</td><td class="align-right"><div v-if="row.auditStatus === 'pending'" class="row-actions"><button class="button button-quiet" @click="openDialog('product', row, 'approve')">通过</button><button class="button button-danger-light" @click="openDialog('product', row, 'remove')">强制下架</button></div><span v-else class="muted">已处理</span></td></tr>
               <tr v-if="!filteredProducts.length"><td colspan="7"><div class="empty-state">没有符合条件的商品</div></td></tr>
             </tbody></table></div>
           </div>
@@ -216,10 +277,76 @@ onMounted(refresh)
           <div class="page-intro"><div><h2>举报处置</h2><p>核实举报信息，查看关联对象，并记录处置结果。</p></div><span class="count-pill">{{ filteredReports.length }} 条记录</span></div>
           <div class="panel table-panel"><div class="toolbar"><div class="segmented"><button v-for="f in [{id:'all',label:'全部'},{id:'pending',label:'待处理'},{id:'upheld',label:'已成立'},{id:'rejected',label:'已驳回'}]" :key="f.id" :class="{ selected: filters.reports === f.id }" @click="filters.reports = f.id">{{ f.label }}</button></div><span class="toolbar-hint">处置会写入审计日志</span></div>
             <div class="table-wrap"><table><thead><tr><th>举报对象</th><th>举报人</th><th>原因与说明</th><th>关联订单</th><th>提交时间</th><th>状态</th><th class="align-right">操作</th></tr></thead><tbody>
-              <tr v-for="row in filteredReports" :key="row.id"><td><div class="target-cell"><strong>{{ row.target }}</strong><small>举报单 #{{ row.id }} · {{ row.targetType }}</small></div></td><td>{{ row.reporter }}</td><td><div class="reason-cell"><span class="reason-tag">{{ row.reason }}</span><small>{{ row.description }}</small></div></td><td>{{ row.linkedOrderId ? `#${row.linkedOrderId}` : '—' }}</td><td class="muted">{{ row.createdAt }}</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><div v-if="row.status === 'pending'" class="row-actions"><button class="button button-quiet" @click="openDialog('report', row, 'reject')">驳回</button><button class="button button-primary" @click="openDialog('report', row, 'uphold')">成立并处置</button></div><span v-else class="muted">{{ row.resolution }}</span></td></tr>
+              <tr v-for="row in filteredReports" :key="row.id"><td><div class="target-cell"><strong>{{ row.target }}</strong><small>举报单 #{{ row.id }} · {{ row.targetType }}</small></div></td><td>{{ row.reporter }}</td><td><div class="reason-cell"><span class="reason-tag">{{ row.reason }}</span><small>{{ row.description }}</small></div></td><td>{{ row.linkedOrderId ? `#${row.linkedOrderId}` : '—' }}</td><td class="table-time">{{ row.createdAt }}</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><div v-if="row.status === 'pending'" class="row-actions"><button class="button button-quiet" @click="openDialog('report', row, 'reject')">驳回</button><button class="button button-primary" @click="openDialog('report', row, 'uphold')">成立并处置</button></div><span v-else class="muted">{{ row.resolution }}</span></td></tr>
               <tr v-if="!filteredReports.length"><td colspan="7"><div class="empty-state">没有符合条件的举报</div></td></tr>
             </tbody></table></div>
           </div>
+        </section>
+
+        <section v-else-if="page === 'ai-audits'" class="page-content ai-queue">
+          <div class="page-intro">
+            <div>
+              <h2>审核记录 <span v-if="aiAuditUpdatedAt" class="count-pill">{{ aiAudits.length }} 条</span></h2>
+              <p v-if="aiAuditError">{{ aiAuditUpdatedAt ? '当前显示上次加载的记录' : '等待队列连接' }}</p>
+              <p v-else-if="aiAuditUpdatedAt"><i class="queue-live-dot" aria-hidden="true"></i>自动刷新 · 更新于 {{ aiAuditUpdatedAt }}</p>
+              <p v-else>正在加载审核记录</p>
+            </div>
+            <button v-if="!aiAuditError" type="button" class="button button-quiet" :disabled="aiAuditLoading || busy" @click="loadAiAudits">
+              {{ aiAuditLoading ? '刷新中…' : '刷新队列' }}
+            </button>
+          </div>
+          <div v-if="aiAuditError" class="ai-error" role="alert">
+            <div>
+              <strong>{{ aiAuditErrorCode === 'AI_AUDIT_SCHEMA_MISSING' ? '审核队列尚未初始化' : '无法加载审核队列' }}</strong>
+              <p>{{ aiAuditError }}</p>
+            </div>
+            <button type="button" class="button button-primary" :disabled="aiAuditLoading" @click="loadAiAudits">
+              {{ aiAuditLoading ? '正在连接…' : '重新连接' }}
+            </button>
+          </div>
+          <div v-if="aiAudits.length" class="panel table-panel"><div class="table-wrap">
+            <table>
+              <thead><tr><th>审核对象</th><th>风险等级</th><th>命中风险点</th><th>核查摘要</th><th>处置建议</th><th>提交时间</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr v-for="row in aiAudits" :key="row.id">
+                  <td class="ai-target">{{ aiTargetLabels[row.targetType] }} #{{ row.targetId }}</td>
+                  <td><span class="status" :class="'ai-status-' + (row.riskLevel || row.status)">{{ row.status === 'pending' ? '预审中' : row.status === 'degraded' ? '待人工复核' : riskLabels[row.riskLevel] }}</span></td>
+                  <td>{{ row.riskPoints || '—' }}</td>
+                  <td class="ai-summary">{{ row.summary || '—' }}</td>
+                  <td>{{ aiSuggestions[row.suggestion] || '—' }}</td>
+                  <td class="table-time">{{ row.createdAt.replace('T', ' ').slice(0, 19) }}</td>
+                  <td>
+                    <div v-if="row.targetType === 'item' && productsById.get(row.targetId)?.auditStatus === 'pending'" class="row-actions">
+                      <button class="button button-quiet" @click="openDialog('product', productsById.get(row.targetId), 'approve')">{{ row.suggestion === 'approve_item' ? '确认通过' : '人工通过' }}</button>
+                      <button class="button button-danger-light" @click="openDialog('product', productsById.get(row.targetId), 'remove')">强制下架</button>
+                    </div>
+                    <div v-else-if="row.targetType === 'report' && reportsById.get(row.targetId)?.status === 'pending'" class="row-actions">
+                      <button class="button button-quiet" @click="openDialog('report', reportsById.get(row.targetId), 'reject')">驳回</button>
+                      <button class="button button-primary" @click="openDialog('report', reportsById.get(row.targetId), 'uphold')">成立并处置</button>
+                    </div>
+                    <template v-else-if="row.targetType === 'conversation'">
+                      <span v-if="row.reviewDecision">{{ row.reviewDecision === 'confirmed' ? '已确认风险' : '已排除风险' }}<template v-if="row.reviewedBy"> · 管理员 #{{ row.reviewedBy }}</template></span>
+                      <button v-else-if="row.status !== 'pending'" class="button button-quiet" @click="Object.assign(conversationReview, { id: row.id, decision: 'confirmed', reason: '' })">复核预警</button>
+                    </template>
+                    <span v-else class="muted">无待处理操作</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div></div>
+          <div v-else-if="!aiAuditError" class="panel empty-state">
+            <strong>{{ aiAuditUpdatedAt ? '暂无审核记录' : '正在读取审核队列…' }}</strong>
+            <p v-if="aiAuditUpdatedAt">提交预审后，结果会自动显示在这里。</p>
+          </div>
+          <form v-if="conversationReview.id" class="panel ai-review-form" @submit.prevent="submitConversationReview">
+            <h3>复核对话预警</h3>
+            <label class="field-label">复核结论<select v-model="conversationReview.decision"><option value="confirmed">确认风险</option><option value="dismissed">排除风险</option></select></label>
+            <label class="field-label">复核理由<textarea v-model="conversationReview.reason" required maxlength="200" rows="2"></textarea></label>
+            <div class="ai-review-actions">
+              <button type="button" class="button button-quiet" @click="conversationReview.id = null">取消</button>
+              <button class="button button-primary" :disabled="busy">提交复核</button>
+            </div>
+          </form>
         </section>
 
         <section v-else-if="page === 'categories'" class="page-content">
@@ -235,7 +362,7 @@ onMounted(refresh)
         <section v-else-if="page === 'users'" class="page-content">
           <div class="page-intro"><div><h2>用户治理</h2><p>查看用户并执行封禁或解封。</p></div><span class="count-pill">{{ filteredUsers.length }} 位用户</span></div>
           <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.users" placeholder="搜索昵称、邮箱或用户 ID" /></label></div><div class="table-wrap"><table><thead><tr><th>用户</th><th>注册时间</th><th v-if="!adminUserHttpMode">举报记录</th><th>账号状态</th><th class="align-right">操作</th></tr></thead><tbody>
-            <tr v-for="row in filteredUsers" :key="row.id"><td><div class="user-cell"><span class="user-avatar">{{ row.name.slice(0,1) }}</span><div><strong>{{ row.name }}</strong><small>{{ row.email }} · #{{ row.id }}</small></div></div></td><td class="muted">{{ row.joinedAt }}</td><td v-if="!adminUserHttpMode">{{ row.reports }} 条</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><span v-if="row.role === 'admin'">管理员</span><button v-else-if="row.status === 'active'" class="button button-danger-light" @click="openDialog('user', row, 'ban')">封禁用户</button><button v-else-if="row.status === 'banned'" class="button button-quiet" @click="openDialog('user', row, 'unban')">解除封禁</button></td></tr>
+            <tr v-for="row in filteredUsers" :key="row.id"><td><div class="user-cell"><span class="user-avatar">{{ row.name.slice(0,1) }}</span><div><strong>{{ row.name }}</strong><small>{{ row.email }} · #{{ row.id }}</small></div></div></td><td class="table-time">{{ row.joinedAt }}</td><td v-if="!adminUserHttpMode">{{ row.reports }} 条</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><span v-if="row.role === 'admin'">管理员</span><button v-else-if="row.status === 'active'" class="button button-danger-light" @click="openDialog('user', row, 'ban')">封禁用户</button><button v-else-if="row.status === 'banned'" class="button button-quiet" @click="openDialog('user', row, 'unban')">解除封禁</button></td></tr>
             <tr v-if="!filteredUsers.length"><td colspan="5"><div class="empty-state">没有找到用户</div></td></tr>
           </tbody></table></div></div>
         </section>
@@ -243,7 +370,7 @@ onMounted(refresh)
         <section v-else class="page-content">
           <div class="page-intro"><div><h2>审计日志</h2><p>查看后台处置记录。日志为只读列表，操作人、对象、理由和时间用于追溯。</p></div><span class="count-pill">共 {{ auditPage.total }} 条记录</span></div>
           <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.logs" placeholder="搜索本页的操作人、动作、对象或理由" /></label><span class="read-only-tag">只读</span></div><div class="table-wrap"><table><thead><tr><th>操作时间</th><th>操作人</th><th>操作动作</th><th>操作对象</th><th>处置理由</th></tr></thead><tbody>
-            <tr v-for="row in filteredLogs" :key="row.id"><td class="muted nowrap">{{ row.time?.replace('T', ' ') }}</td><td>{{ row.actor }}</td><td><span class="action-label">{{ actionLabel(row.action) }}</span></td><td>{{ row.target }}</td><td class="reason-text">{{ row.reason }}</td></tr>
+            <tr v-for="row in filteredLogs" :key="row.id"><td class="table-time">{{ row.time?.replace('T', ' ') }}</td><td>{{ row.actor }}</td><td><span class="action-label">{{ actionLabel(row.action) }}</span></td><td>{{ row.target }}</td><td class="reason-text">{{ row.reason }}</td></tr>
             <tr v-if="!filteredLogs.length"><td colspan="5"><div class="empty-state">暂无审计记录</div></td></tr>
           </tbody></table></div>
             <nav class="toolbar" aria-label="审计日志分页">

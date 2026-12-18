@@ -48,6 +48,7 @@ async function request(path, options = {}) {
     credentials: 'include',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: options.signal,
   })
 
   const text = await response.text()
@@ -60,7 +61,7 @@ async function request(path, options = {}) {
 
   if (!response.ok || (payload && payload.code && payload.code !== 'OK')) {
     if (payload?.code === 'CSRF_INVALID' || payload?.code === 'SESSION_EXPIRED') csrfToken = null
-    throw responseError(response, payload?.message || ('请求失败（HTTP ' + response.status + '）'))
+    throw Object.assign(responseError(response, payload?.message || ('请求失败（HTTP ' + response.status + '）')), { code: payload?.code })
   }
   return payload && Object.prototype.hasOwnProperty.call(payload, 'data')
     ? payload.data
@@ -83,6 +84,17 @@ function categoryFromApi(row) {
 }
 
 export const httpAdminApi = {
+  async listAiAudits() {
+    return asRows(await request('/admin/ai-audits', { signal: AbortSignal.timeout(10_000) }), 'AI 审核')
+  },
+
+  async reviewConversationAudit(id, decision, reason) {
+    return request('/admin/ai-audits/' + encodeURIComponent(id) + '/review', {
+      method: 'POST',
+      body: { decision, reason },
+    })
+  },
+
   async getCurrentIdentity() {
     return request('/users/me')
   },
