@@ -46,13 +46,14 @@ onUnmounted(() => generation++)
         <p v-if="profile.user.bio" class="public-bio">{{ profile.user.bio }}</p>
         <p class="privacy-caption">这里仅展示公开昵称、头像、简介及注册时间，不展示校园邮箱或登录信息。</p>
         <button class="m01-button" @click="reportNotice = true">举报该用户</button><p v-if="reportNotice" role="status">举报服务尚未接入，请等待 D 模块提供举报组件。</p>
-        <div class="sections"><section v-for="section in sections" :key="section.key" class="dependency"><h3>{{ section.label }}</h3><div v-if="profile[section.key]?.status !== 'AVAILABLE'" class="empty"><AppIcon :name="section.key === 'reviews' ? 'book' : 'globe'" :size="25" /><p>数据服务尚未接入</p></div><p v-else-if="!profile[section.key].items.length" class="empty">暂无{{ section.label }}</p><article v-for="entry in profile[section.key]?.status === 'AVAILABLE' ? profile[section.key].items : []" :key="entry.id" class="entry"><RouterLink v-if="section.key !== 'reviews'" :to="`/items/${entry.id}`" class="profile-item"><img v-if="entry.thumbnailUrl" :src="entry.thumbnailUrl" alt="商品缩略图" /><span><strong>{{ entry.title || '商品' }}</strong><p>{{ entry.price == null ? '价格暂未提供' : `¥${entry.price}` }}</p></span></RouterLink><template v-else><strong>{{ entry.reviewerNickname || '用户评价' }}</strong><p>{{ entry.content }}</p></template></article></section></div>
+        <div class="sections"><section v-for="section in sections" :key="section.key" class="dependency"><h3>{{ section.label }}</h3><div v-if="profile[section.key]?.status !== 'AVAILABLE'" class="empty"><AppIcon :name="section.key === 'reviews' ? 'book' : 'globe'" :size="25" /><p>数据服务尚未接入</p></div><p v-else-if="!profile[section.key].items.length" class="empty">暂无{{ section.label }}</p><article v-for="entry in profile[section.key]?.status === 'AVAILABLE' ? profile[section.key].items : []" :key="entry.id" class="entry"><RouterLink v-if="section.key !== 'reviews'" :to="`/items/${entry.id}`" class="profile-item"><img v-if="entry.thumbnailUrl" :src="entry.thumbnailUrl" alt="商品缩略图" /><span><strong>{{ entry.title || '商品' }}</strong><p>{{ entry.price == null ? '价格暂未提供' : `¥${entry.price}` }}</p></span></RouterLink><template v-else><strong>{{ entry.reviewerNickname || '用户评价' }}</strong><p>{{ entry.content }}</p><div class="public-review-images"><a v-for="(image,index) in entry.images || []" :key="image" :href="image" target="_blank" rel="noopener"><img :src="image" :alt="`交易返图 ${index+1}`" loading="lazy" /></a></div></template></article></section></div>
       </template>
     </section>
   </main>
 </template>
 
 <style scoped>
+.public-review-images { display:flex; flex-wrap:wrap; gap:8px; }.public-review-images img { width:80px; height:80px; object-fit:cover; border-radius:8px; }
 .public-page { flex: 1; max-width: 1124px; width: 100%; margin: 0 auto; padding: 32px 28px; }
 .back-link { display: inline-block; font-size: 12px; color: #526789; text-decoration: none; margin-bottom: 24px; border:0; background:transparent; }
 .back-link:hover { color: #4338ca; }

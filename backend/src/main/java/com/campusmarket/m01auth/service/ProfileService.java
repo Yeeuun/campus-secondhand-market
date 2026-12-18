@@ -79,6 +79,14 @@ public class ProfileService {
         var safe=section.items().stream().limit(50).map(item->{
             JsonNode node=mapper.valueToTree(item); var result=new LinkedHashMap<String,Object>();
             for(String key:allowed) { JsonNode field=node.path(key); if(field.isValueNode() && !field.isNull()) result.put(key,mapper.convertValue(field,Object.class)); }
+            if (review) {
+                var images = new java.util.ArrayList<String>();
+                if (node.path("images").isArray()) for (JsonNode image : node.path("images")) {
+                    if (image.isTextual() && image.textValue().matches("/uploads/(\\d{6}/)?[A-Za-z0-9_-]+\\.(jpg|jpeg|png)") && images.size()<3)
+                        images.add(image.textValue());
+                }
+                result.put("images",java.util.List.copyOf(images));
+            }
             return result;
         }).toList();
         return new ProfileQueries.Section("AVAILABLE",safe);

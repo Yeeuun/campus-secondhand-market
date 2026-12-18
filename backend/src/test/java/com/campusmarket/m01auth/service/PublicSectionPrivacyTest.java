@@ -7,6 +7,17 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
 class PublicSectionPrivacyTest {
+    @Test void reviewImagesAreAnExplicitBoundedLocalUrlAllowlist() {
+        var service=new ProfileService(null,null,null,null,null,null,new ObjectMapper(),null);
+        var input=new ProfileQueries.Section("AVAILABLE",List.of(Map.of("id",1,"email","private",
+            "images",List.of("https://external.test/a.png","javascript:alert(1)","/uploads/../a.png",
+                "/uploads/202612/a.png","/uploads/b.jpg","/uploads/c.jpeg","/uploads/d.png"))));
+        var result=(Map<?,?>)service.safeSection(input,true).items().get(0);
+        assertThat(result.get("images")).isEqualTo(List.of("/uploads/202612/a.png","/uploads/b.jpg","/uploads/c.jpeg"));
+        assertThat(result.containsKey("email")).isFalse();
+        var empty=new ProfileQueries.Section("AVAILABLE",List.of(Map.of("id",2)));
+        assertThat(((Map<?,?>)service.safeSection(empty,true).items().get(0)).get("images")).isEqualTo(List.of());
+    }
     @Test void untrustedAdaptersCannotExposePrivateFields() {
         var service=new ProfileService(null,null,null,null,null,null,new ObjectMapper(),null);
         var input=new ProfileQueries.Section("AVAILABLE",List.of(Map.of("id",1,"title","book","price",12,"email","private","orders","private","favorites","private","location","private")));

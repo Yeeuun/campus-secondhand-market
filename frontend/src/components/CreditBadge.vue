@@ -1,5 +1,6 @@
 <script setup>
 import { ref, watch, onUnmounted } from 'vue'
+import { useCreditRefresh } from '../utils/useCreditRefresh.js'
 const props = defineProps({ client: { type: Object, required: true }, userId: { type: Number, required: true }, refreshKey: { type: Number, default: 0 } })
 const summary = ref(null), error = ref(''), loading = ref(false)
 let generation = 0
@@ -11,6 +12,7 @@ async function load() {
   finally { if (token === generation) loading.value = false }
 }
 watch(() => [props.userId, props.refreshKey], load, { immediate: true })
+useCreditRefresh(() => props.userId, load)
 onUnmounted(() => { generation++ })
 </script>
 

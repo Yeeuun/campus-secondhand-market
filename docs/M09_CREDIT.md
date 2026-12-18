@@ -23,6 +23,18 @@ GET `/api/v1/users/{id}/credit` 返回 userId、score、label、lowCredit、warn
 
 前端 `api/credit.js` 使用已有 Axios/Session/CSRF 封装。商品详情卖家卡片、公开主页和聊天头部嵌入 CreditBadge，个人中心新增 `/me/credit` 信誉明细页面及导航。组件刷新、错误重试及切换用户防旧请求覆盖均保留。AdminReviewHide 可由 M08 页面嵌入。
 
+### 联调契约补充
+
+CreditBadge 和 CreditPanel 的输入保持 `client,userId,refreshKey`；refreshKey 仍可由宿主主动增加。当前 dClient.submitReview / creditClient.hideReview 成功提交后会发出按用户 id 定位的刷新通知，使已挂载的摘要和本人明细立即重新请求；失败请求不发通知。自定义客户端可调用 `notifyCreditChanged(userId)`，不得在事务未成功时通知。
+
+后台默认好评、另一会话处罚等无法由本浏览器直接获知的变化，采用返回页面时（focus/visibilitychange）及页面可见期间每 30 秒重新请求。隐藏标签页不定时请求，组件卸载清理监听和计时器。此方式提供最多约 30 秒的检查间隔，不承诺服务端推送。每次主动刷新个人流水会回到第一页，展示最新事件。
+
+信誉摘要字段为 `userId,score,label,lowCredit,warning`；本人流水为 `items,total`，items 包含 `id,userId,delta,balance,requestedDelta,reasonType,refId,voided,createdAt`。普通信誉摘要和个人明细遵循当前 M01 登录权限。
+
+公开主页 PublicReview 增加 `images`，始终为数组（无返图时 `[]`），最多 3 个本地 `/uploads/` JPEG/PNG 路径；字段白名单不放行任意数组或外部 URL。公开主页已展示返图。隐藏评价由统一 Repository 条件过滤，商品评价、主页评价以及列表计数都排除隐藏记录；不会抹去原始评价与信用流水。
+
+举报入口兼容 `/reports/new?itemId=123` 和 `?targetType=item&targetId=123`，明确 targetId 优先；拒绝负数、小数、重复数组参数和非法类型，页面与返回目标仍使用原有安全路由规则。
+
 ## 管理员模块尚待对接的边界
 
 M08 在该远程基线仍是骨架。本次保留 CreditGovernancePort，默认适配使用 M01 的真实 requireAdmin 判权；审计和处罚裁决未接入时明确返回 503 CREDIT_GOVERNANCE_REQUIRED，隐藏事务回滚，不假装审计成功。
@@ -36,6 +48,10 @@ M08 应实现 auditReviewHidden（使用自己的 audit_log 结构，共享当�
 上线前核对物理结构并备份，暂停评价、自动好评、处罚和隐藏操作，按团队流程执行 V010 并绑定 M08 适配。旧评价使用 CreditBackfillService.page(afterId) 从 0 开始、按返回游标循环，返回值不再增加即结束；每页 100 条，每条独立事务，可重试且不重复计分。回填期间持续暂停计分写入，完成后核对余额与流水再恢复。历史举报处罚须由 M08 确认权威裁决后补记。
 
 未执行用户 campus_market 业务库迁移。回退应用时保留增量字段和流水以保全审计，不自动删除信用数据。
+
+V010 的当前技术实现和回填顺序已有测试支持，文件仍保留在团队 drafts 目录，不代表已经获得全组编号冻结。执行前核对字段是否已经存在，禁止重放迁移。回填结束检查每个用户的有效来源唯一性、余额范围及按 requested_delta 顺序逐次截断重放的结果；只比较 SUM(delta) 不足以验证隐藏重算。保留每批游标及失败记录，从上次成功游标继续，禁止清空旧流水后重新计算。
+
+59／60／100 分合成数据和具体准备步骤见 `database/local-test/m09/README.md`；脚本仅允许隔离库，包含匹配的订单、评价与计分流水，不只是修改一个显示分数。
 
 ## 测试
 
