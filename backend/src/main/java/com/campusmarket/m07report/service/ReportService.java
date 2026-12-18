@@ -19,8 +19,11 @@ public class ReportService implements ReportQueue {
     private final TargetPort targets;
     private final Clock clock;
     public ReportService(JdbcReportRepository repository,TargetPort targets,Clock clock) {this.repository=repository;this.targets=targets;this.clock=clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));}
+    public record Submission(Report report, boolean duplicate) {}
     @Transactional
-    public Report submit(long actor,ReportInput input) {
+    public Report submit(long actor,ReportInput input) { return submitResult(actor,input).report(); }
+    @Transactional
+    public Submission submitResult(long actor,ReportInput input) {
         long target=Validation.id(input.targetId());
         String type=input.targetType();
         if(type==null || !Set.of("item","user","order").contains(type)) throw BusinessException.invalid("举报对象为 item/user/order");
@@ -33,8 +36,8 @@ public class ReportService implements ReportQueue {
         repository.lockTarget(actor,type,target);
         var now=LocalDateTime.now(clock);
         var prior=repository.recent(actor,type,target,now.minusHours(24));
-        if(prior!=null) return prior;
-        return repository.insert(actor,type,target,orderId,input.reason(),description,now);
+        if(prior!=null) return new Submission(prior,true);
+        return new Submission(repository.insert(actor,type,target,orderId,input.reason(),description,now),false);
     }
     public Page<Report> pending(String status,int page,int size) {
         int offset=Validation.offset(page,size);

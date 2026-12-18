@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { creditClient } from '../api/credit.js'
+import CreditBadge from '../components/CreditBadge.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getPublicProfile } from '../api/m01/index.js'
 import { getBlocks, blockUser, unblockUser } from '../api/blocks.js'
@@ -67,6 +69,7 @@ onUnmounted(() => generation++)
           <div v-if="!ownProfile && session.user" class="identity-actions"><button class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" /> {{ activelyBlocked ? '解除' : '拉黑' }}</button><RouterLink :to="userReportLocation(profile.user.userId)" class="m13-action"><AppIcon name="flag" :size="16" /> 举报</RouterLink></div>
         </div>
         <p v-if="blockError" class="block-error" role="alert">{{ blockError }}</p>
+        <CreditBadge :client="creditClient" :user-id="Number(profile.user.userId)" />
         <p v-if="profile.user.bio" class="public-bio">{{ profile.user.bio }}</p>
         <p class="privacy-caption">此页展示公开资料、商品及收到的评价，不展示校园邮箱或登录信息。</p>
         <div class="sections">

@@ -1,4 +1,7 @@
 <script setup>
+import { creditClient } from '../api/credit.js'
+import CreditBadge from '../components/CreditBadge.vue'
+
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { session } from '../state/session.js'
@@ -182,6 +185,7 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
         <header>
           <div class="chat-identity"><RouterLink v-if="current.peer" class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="40" /><h2>{{ current.peer.nickname }}</h2></RouterLink><button v-if="current.peer" class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" />{{ activelyBlocked ? '解除' : '拉黑' }}</button></div>
           <h2 v-if="!current.peer">账号不可用</h2>
+          <CreditBadge v-if="current.peer" :client="creditClient" :user-id="Number(current.peer.id)" />
           <div class="product"><button type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderOpen = true">确认下单</button></div>
           <CreateOrderDialog v-model="orderOpen" :item-id="current.itemId" @created="refresh" @conflict="refresh" />
         </header>

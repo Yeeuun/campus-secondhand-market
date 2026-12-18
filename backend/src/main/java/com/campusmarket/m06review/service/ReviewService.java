@@ -21,7 +21,8 @@ public class ReviewService {
     private final ImagePort images;
     private final JdbcReviewRepository reviews;
     private final Clock clock;
-    public ReviewService(OrderPort orders,ImagePort images,JdbcReviewRepository reviews,Clock clock) {this.orders=orders;this.images=images;this.reviews=reviews;this.clock=clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));}
+    private final org.springframework.context.ApplicationEventPublisher events;
+    public ReviewService(OrderPort orders,ImagePort images,JdbcReviewRepository reviews,Clock clock,org.springframework.context.ApplicationEventPublisher events) {this.orders=orders;this.images=images;this.reviews=reviews;this.clock=clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));this.events=events;}
     @Transactional
     public Review submit(long actor,ReviewInput input) {
         var order=orders.lock(Validation.id(input.orderId()));
@@ -36,7 +37,9 @@ public class ReviewService {
         if(urls.size()>3 || urls.stream().anyMatch(u->u==null || !u.matches("/uploads/(\\d{6}/)?[A-Za-z0-9_-]+\\.(jpg|jpeg|png)"))) throw BusinessException.invalid("评价最多3张有效返图");
         if(urls.stream().distinct().count()!=urls.size()) throw BusinessException.invalid("返图不可重复");
         if(!urls.isEmpty()) images.requireOwnedReviewImages(actor,urls);
-        return reviews.insert(order.id(),order.itemId(),actor,order.recipient(actor),input.level(),content,urls,false,now);
+        var review=reviews.insert(order.id(),order.itemId(),actor,order.recipient(actor),input.level(),content,urls,false,now);
+        events.publishEvent(review);
+        return review;
     }
     @Transactional
     public Eligibility eligibility(long actor,long orderId) {
@@ -60,7 +63,8 @@ public class ReviewService {
         if(!"completed".equals(order.status()) || order.completedAt()==null || now.isBefore(order.completedAt().plusDays(7))) return 0;
         int count=0;
         for(long author:new long[]{order.buyerId(),order.sellerId()}) if(reviews.find(orderId,author)==null) {
-            reviews.insert(order.id(),order.itemId(),author,order.recipient(author),"good","",List.of(),true,now); count++;
+            var review=reviews.insert(order.id(),order.itemId(),author,order.recipient(author),"good","",List.of(),true,now);
+            events.publishEvent(review); count++;
         }
         return count;
     }

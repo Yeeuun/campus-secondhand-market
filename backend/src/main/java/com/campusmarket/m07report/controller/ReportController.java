@@ -3,7 +3,7 @@ package com.campusmarket.m07report.controller;
 import com.campusmarket.common.ApiResponse;
 import com.campusmarket.integration.abcd.support.ActorPort;
 import com.campusmarket.m07report.dto.ReportInput;
-import com.campusmarket.m07report.entity.Report;
+import com.campusmarket.m07report.dto.ReportSubmission;
 import com.campusmarket.m07report.service.ReportService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -16,7 +16,8 @@ public class ReportController {
     private final ReportService reports;
     public ReportController(ActorPort actors, ReportService reports) { this.actors=actors; this.reports=reports; }
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<Report> submit(@RequestBody ReportInput input, HttpServletRequest request) {
-        return ApiResponse.ok(reports.submit(actors.requireUser(request), input));
+    public ApiResponse<ReportSubmission> submit(@RequestBody ReportInput input, HttpServletRequest request) {
+        var result=reports.submitResult(actors.requireUser(request), input);
+        return ApiResponse.ok(ReportSubmission.of(result.report(),result.duplicate()));
     }
 }

@@ -43,6 +43,7 @@
                 <div class="b-seller-sub">发布于 {{ item.createdAt }} · 仅限校内当面交易</div>
               </div>
             </RouterLink>
+            <CreditBadge v-if="!item.restricted" :client="creditClient" :user-id="Number(item.sellerId)" />
 
             <p v-if="item.restricted" class="b-notice">
               该商品已由卖家下架，仅可查看基础信息。
@@ -101,6 +102,8 @@
 </template>
 
 <script setup>
+import { creditClient } from '../../api/credit.js'
+import CreditBadge from '../../components/CreditBadge.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility } from '../../api/m02/index.js'
