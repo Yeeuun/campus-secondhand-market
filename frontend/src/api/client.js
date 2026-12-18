@@ -20,6 +20,9 @@ export function createDClient({ baseUrl = '/api/v1', getCsrfToken = () => '', fe
     return result.data
   }
   return {
+    credit: (userId, signal) => request(`/users/${encodeURIComponent(userId)}/credit`, { signal }),
+    creditLogs: (query = {}, signal) => request(`/users/me/credit-logs?${new URLSearchParams(query)}`, { signal }),
+    hideReview: (reviewId, reason) => request(`/admin/reviews/${encodeURIComponent(reviewId)}/hide`, { method: 'PUT', body: { reason } }),
     submitReview: input => request('/reviews', { method: 'POST', body: input }),
     reviews: (query, signal) => request(`/reviews?${new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined && value !== null))}`, { signal }),
     eligibility: orderId => request(`/reviews/eligibility?orderId=${encodeURIComponent(orderId)}`),

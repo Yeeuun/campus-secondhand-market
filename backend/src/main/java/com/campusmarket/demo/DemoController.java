@@ -65,7 +65,7 @@ public class DemoController {
     @PostMapping("/demo/session")
     ApiResponse<Map<String,Object>> login(@RequestBody Login input,HttpServletRequest req) {
         long id=Validation.id(input.userId());
-        if(id!=1 && id!=2 && id!=3) throw BusinessException.invalid("演示账号为1、2、3");
+        if(id<1 || id>4) throw BusinessException.invalid("演示账号为1至4");
         if(jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=? AND status='active'",Integer.class,id)!=1) throw BusinessException.forbidden();
         if(req.getSession(false)!=null) req.getSession(false).invalidate();
         var session=req.getSession(true);

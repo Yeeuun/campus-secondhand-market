@@ -20,6 +20,8 @@ class DContractTest {
         var s = new MockHttpSession(); s.setAttribute("userId", id); s.setAttribute("csrfToken", "test-token"); return s;
     }
     @BeforeEach void seed() {
+        jdbc.update("DELETE FROM credit_score_log"); jdbc.update("DELETE FROM audit_log");
+        jdbc.update("DELETE FROM demo_credit_penalty"); jdbc.update("DELETE FROM demo_credit_admin");
         jdbc.update("DELETE FROM review"); jdbc.update("DELETE FROM report"); jdbc.update("DELETE FROM report_guard");
         jdbc.update("DELETE FROM demo_upload"); jdbc.update("DELETE FROM trade_order"); jdbc.update("DELETE FROM item"); jdbc.update("DELETE FROM `user`");
         for (long id=1; id<=4; id++) jdbc.update("INSERT INTO `user`(id,nickname,status) VALUES(?,?,'active')",id,"用户"+id);
