@@ -19,9 +19,10 @@ public class MessageService {
     private final MessageRepository repository;
     private final ContactPolicy contacts;
     private final BlockService blocks;
+    private final MessageRiskService risk;
     private final Clock clock;
-    public MessageService(CurrentUserService identity,UserDirectoryService users,ItemMessagingQuery items,MessageRepository repository,ContactPolicy contacts,BlockService blocks,Clock clock) {
-        this.identity=identity;this.users=users;this.items=items;this.repository=repository;this.contacts=contacts;this.blocks=blocks;this.clock=clock;
+    public MessageService(CurrentUserService identity,UserDirectoryService users,ItemMessagingQuery items,MessageRepository repository,ContactPolicy contacts,BlockService blocks,Clock clock,MessageRiskService risk) {
+        this.identity=identity;this.users=users;this.items=items;this.repository=repository;this.contacts=contacts;this.blocks=blocks;this.clock=clock;this.risk=risk;
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public MessageViews.Thread create(long itemId) {
@@ -57,7 +58,10 @@ public class MessageService {
         String reason=reason(c,item);
         if(reason!=null) throw new M05Exception(409,"CONVERSATION_READ_ONLY","会话只读："+reason);
         String content=contacts.validate(input);
-        return repository.send(id,actor,content,clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
+        var now=clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        var message=repository.send(id,actor,content,now);
+        risk.examine(id,actor,message.id(),content,now,List.of());
+        return message;
     }
     @Transactional(readOnly=true,isolation=Isolation.READ_COMMITTED)
     public MessageViews.History history(long id,Long before,Long after,int limit) {
