@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeMessages, validMessage, textLength, readOnlyText, startPolling, showSystemTime } from '../src/utils/messages.js'
+import { mergeMessages, validMessage, textLength, readOnlyText, startPolling, showSystemTime, showRiskBanner } from '../src/utils/messages.js'
+import { assessMessage } from '../src/utils/moderation.js'
+
+test('TC-P2-10-* single soft term shows local warning independently of AI cooldown', () => {
+  assert.equal(showRiskBanner(assessMessage('私聊'), false), true)
+  assert.equal(showRiskBanner(assessMessage('正常沟通'), false), false)
+  assert.equal(assessMessage('微信 13800138000').hard, true)
+})
 
 test('500 Unicode characters allowed; blank and 501 rejected', () => {
   assert.equal(textLength('😀'.repeat(500)), 500)

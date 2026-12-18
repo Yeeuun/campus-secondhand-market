@@ -43,10 +43,10 @@ public class MessageRepository {
         return jdbc.query("SELECT content FROM message WHERE conversation_id=? AND (msg_type='text' OR recipient_id=?) ORDER BY id DESC LIMIT 1",(r,n)->r.getString(1),conversation,user).stream().findFirst().orElse(null);
     }
     public long unread(Conversation c,long user) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=? AND ((msg_type='text' AND sender_id<>?) OR (msg_type='system_notice' AND recipient_id=?)) AND id>?",Long.class,c.id(),user,user,c.buyerId()==user?c.buyerReadId():c.sellerReadId());
+        return jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=? AND ((msg_type='text' AND sender_id<>?) OR (msg_type='system_notice' AND recipient_id=? AND (event_key IS NULL OR event_key NOT LIKE 'm05-risk:%'))) AND id>?",Long.class,c.id(),user,user,c.buyerId()==user?c.buyerReadId():c.sellerReadId());
     }
     public long totalUnread(long user) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM message m JOIN conversation c ON m.conversation_id=c.id WHERE ((m.msg_type='text' AND m.sender_id<>?) OR (m.msg_type='system_notice' AND m.recipient_id=?)) AND ((c.buyer_id=? AND m.id>c.buyer_read_id) OR (c.seller_id=? AND m.id>c.seller_read_id))",Long.class,user,user,user,user);
+        return jdbc.queryForObject("SELECT COUNT(*) FROM message m JOIN conversation c ON m.conversation_id=c.id WHERE ((m.msg_type='text' AND m.sender_id<>?) OR (m.msg_type='system_notice' AND m.recipient_id=? AND (m.event_key IS NULL OR m.event_key NOT LIKE 'm05-risk:%'))) AND ((c.buyer_id=? AND m.id>c.buyer_read_id) OR (c.seller_id=? AND m.id>c.seller_read_id))",Long.class,user,user,user,user);
     }
     public Message send(long conversation,long sender,String content,Instant now) {
         long id=insert("INSERT INTO message(conversation_id,sender_id,content,created_at) VALUES(?,?,?,?)",conversation,sender,content,Timestamp.from(now));

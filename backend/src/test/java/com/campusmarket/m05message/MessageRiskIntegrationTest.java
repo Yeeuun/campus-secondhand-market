@@ -111,6 +111,72 @@ class MessageRiskIntegrationTest extends MessageAcceptance {
         assertThat(count(id)).isEqualTo(1);
         assertThat(published()).isEqualTo(1);
     }
+    @Test void singleSoftAndFrequentNormalMessagesDoNotSubmitDuringCooldown() {
+        long id = conversation();
+        for (int i = 0; i < 10; i++) messages.send(id, "正常沟通");
+        messages.send(id, "私聊");
+        assertThat(count(id)).isZero();
+        assertThat(published()).isZero();
+        messages.send(id, "私聊");
+        messages.send(id, "私聊");
+        assertThat(count(id)).isEqualTo(1);
+        messages.send(id, "私聊");
+        long before = jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=?", Long.class, id);
+        code(() -> messages.send(id, "微信 13800138000"), "CONTACT_BLOCKED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=?", Long.class, id))
+                .isEqualTo(before);
+        assertThat(count(id)).isEqualTo(1);
+        assertThat(published()).isEqualTo(1);
+    }
+
+    @Test void riskNoticesAreExcludedFromUnreadAndContext() {
+        long id = conversation();
+        var message = messages.send(id, "正常沟通");
+        messages.read(id, message.id());
+        as(seller);
+        messages.read(id, message.id());
+        var event = new com.campusmarket.m10audit.AiAuditIntake.ConversationRiskDetected(
+                id, MessageRiskEvent.sourceKey(id, message.id()));
+        publisher.publishEvent(event);
+        assertThat(messages.list(null, 30).totalUnread()).isZero();
+        assertThat(messages.history(id, null, null, 30).conversation().unreadCount()).isZero();
+        as(buyer);
+        assertThat(messages.list(null, 30).totalUnread()).isZero();
+        assertThat(risk.context(id, java.util.List.of())).isEqualTo("正常沟通");
+        jdbc.update("INSERT INTO message(conversation_id,recipient_id,event_key,msg_type,content,created_at) VALUES(?,?,?,'system_notice',?,?)",
+                id, seller.id(), "order:test:" + id, "订单通知", Timestamp.from(Instant.now()));
+        as(seller);
+        assertThat(messages.list(null, 30).totalUnread()).isEqualTo(1);
+        assertThat(risk.context(id, java.util.List.of())).isEqualTo("正常沟通");
+    }
+    @Test void softHitsAreCountedPerSenderAndCooldownIsPerConversation() {
+        long id = conversation();
+        messages.send(id, "私聊");
+        messages.send(id, "私聊");
+        as(seller);
+        messages.send(id, "私聊");
+        assertThat(count(id)).isZero();
+        as(buyer);
+        messages.send(id, "私聊");
+        assertThat(count(id)).isEqualTo(1);
+        as(seller);
+        messages.send(id, "私聊");
+        messages.send(id, "私聊");
+        assertThat(count(id)).isEqualTo(1);
+        assertThat(published()).isEqualTo(1);
+    }
+    @Test void contextRetainsFiveRecentOrdinaryMessagesWithinTheLengthLimit() {
+        long id = conversation();
+        for (int i = 0; i < 6; i++) messages.send(id, "甲".repeat(300) + "标记" + i);
+        var service = new MessageRiskService(
+                new com.campusmarket.m05message.config.MessageRiskProperties(true, 3, 60, 5, 1200, 300),
+                null, new com.campusmarket.m05message.service.MessageRiskRedactor(), jdbc, null);
+        String context = service.context(id, java.util.List.of());
+        String[] lines = context.split("\n");
+        assertThat(lines).hasSize(5);
+        assertThat(context.codePointCount(0, context.length())).isLessThanOrEqualTo(1200);
+        for (int i = 0; i < lines.length; i++) assertThat(lines[i]).endsWith("标记" + (i + 1));
+    }
     @Test void highRiskEventCreatesOneNoticePerParticipantWithoutBlocking() throws Exception {
         long id = conversation();
         var message = messages.send(id, "正常消息");

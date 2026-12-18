@@ -57,19 +57,24 @@ public class MessageRiskService {
         intake.submit(AiAuditIntake.Target.conversation, conversationId, key, context, List.of());
     }
 
-    /** Keeps the most recent text within the limit, in chronological order. */
+    /** Keeps recent ordinary messages in order within the character limit. */
     public String context(long conversationId, List<String> knownNames) {
         var rows = jdbc.query("""
                 SELECT content FROM message WHERE conversation_id=? AND msg_type='text' ORDER BY id DESC LIMIT ?
                 """, (r, n) -> r.getString(1), conversationId, settings.contextMessages());
         var lines = new java.util.ArrayList<String>();
         int remaining = settings.contextCharacters();
-        for (String row : rows) {
+        for (int i = 0; i < rows.size(); i++) {
+            String row = rows.get(i);
             String clean = redactor.redact(row, knownNames);
             int separator = lines.isEmpty() ? 0 : 1;
             if (remaining <= separator) break;
             int count = clean.codePointCount(0, clean.length());
-            int take = Math.min(count, remaining - separator);
+            // Reserve space for the remaining messages and their separators.
+            int slots = rows.size() - i;
+            int available = remaining - separator;
+            int share = Math.max(1, (available - (slots - 1)) / slots);
+            int take = Math.min(count, Math.min(available, share));
             lines.add(clean.substring(clean.offsetByCodePoints(0, count - take)));
             remaining -= take + separator;
         }
