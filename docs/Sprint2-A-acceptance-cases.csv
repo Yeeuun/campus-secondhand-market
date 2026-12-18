@@ -1,4 +1,4 @@
-﻿范围,原始用例标识,操作步骤,预期结果,实际结果,状态,证据来源,SRS需求编号,SRS追踪用例
+范围,原始用例标识,操作步骤,预期结果,实际结果,状态,证据来源,SRS需求编号,SRS追踪用例
 M13 真实 HTTP/MySQL,001 csrf,获取 Session 和 CSRF,原用例断言成立,200,通过,m13-http-acceptance-result.json,FR-P2-13-01 ~ 03,TC-P2-13-*
 M13 真实 HTTP/MySQL,002 issue-a,申请登录验证码,原用例断言成立,200 OK,通过,m13-http-acceptance-result.json,FR-P2-13-01 ~ 03,TC-P2-13-*
 M13 真实 HTTP/MySQL,003 mock-code-a,读取本地 Mock 验证码,原用例断言成立,见本机原始断言,通过,m13-http-acceptance-result.json,FR-P2-13-01 ~ 03,TC-P2-13-*
@@ -187,3 +187,12 @@ V2.4 定向 H2,com.campusmarket.m05message.MessageRiskIntegrationTest#singleSoft
 V2.4 定向 H2,com.campusmarket.m05message.MessageRiskIntegrationTest#riskNoticesAreExcludedFromUnreadAndContext,生成双方风险提示，核对未读数及上下文，再写入订单通知,风险提示不计未读和上下文，订单通知仍计数,通过,通过,历史 CSV 导出：V2.4 定向命令输出，后续运行覆盖 Surefire XML,FR-P2-10-04；BR-P2-10-01 ~ 06,TC-P2-10-*
 V2.4 前端定向,TC-P2-10-* 单次软词,在 frontend 执行 node --test tests/m05.test.js,本地黄色提示独立于冷却,6/6 通过,通过,V2.4 前端定向测试输出,FR-P2-10-04；BR-P2-10-01 ~ 06,TC-P2-10-*
 V2.4 MySQL 只读,风险提示未读过滤谓词,在独立库按事件键聚合检查风险提示,风险提示均不符合未读过滤谓词,8 条风险提示，0 条符合谓词；其他系统通知 21 条,通过,V2.4 mysql 客户端输出,FR-P2-10-04；BR-P2-10-01 ~ 06,TC-P2-10-*
+"MySQL HTTP","AD-01","登录后查询摘要及本人流水，匿名查询","摘要可见、流水隔离、匿名 401","摘要 200、匿名 401、本人流水 1 条、他人流水不可读","通过","Surefire ADMySqlHttpAcceptanceTest 1/1；独立库只读复核","FR-P2-09-04；BR-P2-09-02","待映射"
+"MySQL HTTP","AD-02","查询公开主页并核对评价图片和举报","公开字段及合法返图可见，举报创建成功","主页返图 1 张且无邮箱，举报 201，数据库各 1 条","通过","Surefire ADMySqlHttpAcceptanceTest 1/1；独立库只读复核","FR-P2-09-04","待映射"
+"MySQL HTTP","AD-03","分别设置 59 和 60 分并查询摘要","59 分有警告，60 分无警告","59 分 lowCredit=true，60 分 false","通过","Surefire ADMySqlHttpAcceptanceTest 1/1；独立库只读复核","BR-P2-09-02","待映射"
+"MySQL HTTP","AD-04","发送软风险消息并查询历史及信用","信用警告与持久化内容风险提示共存","普通消息 3 条，双方风险提示 2 条，成功高风险审核 1 条","通过","Surefire ADMySqlHttpAcceptanceTest 1/1；独立库只读复核","FR-P2-09-04；FR-P2-10-04","待映射"
+"MySQL HTTP","AD-05","拉黑后查询信用、历史并双向发送","信用和历史可见，双方发送 409","拉黑后信用及历史 200，双方发送 409，普通消息仍为 3 条","通过","Surefire ADMySqlHttpAcceptanceTest 1/1；独立库只读复核","FR-P2-13-01 ~ 03","TC-P2-13-*"
+"H2 后端","AD-H2-01","执行 ABCDIntegrationTest","信用、评价、权限及拉黑边界断言通过","10/10","通过","上轮 Surefire ABCDIntegrationTest","FR-P2-09-04；BR-P2-09-02","待映射"
+"H2 浏览器","AD-UI-01","登录预览并检查主页、信用页、聊天","信用及内容提示分别展示","上轮浏览器截图通过；本轮 HTTP 200 和登录查询通过","通过","docs/Sprint2-AD-integration.md；AD-*-h2.jpg","FR-P2-09-04；BR-P2-09-02","待映射"
+"D/E 待验收","AD-DEPENDENCY","M09 并发、历史回填及治理适配","对应负责人完成后验证","未由 A 执行","待协调","Sprint2-AD-integration.md","FR-P2-09-04","待映射"
+"H2 HTTP 烟测","AD-HARNESS-01","用临时 H2 副本执行真实 HTTP 测试入口","会话、图片、信用、风险及拉黑断言通过","1/1 通过，临时副本已移除","通过","TEST-com.campusmarket.integration.abcd.ADHttpHarnessSmokeTest.xml","FR-P2-09-04；FR-P2-10-04；FR-P2-13-01 ~ 03","待映射"
