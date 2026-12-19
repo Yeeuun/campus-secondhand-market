@@ -1,0 +1,44 @@
+# M09 信誉分模块接入说明
+
+需求：Sprint 2 SRS V2.3，FR-P2-09-01～05。独立开发基线为 lzy b7f519a；提交到 Yeeuun/lzy 时已合入 cded7f7 的 ABCD 正式工程，以下为当前接入说明。
+
+## 已实现
+
+- 初始 100 分，范围 0～120；好评 +2、中评 0、差评 -5，7 天超时默认好评 +1。
+- 用户行锁与 `(source_type,ref_id)` 唯一约束保证重复评价/举报仅计分一次；同举报更改已计分裁决返回 PENALTY_CONFLICT。
+- 中评和达到上下限时实际变化为 0 的事件也记录流水。delta 为实际变化，requested_delta 为规则权重，balance 为当时余额。
+- 评价事件同步加入原评价事务，默认好评同样计分。信用更新失败时评价整体回滚。
+- 管理员隐藏恶意评价保留原评价、原信用流水和审计记录，剔除其计分权重，从 100 分按流水 id 顺序逐次截断重放，追加 hidden_recalculation 流水。审计失败回滚隐藏和分数。
+- 隐藏后商品/用户评价列表与计数均过滤该评价，已隐藏评价仍占用原订单评价名额。
+- 需求未指定等级分段，当前采用 100～120 信用极好、80～99 信用良好、0～79 信用待观察；低于 60 提示“该用户近期信用偏低，请核实后再面交”。
+- 时间统一 Asia/Shanghai，旧流水的原始 delta/balance 保留，不随重算改写。
+
+## 正式工程接入
+
+保留远程 App、登录、Session、CSRF、上传和路由。没有恢复已删除的独立 demo 登录入口。
+
+M01 的 CreditAccountService 负责 user.credit_score 读写并实现 CreditAccountPort，和 M09 使用相同 JdbcTemplate/DataSource 事务。M09 Repository 只访问 credit_score_log，review 的隐藏由 M06 ReviewModerationService 负责。
+
+GET `/api/v1/users/{id}/credit` 返回 userId、score、label、lowCredit、warning，遵循当前 M01 安全链的登录要求；不返回邮箱和处罚明细。GET `/api/v1/users/me/credit-logs?page=1&pageSize=10` 只返回 Session 本人的流水，page 从 1 开始、pageSize 为 1～100。PUT `/api/v1/admin/reviews/{id}/hide` 请求为 `{"reason":"核查原因"}`，原因非空且不超过 500 字，由 M01 校验 Session/CSRF，再校验服务端管理员身份，成功返回重算后的信用摘要。
+
+前端 `api/credit.js` 使用已有 Axios/Session/CSRF 封装。商品详情卖家卡片、公开主页和聊天头部嵌入 CreditBadge，个人中心新增 `/me/credit` 信誉明细页面及导航。组件刷新、错误重试及切换用户防旧请求覆盖均保留。AdminReviewHide 可由 M08 页面嵌入。
+
+## 管理员模块尚待对接的边界
+
+M08 在该远程基线仍是骨架。本次保留 CreditGovernancePort，默认适配使用 M01 的真实 requireAdmin 判权；审计和处罚裁决未接入时明确返回 503 CREDIT_GOVERNANCE_REQUIRED，隐藏事务回滚，不假装审计成功。
+
+M08 应实现 auditReviewHidden（使用自己的 audit_log 结构，共享当前事务）和 lockConfirmedPenalty(reportId)（锁定生效裁决，通过归属模块 Service 确定真实被举报人）。仅恶意爽约 no_show、虚假信息/站外引流 violation 可提供 10～20 分的权威扣分裁决。裁决与审计同一事务内调用 CreditService.applyReportPenalty(reportId)。没有提供浏览器任意指定 userId/扣分值的 API。
+
+## 迁移与历史回填
+
+新增迁移是 `database/migrations/drafts/V010__m09_credit.sql`，沿用远程 V001～V009 编号及 drafts 管理方式，扩展 user.credit_score、review.is_hidden/updated_at 并创建 credit_score_log。不修改历史迁移，也不自动运行生产 SQL。
+
+上线前核对物理结构并备份，暂停评价、自动好评、处罚和隐藏操作，按团队流程执行 V010 并绑定 M08 适配。旧评价使用 CreditBackfillService.page(afterId) 从 0 开始、按返回游标循环，返回值不再增加即结束；每页 100 条，每条独立事务，可重试且不重复计分。回填期间持续暂停计分写入，完成后核对余额与流水再恢复。历史举报处罚须由 M08 确认权威裁决后补记。
+
+未执行用户 campus_market 业务库迁移。回退应用时保留增量字段和流水以保全审计，不自动删除信用数据。
+
+## 测试
+
+M09 的 24 项隔离服务/HTTP 用例使用测试目录中的 M09TestConfiguration 和 m09-schema.sql，测试夹具不会进入生产构件；CreditMySqlTest 以 M09_MYSQL_TEST_SERVER 显式启用，限制本机地址，在随机 m09_credit_test_<UUID> 库执行真实 V008/V010，结束只删除随机测试库。默认测试跳过 MySQL 专项不等于通过。
+
+ABCDIntegrationTest 已增加正式 Session、M01 账号适配、评价即时计分与个人流水隔离的接入测试。后端在 backend 执行 `mvn verify`，前端执行 `npm test`、`npm run test:m09` 和 `npm run build`。测试结果与独立版本的历史验收记录见 M09_TEST_RESULTS.md。

@@ -1,9 +1,14 @@
 <script setup>
+import { creditClient } from '../api/credit.js'
+import CreditBadge from '../components/CreditBadge.vue'
+
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { session } from '../state/session.js'
 import * as api from '../api/m05/index.js'
-import { mergeMessages, validMessage, textLength, readOnlyText, startPolling, canOpenOrder, peerProfileRoute, showRiskBanner, nearBottom } from '../utils/messages.js'
+import { getBlocks, blockUser, unblockUser } from '../api/blocks.js'
+import AppIcon from '../components/AppIcon.vue'
+import { mergeMessages, canSendThread, textLength, readOnlyText, startPolling, canOpenOrder, peerProfileRoute, showRiskBanner, nearBottom, showSystemTime } from '../utils/messages.js'
 import MessageBubble from '../components/MessageBubble.vue'
 import CreateOrderDialog from '../components/orders/CreateOrderDialog.vue'
 import UserAvatar from '../components/UserAvatar.vue'
@@ -15,6 +20,7 @@ const error = ref(''), loading = ref(true), sending = ref(false), switching = re
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
 const dismissedRisk = ref(false), orderOpen = ref(false)
 const historyContainer = ref(null), hasNewMessages = ref(false)
+const activelyBlocked = ref(false), blockBusy = ref(false)
 const risk = computed(() => assessMessage(draft.value))
 watch(draft, (value, previous) => {
   const previousTerms = new Set(softRiskTerms(previous))
@@ -28,7 +34,7 @@ function scrollToBottom() {
 }
 function onHistoryScroll() { if (nearBottom(historyContainer.value)) hasNewMessages.value = false }
 let alive = true, generation = 0, stopPolling = () => {}, refreshing = false
-const canSend = computed(() => current.value && !current.value.readOnly && validMessage(draft.value) && !sending.value && !switching.value)
+const canSend = computed(() => canSendThread(current.value, draft.value, sending.value, switching.value))
 async function loadList(append = false) {
   const data = await api.conversations(append ? { beforeId: listBefore.value } : {})
   if (!alive) return
@@ -48,6 +54,8 @@ async function select(id) {
     const data = await api.history(id)
     if (!alive || selected !== generation) return
     current.value = data.conversation; messages.value = data.items; before.value = data.nextBeforeId
+    activelyBlocked.value = (await getBlocks()).some(entry => entry.id === data.conversation.peer?.id)
+    if (!alive || selected !== generation) return
     await nextTick()
     if (!alive || selected !== generation) return
     scrollToBottom()
@@ -118,12 +126,28 @@ async function send() {
   } catch (failure) {
     if (alive && selected === generation) {
       error.value = failure.message // Keep input after CONTACT_BLOCKED and other failures.
-      if (failure.code === 'CONVERSATION_READ_ONLY') {
+      if (failure.code === 'CONVERSATION_READ_ONLY' || failure.code === 'USER_BLOCKED') {
         const data = await api.history(id).catch(() => null)
         if (data && alive && selected === generation) current.value = data.conversation
       }
     }
   } finally { if (alive) sending.value = false }
+}
+async function toggleBlock() {
+  const peerId = current.value?.peer?.id, selected = generation
+  if (!peerId || blockBusy.value) return
+  blockBusy.value = true; error.value = ''
+  try {
+    if (activelyBlocked.value) await unblockUser(peerId)
+    else await blockUser(peerId)
+    const [entries, data] = await Promise.all([getBlocks(), api.history(current.value.id)])
+    if (alive && selected === generation) {
+      activelyBlocked.value = entries.some(entry => entry.id === peerId)
+      current.value = data.conversation
+      await loadList()
+    }
+  } catch (failure) { if (alive && selected === generation) error.value = failure.message }
+  finally { blockBusy.value = false }
 }
 async function startConsultation() {
   const itemId = Number(route.query.itemId)
@@ -159,13 +183,14 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
       </aside>
       <div v-if="current" class="chat">
         <header>
-          <RouterLink v-if="current.peer" class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="40" /><h2>{{ current.peer.nickname }}</h2></RouterLink>
-          <h2 v-else>账号不可用</h2>
+          <div class="chat-identity"><RouterLink v-if="current.peer" class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="40" /><h2>{{ current.peer.nickname }}</h2></RouterLink><button v-if="current.peer" class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" />{{ activelyBlocked ? '解除' : '拉黑' }}</button></div>
+          <h2 v-if="!current.peer">账号不可用</h2>
+          <CreditBadge v-if="current.peer" :client="creditClient" :user-id="Number(current.peer.id)" />
           <div class="product"><button type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderOpen = true">确认下单</button></div>
           <CreateOrderDialog v-model="orderOpen" :item-id="current.itemId" @created="refresh" @conflict="refresh" />
         </header>
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
-        <div ref="historyContainer" class="history" aria-label="聊天记录" @scroll="onHistoryScroll"><button v-if="before" class="m01-button" :disabled="switching" @click="older">查看更早消息</button><p v-if="!messages.length" class="empty">还没有消息，开始站内沟通吧。</p><MessageBubble v-for="message in messages" :key="message.id" :message="message" :mine="message.senderId === session.user?.userId" /></div>
+        <div ref="historyContainer" class="history" aria-label="聊天记录" @scroll="onHistoryScroll"><button v-if="before" class="m01-button" :disabled="switching" @click="older">查看更早消息</button><p v-if="!messages.length" class="empty">还没有消息，开始站内沟通吧。</p><MessageBubble v-for="(message, index) in messages" :key="message.id" :message="message" :mine="message.senderId === session.user?.userId" :show-time="showSystemTime(messages, index)" /></div>
         <button v-if="hasNewMessages" class="new-messages" type="button" @click="scrollToBottom">有新消息，查看最新</button>
         <form class="composer" @submit.prevent="send"><label for="message-content">发送消息</label><div v-if="showRiskBanner(risk, dismissedRisk)" class="risk" role="status"><span>请在站内沟通，谨慎对待站外联系和提前付款。</span><button type="button" @click="dismissedRisk = true" aria-label="关闭安全提示">×</button></div><textarea id="message-content" v-model="draft" :disabled="current.readOnly || sending" rows="3" placeholder="在站内约定价格、时间和地点，请勿发送外部联系方式。"></textarea><div><small :class="{ over: textLength(draft) > 500 }">{{ textLength(draft) }}/500 字</small><button class="m01-button primary" :disabled="!canSend">{{ sending ? '发送中…' : '发送消息' }}</button></div></form>
       </div>
@@ -186,6 +211,7 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 .thread.selected { background: white; border-color: #c7d2fe; }.thread span { font-size: 12px; overflow-wrap: anywhere; }.thread small { color: #64748b; }.thread b { background: #e11d48; color: white; border-radius: 15px; padding: 2px 7px; font-size: 11px; }
 .chat { display: flex; flex-direction: column; min-width: 0; }.chat header { padding: 20px 24px; border-bottom: 1px solid #edf0f5; }.chat header p { font-size: 12px; color: #64748b; margin: 0; }
 .peer { display:flex; align-items:center; gap:12px; color:inherit; text-decoration:none; }.peer h2 { margin:0; }.product { display:flex; align-items:center; gap:12px; padding-top:15px; }.product img { width:48px; height:48px; object-fit:cover; border-radius:8px; }.product div { flex:1; min-width:0; }.product strong { font-size:13px; overflow-wrap:anywhere; }.product p { margin-top:5px!important; }.risk { background:#fffbeb; color:#92400e; border-radius:8px; padding:10px; font-size:12px; gap:8px; }.risk button { border:0; background:transparent; color:inherit; font-size:20px; }
+.chat-identity{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .history { flex: 1; padding: 15px 24px; max-height: 440px; min-height: 240px; overflow-y: auto; }.composer { padding: 20px 24px; border-top: 1px solid #edf0f5; }.composer label { display: block; font-size: 12px; margin-bottom: 9px; color: #64748b; }.composer textarea { width: 100%; border: 1px solid #dce2ec; border-radius: 12px; padding: 12px; font: inherit; resize: vertical; }.composer > div { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }.composer small { color: #64748b; }.composer .over { color: #be123c; }
 .new-messages { align-self:center; border:1px solid #c7d2fe; border-radius:18px; background:#eef2ff; color:#4338ca; padding:7px 14px; font-size:12px; }
 .empty,.choose p { color: #64748b; font-size: 13px; line-height: 1.8; }.choose { display: grid; place-content: center; padding: 30px; text-align: center; }.error { background: #fff1f2; color: #9f1239; padding: 14px; border-radius: 12px; font-size: 14px; }.readonly,.consult { padding: 14px 24px; background: #fffbeb; color: #92400e; font-size: 13px; }.consult { margin-bottom: 16px; border-radius: 14px; }

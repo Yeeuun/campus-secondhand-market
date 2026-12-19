@@ -38,7 +38,7 @@ export function safeRedirect(value) {
     const target = new URL(value, 'http://127.0.0.1')
     if (target.origin !== 'http://127.0.0.1' || target.hash) return '/me'
     const path = target.pathname
-    if (!/^\/(?:me|messages|orders|items(?:\/(?:publish|[1-9]\d*))?|my\/(?:items|favorites)|profiles\/[1-9]\d*)$/.test(path)) return '/me'
+    if (!/^\/(?:me(?:\/blocks)?|messages|orders|items(?:\/(?:publish|[1-9]\d*))?|my\/(?:items|favorites)|profiles\/[1-9]\d*)$/.test(path)) return '/me'
     const pairs = [...target.searchParams]
     const positiveId = v => /^[1-9]\d*$/.test(v)
     if (path === '/messages' && !pairs.every(([k, v]) => ['itemId', 'conversation'].includes(k) && positiveId(v))) return '/me'
