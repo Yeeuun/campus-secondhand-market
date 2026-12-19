@@ -22,6 +22,7 @@ import static com.campusmarket.common.ai.AiException.Code.*;
 
 /** OpenAI Chat Completions wire format. No redirects or application-level retries. */
 final class OpenAiChatClient {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(OpenAiChatClient.class);
     private static final int MAX_RESPONSE_BYTES = 1_048_576;
     private final ObjectMapper json;
     private final HttpClient http;
@@ -69,7 +70,7 @@ final class OpenAiChatClient {
         int status = response.statusCode();
         if (status == 429) throw new AiException(RATE_LIMITED);
         if (status < 200 || status >= 300) throw new AiException(PROVIDER_ERROR);
-        String text = decode(response.body());
+        String text = decode(response.body(), model.thinkingDisabled());
         if (System.nanoTime() - deadline >= 0) throw new AiException(TIMEOUT);
         return new AiResponse(modelId, text);
     }
@@ -100,7 +101,12 @@ final class OpenAiChatClient {
                     ? text.value() : parts;
             messages.add(Map.of("role", message.role().name().toLowerCase(java.util.Locale.ROOT), "content", content));
         }
-        try { return json.writeValueAsBytes(Map.of("model", model.model(), "messages", messages, "stream", false)); }
+        var payload = new java.util.LinkedHashMap<String, Object>();
+        payload.put("model", model.model());
+        payload.put("messages", messages);
+        payload.put("stream", false);
+        if (model.thinkingDisabled()) payload.put("thinking", Map.of("type", "disabled"));
+        try { return json.writeValueAsBytes(payload); }
         catch (IOException e) { throw new AiException(INVALID_REQUEST); }
     }
 
@@ -117,7 +123,7 @@ final class OpenAiChatClient {
         } catch (IllegalArgumentException e) { return false; }
     }
 
-    private String decode(byte[] body) {
+    private String decode(byte[] body, boolean thinkingDisabled) {
         try {
             JsonNode root = json.readTree(body);
             if (root == null || root.hasNonNull("error")) throw new AiException(INVALID_RESPONSE);
@@ -126,6 +132,13 @@ final class OpenAiChatClient {
                 throw new AiException(INVALID_RESPONSE);
             if (!"stop".equals(choice.path("finish_reason").asText()) || choice.path("message").hasNonNull("refusal"))
                 throw new AiException(MODEL_FINISH_ERROR);
+            if (thinkingDisabled) {
+                boolean reasoning = !choice.path("message").path("reasoning_content").asText("").isBlank();
+                String reported = root.path("model").asText("");
+                String safeModel = reported.matches("(?i)deepseek[-a-z0-9._]{1,70}") ? reported : "unreported";
+                LOG.info("AI providerModel={} reasoningPresent={}", safeModel, reasoning);
+                if (reasoning) throw new AiException(MODEL_FINISH_ERROR);
+            }
             JsonNode content = choice.path("message").path("content");
             if (!content.isTextual() || content.asText().isBlank()) throw new AiException(INVALID_RESPONSE);
             return content.asText();

@@ -8,12 +8,23 @@ import MessageBubble from '../components/MessageBubble.vue'
 import CreateOrderDialog from '../components/orders/CreateOrderDialog.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { assessMessage, softRiskTerms } from '../utils/moderation.js'
+import AiCustomerDialog from '../components/m14/AiCustomerDialog.vue'
+import AiSummaryPanel from '../components/m14/AiSummaryPanel.vue'
+import { useAiAvailability } from '../composables/useAiAvailability.js'
 
 const route = useRoute(), router = useRouter()
 const threads = ref([]), current = ref(null), messages = ref([]), draft = ref('')
 const error = ref(''), loading = ref(true), sending = ref(false), switching = ref(false)
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
 const dismissedRisk = ref(false), orderOpen = ref(false)
+const aiOpen = ref(false)
+const { canShow: aiVisible, canUse: aiUsable, kind: aiKind, remaining: aiRemaining, state: aiState, degraded: aiDegraded } =
+  useAiAvailability(() => ({ key: current.value?.id, conversationId: current.value?.id }))
+watch(() => current.value?.id, () => { aiOpen.value = false })
+function focusConsultation() {
+  aiOpen.value = false
+  nextTick(() => document.getElementById('message-content')?.focus())
+}
 const historyContainer = ref(null), hasNewMessages = ref(false)
 const risk = computed(() => assessMessage(draft.value))
 watch(draft, (value, previous) => {
@@ -161,8 +172,17 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
         <header>
           <RouterLink v-if="current.peer" class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="40" /><h2>{{ current.peer.nickname }}</h2></RouterLink>
           <h2 v-else>账号不可用</h2>
-          <div class="product"><button type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderOpen = true">确认下单</button></div>
-          <CreateOrderDialog v-model="orderOpen" :item-id="current.itemId" @created="refresh" @conflict="refresh" />
+          <div class="product"><button v-if="current.itemId > 0" type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderOpen = true">确认下单</button></div>
+          <CreateOrderDialog v-if="current.itemId > 0" v-model="orderOpen" :item-id="current.itemId" @created="refresh" @conflict="refresh" />
+          <div class="ai-actions">
+            <button v-if="aiVisible" class="m01-button" @click="aiOpen = true">AI 智能客服</button>
+            <AiSummaryPanel :key="current.id" :conversation-id="current.id" :item-id="current.itemId"
+              :item-title="current.itemTitle" :eligible="!!aiState?.summaryEligible" :available="aiVisible"
+              :usable="aiUsable" @degraded="aiDegraded" />
+          </div>
+          <AiCustomerDialog v-model="aiOpen" :item-id="current.itemId > 0 ? current.itemId : null"
+            :conversation-id="current.id" :usable="aiUsable" :limited="aiKind === 'user-limited'" :retry-after-seconds="aiRemaining"
+            @consult="focusConsultation" @degraded="aiDegraded" />
         </header>
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
         <div ref="historyContainer" class="history" aria-label="聊天记录" @scroll="onHistoryScroll"><button v-if="before" class="m01-button" :disabled="switching" @click="older">查看更早消息</button><p v-if="!messages.length" class="empty">还没有消息，开始站内沟通吧。</p><MessageBubble v-for="message in messages" :key="message.id" :message="message" :mine="message.senderId === session.user?.userId" /></div>
@@ -175,6 +195,8 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 </template>
 
 <style scoped>
+.ai-actions { display:flex; align-items:center; flex-wrap:nowrap; gap:10px; margin-top:12px; }
+.ai-actions:empty { display:none; }
 .product-link { flex:1; min-width:0; border:0; background:transparent; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; }
 .product-meta { display:block; font-size:12px; color:#64748b; margin-top:5px; }
 .messages-page { width: min(1120px,100%); margin: 32px auto; padding: 0 24px; }

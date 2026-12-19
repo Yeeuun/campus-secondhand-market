@@ -17,7 +17,14 @@ public record AiProperties(Map<String, String> routes, Map<String, Model> models
                         @DefaultValue("60") int requestsPerMinute,
                         @DefaultValue("3") int failureThreshold,
                         @DefaultValue("30000") long cooldownMs,
-                        @DefaultValue("false") boolean allowLoopbackHttp) {
+                        @DefaultValue("false") boolean allowLoopbackHttp,
+                        @DefaultValue("false") boolean thinkingDisabled) {
+        @org.springframework.boot.context.properties.bind.ConstructorBinding
+        public Model {}
+        public Model(String endpoint, String model, String apiKey, int timeoutMs, int requestsPerMinute,
+                     int failureThreshold, long cooldownMs, boolean allowLoopbackHttp) {
+            this(endpoint, model, apiKey, timeoutMs, requestsPerMinute, failureThreshold, cooldownMs, allowLoopbackHttp, false);
+        }
         @Override public String toString() { return "AiModelConfiguration[redacted]"; }
     }
 }
