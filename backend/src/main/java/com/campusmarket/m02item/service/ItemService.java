@@ -13,6 +13,7 @@ import com.campusmarket.m02item.repository.ItemImageRepository;
 import com.campusmarket.m02item.repository.ItemRepository;
 import com.campusmarket.m02item.support.BizException;
 import com.campusmarket.m02item.support.ErrorCode;
+import com.campusmarket.m10audit.AiAuditIntake;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -56,6 +57,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<AccountStatusPort> accountStatus;
     private final ObjectProvider<AccountLockPort> accountLock;
     private final ObjectProvider<PendingTradeQueryPort> pendingTradeQuery;
+    /** M10 统一 AI 审核入口；未接入 M10 时不影响商品发布与编辑。 */
+    private final ObjectProvider<AiAuditIntake> aiAudit;
     /** 独立测试模式：没有 M01 账号服务，允许账号状态查询降级为「有效」。 */
     private final boolean standaloneMode;
 
@@ -72,6 +75,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<AccountStatusPort> accountStatus,
                        ObjectProvider<AccountLockPort> accountLock,
                        ObjectProvider<PendingTradeQueryPort> pendingTradeQuery,
+                       ObjectProvider<AiAuditIntake> aiAudit,
                        org.springframework.core.env.Environment environment) {
         this.itemRepository = itemRepository;
         this.itemImageRepository = itemImageRepository;
@@ -86,6 +90,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.accountStatus = accountStatus;
         this.accountLock = accountLock;
         this.pendingTradeQuery = pendingTradeQuery;
+        this.aiAudit = aiAudit;
         this.standaloneMode = java.util.Arrays.asList(environment.getActiveProfiles())
                 .contains("m02-standalone");
     }
@@ -102,6 +107,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                 request.price(), request.condition(), request.description(),
                 ItemStatus.ON_SALE, ItemStatus.AUDIT_PENDING);
         saveImages(itemId, request.imageUrls());
+        // M10 统一 AI 审核：发布即送审，事务提交后异步处理，模型失败不阻塞发布。
+        submitAiAudit(itemId, "item-publish-" + itemId, request);
         return new ItemSaveResult(itemId, ItemStatus.ON_SALE, ItemStatus.AUDIT_PENDING);
     }
 
@@ -128,6 +135,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                 ItemStatus.AUDIT_PENDING, null);
         itemImageRepository.deleteByItemId(itemId);
         saveImages(itemId, request.imageUrls());
+        // 编辑内容后重新送审：同一内容重试沿用同一版本标识，新一次编辑生成新标识。
+        submitAiAudit(itemId, updateSourceKey(itemId, request), request);
         return new ItemSaveResult(itemId, item.status(), ItemStatus.AUDIT_PENDING);
     }
 
@@ -767,6 +776,41 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             images.add(new ItemImage(null, itemId, urls.get(index), index, index == 0 ? 1 : 0));
         }
         itemImageRepository.batchInsert(images);
+    }
+
+    /**
+     * 将商品发布 / 编辑送入 M10 统一 AI 审核。调用发生在原写事务内，
+     * M10 会在事务提交后异步预审；回滚不送审。未接入 M10 时静默跳过。
+     * 只传脱敏后的标题与描述，图片只传已通过白名单校验的内部上传路径。
+     */
+    private void submitAiAudit(Long itemId, String sourceKey, ItemSaveRequest request) {
+        AiAuditIntake intake = aiAudit.getIfAvailable();
+        if (intake == null) {
+            return;
+        }
+        String text = ItemAuditRedactor.itemText(request.title(), request.description());
+        intake.submit(AiAuditIntake.Target.item, itemId, sourceKey, text, List.copyOf(request.imageUrls()));
+    }
+
+    /**
+     * 编辑送审的版本标识（≤80 字符）：对本次编辑的关键内容取摘要，
+     * 同一内容反复重试得到同一标识（M10 幂等去重），内容变化则生成新标识。
+     */
+    static String updateSourceKey(Long itemId, ItemSaveRequest request) {
+        String fingerprint = String.join("\n",
+                String.valueOf(request.categoryId()),
+                String.valueOf(request.price()),
+                String.valueOf(request.condition()),
+                request.title() == null ? "" : request.title().trim(),
+                request.description() == null ? "" : request.description().trim(),
+                request.imageUrls() == null ? "" : String.join("\n", request.imageUrls()));
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(fingerprint.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return "item-update-" + itemId + "-" + java.util.HexFormat.of().formatHex(digest, 0, 8);
+        } catch (java.security.NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException("SHA-256 不可用", unavailable);
+        }
     }
 
     /** 下架后通知 C 关闭待确认申请、A 将会话置为只读；未实现时静默跳过。 */
