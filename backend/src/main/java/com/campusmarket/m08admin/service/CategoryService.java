@@ -12,6 +12,7 @@ import java.util.Locale;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -44,7 +45,7 @@ public class CategoryService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Category updateCategory(long actorId, long id, CategoryRequest request) {
         Category current = requireCategory(id);
         String name = normalizeAndValidateName(request.name());
@@ -72,9 +73,12 @@ public class CategoryService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Category updateStatus(long actorId, long id, CategoryStatusRequest request) {
         Category current = requireCategory(id);
+        if (request.enabled()) {
+            validateParent(current.parentId(), id, true);
+        }
         if (current.level() == 1 && !request.enabled() && categoryRepository.hasEnabledChildren(id)) {
             throw new AdminApiException(HttpStatus.CONFLICT, "CATEGORY_HAS_ACTIVE_CHILDREN", "请先停用该分类下的二级分类，再停用一级分类。");
         }
@@ -94,7 +98,7 @@ public class CategoryService {
     }
 
     private Category requireCategory(long id) {
-        return categoryRepository.findById(id)
+        return categoryRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new AdminApiException(HttpStatus.NOT_FOUND, "CATEGORY_NOT_FOUND", "分类不存在。"));
     }
 
@@ -105,7 +109,7 @@ public class CategoryService {
         if (categoryId != null && parentId.equals(categoryId)) {
             throw new AdminApiException(HttpStatus.BAD_REQUEST, "INVALID_CATEGORY_PARENT", "分类不能设置自己为父分类。");
         }
-        Category parent = categoryRepository.findById(parentId)
+        Category parent = categoryRepository.findByIdForUpdate(parentId)
                 .orElseThrow(() -> new AdminApiException(HttpStatus.BAD_REQUEST, "PARENT_CATEGORY_NOT_FOUND", "父分类不存在。"));
         if (parent.level() != 1) {
             throw new AdminApiException(HttpStatus.BAD_REQUEST, "CATEGORY_DEPTH_EXCEEDED", "分类最多支持两级，二级分类不能继续添加子分类。");
