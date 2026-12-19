@@ -64,6 +64,12 @@ class ABCDIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.data.reviews.items[0].images[0]").value(url))
                 .andExpect(jsonPath("$.data.reviews.items[0].email").doesNotExist());
+        long reviewId=jdbc.queryForObject("SELECT id FROM review WHERE order_id=100 AND from_user_id=1",Long.class);
+        context.getBean(com.campusmarket.m06review.service.ReviewModerationService.class).hide(reviewId,LocalDateTime.now());
+        mvc.perform(get("/api/v1/users/2/profile").with(actor(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews.items").isEmpty());
+        mvc.perform(get("/api/v1/reviews").with(actor(1)).param("itemId","10"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
     @Test void repeatedReportReturnsTheSameRecordWithDuplicateFlag() throws Exception {
         String body="{\"targetType\":\"item\",\"targetId\":10,\"reason\":\"other\"}";

@@ -105,6 +105,7 @@ onUnmounted(() => generation++)
 </template>
 
 <style scoped>
+.public-review-images { display:flex; flex-wrap:wrap; gap:8px; }.public-review-images img { width:80px; height:80px; object-fit:cover; border-radius:8px; }
 .public-page { flex: 1; max-width: 1124px; width: 100%; margin: 0 auto; padding: 32px 28px; }
 .back-link { display: inline-block; font-size: 12px; color: #526789; text-decoration: none; margin-bottom: 24px; border:0; background:transparent; }
 .back-link:hover { color: #4338ca; }
