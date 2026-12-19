@@ -65,3 +65,17 @@ export function getConversationEligibility(itemId) {
 export function listCategories() {
   return http.get('/categories').then(r => r.data.data)
 }
+
+/**
+ * M12 发布辅助：根据已填写的标题/描述/成色/分类生成标题与描述建议。
+ * 返回 { source: 'ai' | 'local', aiAvailable, conditionTerm, titleSuggestion, descriptionSuggestion, tips }；
+ * 只返回建议，不写库、不自动发布。
+ */
+export function assistItemPublish(payload) {
+  return http.post('/items/assist', payload).then(r => r.data.data)
+}
+
+/** M11 相关推荐（基础匹配）：同分类在售商品，已由后端按拉黑关系过滤 */
+export function listRelatedItems(id, limit = 4) {
+  return http.get(`/items/${id}/related`, { params: { limit } }).then(r => r.data.data)
+}

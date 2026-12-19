@@ -110,6 +110,29 @@
           </div>
         </div>
       </div>
+
+      <!-- M11 相关推荐：同分类在售商品，后端已按拉黑关系过滤，无结果时不展示 -->
+      <section v-if="!item.restricted && related.length" class="b-related">
+        <h3 class="b-related-title">相关推荐</h3>
+        <div class="b-related-grid">
+          <RouterLink v-for="card in related" :key="card.id" :to="`/items/${card.id}`" class="b-related-card">
+            <div class="b-related-cover">
+              <img
+                v-if="card.coverUrl && !relatedImageFailed[card.id]"
+                :src="card.coverUrl"
+                :alt="card.title"
+                @error="relatedImageFailed[card.id] = true"
+              />
+              <span v-else>暂无图片</span>
+            </div>
+            <div class="b-related-name">{{ card.title }}</div>
+            <div class="b-related-meta">
+              <span class="b-related-price">¥{{ Number(card.price).toFixed(2) }}</span>
+              <span class="b-related-condition">{{ conditionText(card.condition) }}</span>
+            </div>
+          </RouterLink>
+        </div>
+      </section>
     </template>
   </div>
 </template>
@@ -119,7 +142,7 @@ import { creditClient } from '../../api/credit.js'
 import CreditBadge from '../../components/CreditBadge.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility } from '../../api/m02/index.js'
+import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility, listRelatedItems } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
 
@@ -138,6 +161,11 @@ const activeImage = computed(() => {
   if (!item.value) return ''
   return item.value.images[imageIndex.value] || item.value.images[0] || ''
 })
+/** M11 相关推荐结果；接口失败或为空时整块隐藏 */
+const related = ref([])
+const relatedImageFailed = ref({})
+/** 防竞态：点击相关推荐切换商品时只采用最后一次请求的结果 */
+let loadSeq = 0
 /** 图片兜底：主图或缩略图 404 时展示占位，不再留白 */
 const mainImageFailed = ref(false)
 const thumbFailed = ref({})
@@ -171,17 +199,37 @@ async function loadEligibility() {
   }
 }
 
+async function loadRelated(id, seq) {
+  related.value = []
+  relatedImageFailed.value = {}
+  try {
+    const list = await listRelatedItems(id, 4)
+    if (seq === loadSeq && Array.isArray(list)) {
+      related.value = list
+    }
+  } catch (e) {
+    // 相关推荐是附加信息，失败时静默隐藏，不影响详情与交易流程
+    if (seq === loadSeq) related.value = []
+  }
+}
+
 async function load() {
+  const seq = ++loadSeq
   loading.value = true
   error.value = ''
   try {
-    item.value = await getItem(route.params.id)
+    const data = await getItem(route.params.id)
+    if (seq !== loadSeq) return
+    item.value = data
     imageIndex.value = 0
+    related.value = []
+    relatedImageFailed.value = {}
     await loadEligibility()
+    if (seq === loadSeq) loadRelated(data.id, seq)
   } catch (e) {
-    error.value = e.message
+    if (seq === loadSeq) error.value = e.message
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -236,6 +284,13 @@ onMounted(async () => {
     me.value = await getMe({ silent: true })
   } catch (e) {
     me.value = null
+  }
+})
+
+/** 从“相关推荐”跳转到另一件商品时复用同一组件，需要按新 ID 重新加载 */
+watch(() => route.params.id, (id, previous) => {
+  if (id && String(id) !== String(previous)) {
+    load()
   }
 })
 </script>
@@ -634,9 +689,98 @@ onMounted(async () => {
   color: #475569;
 }
 
+/* M11 相关推荐 */
+.b-related {
+  padding: 22px;
+  margin-top: 22px;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-related-title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.b-related-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.b-related-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  color: inherit;
+  text-decoration: none;
+  background: #fff;
+  border: 1px solid #eef2f7;
+  border-radius: 16px;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+.b-related-card:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.1);
+}
+
+.b-related-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  overflow: hidden;
+  font-size: 12px;
+  color: #94a3b8;
+  background: #f8fafc;
+  border-radius: 12px;
+}
+
+.b-related-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.b-related-name {
+  margin: 10px 0 6px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.b-related-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.b-related-price {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--b-danger);
+}
+
+.b-related-condition {
+  font-size: 11px;
+  color: #64748b;
+}
+
 @media (min-width: 768px) {
   .b-detail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .b-related-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
