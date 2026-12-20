@@ -45,3 +45,18 @@ test('A/D credit badge renders the 59/60 boundary and refreshes on peer change',
   assert.match(allText(root), /60/); assert.equal(hasClass(root, 'd-credit-warning'), false)
   app.unmount()
 })
+
+test('chat compact credit preserves the low-credit warning without changing the default badge', async () => {
+  const client = { credit: async () => ({ score: 59, label: '信用待观察', lowCredit: true, warning: '该用户近期信用偏低，请核实后再面交' }) }
+  const compact = node('root'), standard = node('root')
+  const compactApp = renderer.createApp({ render: () => h(CreditBadge, { client, userId: 2, compact: true }) })
+  const standardApp = renderer.createApp({ render: () => h(CreditBadge, { client, userId: 2 }) })
+  compactApp.mount(compact); standardApp.mount(standard)
+  await settle()
+  assert.equal(hasClass(compact, 'd-credit-compact'), true)
+  assert.equal(hasClass(compact, 'credit-shield'), true)
+  assert.equal(hasClass(compact, 'd-credit-warning'), true)
+  assert.equal(hasClass(standard, 'd-credit-compact'), false)
+  assert.match(allText(compact), /请核实后再面交/)
+  compactApp.unmount(); standardApp.unmount()
+})
