@@ -29,7 +29,7 @@ class OrderRemainingWriteLockTest {
         when(locking.lock(5)).thenReturn(new OrderLockingService.LockedOrder(
                 new OrderItemPort.LockedItem(10, 3, "on_sale", "book", BigDecimal.ONE, "/cover"), order));
         when(orders.cancel(eq(5L), eq(OrderStatus.PENDING_CONFIRM), eq(CancelBy.BUYER), anyString(), any())).thenReturn(true);
-        var service = new OrderApplicationService(identity, mock(OrderItemPort.class), orders, locking, notices, mock(OrderConversationPort.class));
+        var service = new OrderApplicationService(identity, mock(OrderItemPort.class), orders, locking, notices, mock(OrderConversationPort.class), org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         service.cancel(5);
         var calls = inOrder(locking, identity, orders, notices);
         calls.verify(identity).currentUserId();
@@ -94,7 +94,7 @@ class OrderRemainingWriteLockTest {
                 new OrderItemPort.LockedItem(10, 3, "on_sale", "book", BigDecimal.ONE, "/cover"),
                 order(5, 2, OrderStatus.PENDING_CONFIRM)));
         when(orders.rejectPending(5)).thenReturn(true);
-        var service = new OrderApplicationService(identity, mock(OrderItemPort.class), orders, locking, notices, mock(OrderConversationPort.class));
+        var service = new OrderApplicationService(identity, mock(OrderItemPort.class), orders, locking, notices, mock(OrderConversationPort.class), org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         service.reject(5);
         var calls = inOrder(locking, identity, orders, notices);
         calls.verify(identity).currentUserId();

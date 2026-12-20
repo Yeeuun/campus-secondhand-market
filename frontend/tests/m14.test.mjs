@@ -172,3 +172,31 @@ test('history rolls over four turns and resets when item changes', async () => {
   assert.deepEqual(calls[6][1].history, [])
   app.unmount()
 })
+
+test('summary eligibility refreshes on new messages in the same conversation', async () => {
+  const revision = ref(9)
+  status = async () => ({ available: true, gatewayState: 'AVAILABLE', summaryEligible: revision.value >= 10 })
+  let ai
+  const app = renderer.createApp(defineComponent({ setup() {
+    ai = helpers.useAiAvailability(() => ({ key: 20, conversationId: 20, revision: revision.value }))
+    return () => h('div')
+  } }))
+  app.mount({ children: [] }); await flush()
+  assert.equal(ai.state.value.summaryEligible, false)
+  revision.value = 10; await flush()
+  assert.equal(ai.state.value.summaryEligible, true)
+  app.unmount()
+})
+
+test('read-only conversation suppresses consultation action', async () => {
+  ask = async () => ({ answer: '请核实', needsHuman: true, degraded: false })
+  const app = renderer.createApp(defineComponent({ setup: () => () => h(Customer, {
+    scene: 'CONVERSATION', conversationId: 20, canConsult: false
+  }) }))
+  const root = { children: [] }; app.mount(root); await flush()
+  find(root, n => n.type === 'textarea').props.onInput({ target: { value: '问题' } })
+  await flush()
+  find(root, n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await flush()
+  assert.equal(find(root, n => n.type === 'button' && text(n).includes('咨询卖家')), undefined)
+  app.unmount()
+})

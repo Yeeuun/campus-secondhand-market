@@ -7,6 +7,7 @@ const props = defineProps({
   itemId: { type: [Number, String], default: null },
   conversationId: { type: [Number, String], default: null },
   scene: { type: String, default: null },
+  canConsult: { type: Boolean, default: true },
   usable: { type: Boolean, default: true },
   limited: { type: Boolean, default: false },
   retryAfterSeconds: { type: Number, default: null }
@@ -102,7 +103,7 @@ async function send() {
               </div>
               <slot name="answer-extra" :entry="entry" />
               <button v-if="scene === 'HOME' && entry.guidance === 'SEARCH'" type="button" class="consult" @click="emit('search')">前往首页搜索筛选</button>
-              <button v-else-if="scene !== 'HOME' && entry.needsHuman && (itemId || conversationId)" type="button" class="consult" @click="emit('consult')">咨询卖家</button>
+              <button v-else-if="canConsult && scene !== 'HOME' && entry.needsHuman && (itemId || conversationId)" type="button" class="consult" @click="emit('consult')">咨询卖家</button>
             </template>
           </div>
         </div>

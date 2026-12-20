@@ -76,6 +76,7 @@ export function useAiAvailability(context, { retryMs = 30000 } = {}) {
   watch(() => context()?.key, () => {
     ++generation; clear(); setWait(null); state.value = null; kind.value = 'idle'; refresh()
   }, { immediate: true })
+  watch(() => context()?.revision, () => { if (context()?.key) refresh() })
   onBeforeUnmount(() => { disposed = true; ++generation; clear(); setWait(null) })
   return { state, kind, canShow, canUse, remaining, refresh, degraded }
 }

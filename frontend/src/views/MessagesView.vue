@@ -19,9 +19,10 @@ const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
 const dismissedRisk = ref(false), orderOpen = ref(false)
 const aiOpen = ref(false)
 const { canShow: aiVisible, canUse: aiUsable, kind: aiKind, remaining: aiRemaining, state: aiState, degraded: aiDegraded } =
-  useAiAvailability(() => ({ key: current.value?.id, conversationId: current.value?.id }))
+  useAiAvailability(() => ({ key: current.value?.id, conversationId: current.value?.id, revision: messages.value.at(-1)?.id }))
 watch(() => current.value?.id, () => { aiOpen.value = false })
 function focusConsultation() {
+  if (!current.value || current.value.readOnly) return
   aiOpen.value = false
   nextTick(() => document.getElementById('message-content')?.focus())
 }
@@ -181,7 +182,8 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
               :usable="aiUsable" @degraded="aiDegraded" />
           </div>
           <AiCustomerDialog v-model="aiOpen" :item-id="current.itemId > 0 ? current.itemId : null"
-            :conversation-id="current.id" :usable="aiUsable" :limited="aiKind === 'user-limited'" :retry-after-seconds="aiRemaining"
+            scene="CONVERSATION" :conversation-id="current.id" :can-consult="!current.readOnly"
+            :usable="aiUsable" :limited="aiKind === 'user-limited'" :retry-after-seconds="aiRemaining"
             @consult="focusConsultation" @degraded="aiDegraded" />
         </header>
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
