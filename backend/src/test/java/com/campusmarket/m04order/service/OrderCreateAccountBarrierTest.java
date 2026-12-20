@@ -45,7 +45,7 @@ class OrderCreateAccountBarrierTest {
         when(items.lockById(10)).thenReturn(new OrderItemPort.LockedItem(10,3,"on_sale","book",BigDecimal.ONE,"/cover"));
         when(conversations.hasConversation(10,2,3)).thenReturn(true);
         when(orders.insert(any())).thenReturn(9L);
-        var service=new OrderApplicationService(identity,items,orders,mock(OrderLockingService.class),notices,conversations);
+        var service=new OrderApplicationService(identity,items,orders,mock(OrderLockingService.class),notices,conversations, org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         var request=new CreateOrderRequest(10L,LocalDateTime.now().plusDays(1),"library");
         assertEquals(9L,service.create(request).orderId());
         var calls=inOrder(items,orders,identity,conversations,notices);
@@ -65,7 +65,7 @@ class OrderCreateAccountBarrierTest {
         var orders=mock(TradeOrderRepository.class); var notices=mock(OrderNoticePort.class);
         var conversations=mock(OrderConversationPort.class);
         when(identity.currentUserId()).thenReturn(2L);
-        var service=new OrderApplicationService(identity,items,orders,mock(OrderLockingService.class),notices,conversations);
+        var service=new OrderApplicationService(identity,items,orders,mock(OrderLockingService.class),notices,conversations, org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         var request=new CreateOrderRequest(10L,LocalDateTime.now().plusDays(1),"library");
         when(items.lockById(10)).thenReturn(new OrderItemPort.LockedItem(10,2,"on_sale","book",BigDecimal.ONE,"/cover"));
         assertThrows(OrderApplicationService.SelfPurchaseException.class,()->service.create(request));
@@ -88,7 +88,7 @@ class OrderCreateAccountBarrierTest {
         when(items.lockById(10)).thenReturn(new OrderItemPort.LockedItem(10,3,"on_sale","book",BigDecimal.ONE,"/cover"));
         when(conversations.hasConversation(10,2,3)).thenReturn(true);
         when(notices.sendOrderNotice(any())).thenThrow(new IllegalStateException("notice failed"));
-        var service=new OrderApplicationService(identity,items,new TradeOrderRepository(jdbc),mock(OrderLockingService.class),notices,conversations);
+        var service=new OrderApplicationService(identity,items,new TradeOrderRepository(jdbc),mock(OrderLockingService.class),notices,conversations, org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         var tx=new org.springframework.transaction.support.TransactionTemplate(new org.springframework.jdbc.datasource.DataSourceTransactionManager(ds));
         assertThrows(IllegalStateException.class,()->tx.executeWithoutResult(s -> service.create(new CreateOrderRequest(10L,LocalDateTime.now().plusDays(1),"library"))));
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM trade_order",Integer.class));

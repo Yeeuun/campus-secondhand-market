@@ -15,12 +15,24 @@ import UserAvatar from '../components/UserAvatar.vue'
 import { assessMessage, softRiskTerms } from '../utils/moderation.js'
 import { listNotifications, readNotification, readAllNotifications } from '../api/notifications.js'
 import { notificationItemRoute, mergeNotificationPages } from '../utils/notifications.js'
+import AiCustomerDialog from '../components/m14/AiCustomerDialog.vue'
+import AiSummaryPanel from '../components/m14/AiSummaryPanel.vue'
+import { useAiAvailability } from '../composables/useAiAvailability.js'
 
 const route = useRoute(), router = useRouter()
 const threads = ref([]), current = ref(null), messages = ref([]), draft = ref('')
 const error = ref(''), loading = ref(true), sending = ref(false), switching = ref(false)
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
 const dismissedRisk = ref(false), orderOpen = ref(false)
+const aiOpen = ref(false)
+const { canShow: aiVisible, canUse: aiUsable, kind: aiKind, remaining: aiRemaining, state: aiState, degraded: aiDegraded } =
+  useAiAvailability(() => ({ key: current.value?.id, conversationId: current.value?.id, revision: messages.value.at(-1)?.id }))
+watch(() => current.value?.id, () => { aiOpen.value = false })
+function focusConsultation() {
+  if (!current.value || current.value.readOnly) return
+  aiOpen.value = false
+  nextTick(() => document.getElementById('message-content')?.focus())
+}
 const historyContainer = ref(null), hasNewMessages = ref(false)
 const activelyBlocked = ref(false), blockBusy = ref(false)
 const messageTab = ref('trades')
@@ -242,6 +254,16 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
           <CreditBadge v-if="current.peer" :client="creditClient" :user-id="Number(current.peer.id)" />
           <div class="product"><button type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderOpen = true">确认下单</button></div>
           <CreateOrderDialog v-model="orderOpen" :item-id="current.itemId" @created="refresh" @conflict="refresh" />
+          <div class="ai-actions">
+            <button v-if="aiVisible" class="m01-button" @click="aiOpen = true">AI 智能客服</button>
+            <AiSummaryPanel :key="current.id" :conversation-id="current.id" :item-id="current.itemId"
+              :item-title="current.itemTitle" :eligible="!!aiState?.summaryEligible" :available="aiVisible"
+              :usable="aiUsable" @degraded="aiDegraded" />
+          </div>
+          <AiCustomerDialog v-model="aiOpen" :item-id="current.itemId > 0 ? current.itemId : null"
+            scene="CONVERSATION" :conversation-id="current.id" :can-consult="!current.readOnly"
+            :usable="aiUsable" :limited="aiKind === 'user-limited'" :retry-after-seconds="aiRemaining"
+            @consult="focusConsultation" @degraded="aiDegraded" />
         </header>
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
         <div ref="historyContainer" class="history" aria-label="聊天记录" @scroll="onHistoryScroll"><button v-if="before" class="m01-button" :disabled="switching" @click="older">查看更早消息</button><p v-if="!messages.length" class="empty">还没有消息，开始站内沟通吧。</p><MessageBubble v-for="(message, index) in messages" :key="message.id" :message="message" :mine="message.senderId === session.user?.userId" :show-time="showSystemTime(messages, index)" /></div>
@@ -256,6 +278,8 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 
 <style scoped>
 .message-tabs{display:flex;gap:12px;margin:0 0 18px;border-bottom:1px solid #e2e8f0}.message-tabs button{box-sizing:border-box;border:0;border-bottom:2px solid transparent;background:transparent;color:#475569;font-family:inherit;font-size:13px;font-weight:400;line-height:20px;padding:8px 12px;cursor:pointer}.message-tabs button:hover{color:#4338ca;background:#eef2ff}.message-tabs button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}.message-tabs button.active{color:#4338ca;border-bottom-color:#6366f1;font-weight:400}.tab-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:12px;background:#e11d48;color:#fff;font-size:11px;line-height:18px}.notification-panel{min-height:360px;padding:22px 24px;border:1px solid #e2e8f0;border-radius:20px;background:#fff}.notification-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.notification-heading h2{margin:0}.notification-list{list-style:none;padding:0;margin:14px 0}.notification-row{display:flex;justify-content:space-between;gap:16px;border-top:1px solid #edf0f5;padding:16px 0}.notification-row.unread{background:#f8faff}.notification-main{display:flex;gap:10px;min-width:0}.notification-main h3{font-size:14px;font-weight:600;margin:0 0 6px}.notification-main p{font-size:13px;line-height:20px;color:#475569;margin:0 0 7px;overflow-wrap:anywhere}.notification-main time{font-size:12px;color:#94a3b8}.unread-dot{flex:none;width:7px;height:7px;margin-top:7px;border-radius:50%;background:#6366f1}.notification-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.notification-actions .m01-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:6px 12px;text-decoration:none;font-size:13px;font-weight:400;white-space:nowrap}.notification-actions .m01-button:hover{color:#4338ca}.notification-actions .m01-button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}.more-notifications{margin-top:8px}
+.ai-actions { display:flex; align-items:center; flex-wrap:nowrap; gap:10px; margin-top:12px; }
+.ai-actions:empty { display:none; }
 .product-link { flex:1; min-width:0; border:0; background:transparent; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; }
 .product-meta { display:block; font-size:12px; color:#64748b; margin-top:5px; }
 .messages-page { width: min(1120px,100%); margin: 32px auto; padding: 0 24px; }

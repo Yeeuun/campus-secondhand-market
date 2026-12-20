@@ -35,7 +35,6 @@ const ownConfirmed = computed(() => props.role === 'buyer' ? !!props.order.buyer
       <div class="counterparty">{{ role === 'buyer' ? '卖家' : '买家' }}编号 {{ role === 'buyer' ? order.sellerId : order.buyerId }} <span>· 资料待 A 模块接入</span></div>
       <div class="order-actions">
         <button type="button" class="action-btn" @click="emit('detail', order.orderId)">查看详情</button>
-        <span v-if="actions.length === 0" class="closed-note">此订单暂无可用操作</span>
         <button v-for="action in actions" :key="action" type="button" class="action-btn" :class="{ primary: action === 'accept' || action === 'complete' }" :disabled="busy" @click="emit('operate', { order, action })">{{ busy ? '处理中…' : ACTION_LABEL[action] }}</button>
       </div>
     </div>

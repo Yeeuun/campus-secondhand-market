@@ -1,0 +1,12 @@
+# Opt-in M14 provider. Inject DEEPSEEK_API_KEY in the server environment.
+campus:
+  ai:
+    routes:
+      m14: deepseek
+    models:
+      deepseek:
+        endpoint: https://api.deepseek.com/chat/completions
+        model: deepseek-flash
+        api-key: ${DEEPSEEK_API_KEY:}
+        timeout-ms: 8000
+        thinking-disabled: true
