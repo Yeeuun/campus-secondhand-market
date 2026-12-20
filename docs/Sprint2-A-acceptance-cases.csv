@@ -218,3 +218,7 @@ V2.4 MySQL 只读,风险提示未读过滤谓词,在独立库按事件键聚合�
 "M14 真实 AI","AC-M14-AI-02","合成会话问答及摘要","真实模型返回有效问答和摘要","1/1 通过，2 次请求成功","通过","M14RealAiAcceptanceTest#syntheticChatAndSummary","FR-P2-14-*","TC-P2-14-*"
 "A/C 浏览器","AC-UI-02","创建会话、发送十条消息、问答追问、生成摘要并拉黑解除","摘要动态出现，历史保留且拉黑禁止发送","页面实际通过；详情及首页入口可见","通过","docs/acceptance/ac/","FR-P2-05-*；FR-P2-13-*；FR-P2-14-*","TC-P2-*"
 "M10 外部模型","AC-M10-EXTERNAL","外部模型语义风控验收","真实模型审核证据","本轮未调用；沿用已有本地模拟证据","未验证","M05-M10-mysql-acceptance.md","FR-P2-10-*","TC-P2-10-*"
+"M05/M09 前端","AC-UI-CREDIT-01","桌面打开正常信用会话，测量信誉行与操作按钮","透明紧凑信誉行，按钮尺寸统一","13px 信誉；三按钮 32px 高、13px 字号、8px 圆角","通过","docs/acceptance/ac/chat-compact-normal.jpg；人工验收","FR-P2-09-*；FR-P2-14-*","TC-P2-09-*；TC-P2-14-*"
+"M05/M09 前端","AC-UI-CREDIT-02","打开 59 分且已拉黑的会话","信用警告可见，历史保留，发送禁用","59 分警告及拉黑只读均显示","通过","docs/acceptance/ac/chat-compact-low-readonly.jpg；人工验收","BR-P2-09-02；FR-P2-13-*","TC-P2-09-*；TC-P2-13-*"
+"M05/M09 前端","AC-UI-CREDIT-03","375px 视口检查低信用只读会话","布局可读且无横向溢出","实测头部 350px，scrollWidth 350px","通过","docs/acceptance/ac/chat-compact-narrow.jpg；人工验收","FR-P2-09-*；FR-P2-13-*","TC-P2-09-*；TC-P2-13-*"
+"前端自动化","AC-UI-CREDIT-04","执行 npm test 和 npm run build","测试及生产构建通过","52/52 通过，构建通过","通过","前端测试及构建输出","FR-P2-09-*","TC-P2-09-*"
