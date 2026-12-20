@@ -2,7 +2,11 @@ package com.campusmarket.integration.ab;
 
 import com.campusmarket.m01auth.service.UserDirectoryService;
 import com.campusmarket.m02item.service.AccountLockPort;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,5 +33,36 @@ public class M01AccountLockAdapter implements AccountLockPort {
         List<UserDirectoryService.User> locked = users.lockAll(List.of(userId));
         UserDirectoryService.User user = locked.isEmpty() ? null : locked.get(0);
         return user != null && "active".equals(user.status());
+    }
+
+    @Override
+    public Set<Long> lockActive(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Set.of();
+        }
+        // 先过滤掉已不存在的账号，避免单个失效订阅阻断商品发布；再由 A 的 lockAll 按 ID 升序加锁。
+        TreeSet<Long> ordered = new TreeSet<>();
+        for (Long id : userIds) {
+            if (id != null && id > 0) {
+                ordered.add(id);
+            }
+        }
+        List<Long> existing = new ArrayList<>(ordered.size());
+        for (Long id : ordered) {
+            if (users.find(id) != null) {
+                existing.add(id);
+            }
+        }
+        if (existing.isEmpty()) {
+            return Set.of();
+        }
+        List<UserDirectoryService.User> locked = users.lockAll(existing);
+        Set<Long> active = new TreeSet<>();
+        for (UserDirectoryService.User user : locked) {
+            if ("active".equals(user.status())) {
+                active.add(user.id());
+            }
+        }
+        return active;
     }
 }

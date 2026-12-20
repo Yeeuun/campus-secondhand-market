@@ -7,6 +7,8 @@ import com.campusmarket.m02item.service.ItemTradePort;
 import com.campusmarket.m02item.service.OrderClosePort;
 import com.campusmarket.m02item.service.OrderQueryPort;
 import com.campusmarket.m02item.service.PendingTradeQueryPort;
+import com.campusmarket.m02item.service.SubscriptionMatchPort;
+import com.campusmarket.m02item.service.SubscriptionNotificationPort;
 import com.campusmarket.m02item.support.BizException;
 import com.campusmarket.m02item.support.ErrorCode;
 import com.campusmarket.m04order.controller.OrderController;
@@ -211,7 +213,9 @@ class M02OrderAdaptersTest {
                 .withBean(TradeOrderRepository.class, () -> mock(TradeOrderRepository.class))
                 .withBean(com.campusmarket.m04order.service.OrderIdentityPort.class,
                         () -> mock(com.campusmarket.m04order.service.OrderIdentityPort.class))
-                .withBean(OrderNoticePort.class, () -> mock(OrderNoticePort.class));
+                .withBean(OrderNoticePort.class, () -> mock(OrderNoticePort.class))
+                .withBean(SubscriptionMatchPort.class, () -> mock(SubscriptionMatchPort.class))
+                .withBean(SubscriptionNotificationPort.class, () -> mock(SubscriptionNotificationPort.class));
         runner.run(context -> {
             assertNull(context.getStartupFailure());
             assertTrue(context.getBeansOfType(OrderItemPort.class).isEmpty());

@@ -39,7 +39,8 @@ class ItemServiceRestoreZeroPriceTest {
         service = new ItemService(items, images,
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
-                provider(accounts), provider(null), provider(null), provider(null), environment);
+                provider(accounts), provider(null), provider(null), provider(null),
+                mock(SubscriptionMatchPort.class), mock(SubscriptionNotificationPort.class), environment);
     }
 
     @Test

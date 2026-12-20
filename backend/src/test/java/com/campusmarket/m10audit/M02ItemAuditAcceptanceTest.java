@@ -7,10 +7,13 @@ import com.campusmarket.m02item.repository.ItemImageRepository;
 import com.campusmarket.m02item.repository.ItemRepository;
 import com.campusmarket.m02item.service.AccountLockPort;
 import com.campusmarket.m02item.service.ItemService;
+import com.campusmarket.m02item.service.SubscriptionMatchPort;
+import com.campusmarket.m02item.service.SubscriptionNotificationPort;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -43,6 +47,8 @@ class M02ItemAuditAcceptanceTest {
     private final ItemRepository items = mock(ItemRepository.class);
     private final ItemImageRepository images = mock(ItemImageRepository.class);
     private final AccountLockPort accountLock = mock(AccountLockPort.class);
+    private final SubscriptionMatchPort subscriptionMatch = mock(SubscriptionMatchPort.class);
+    private final SubscriptionNotificationPort subscriptionNotification = mock(SubscriptionNotificationPort.class);
     private JdbcTemplate jdbc;
     private TransactionTemplate transactions;
     private ItemService service;
@@ -58,11 +64,14 @@ class M02ItemAuditAcceptanceTest {
         AsyncAiAuditIntake intake = new AsyncAiAuditIntake(
                 new LocalAuditModel("success"), new AiAuditRepository(jdbc), mock(ApplicationEventPublisher.class));
         when(accountLock.isActiveLocked(anyLong())).thenReturn(true);
+        when(accountLock.lockActive(anyCollection())).thenReturn(Set.of(7L));
+        when(subscriptionMatch.matchRecipientIds(anyLong(), any(), any(), anyString(), any(), any())).thenReturn(List.of());
+        when(subscriptionMatch.excludeBlockedRecipients(anyLong(), any())).thenReturn(List.of());
         service = new ItemService(items, images,
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(accountLock), provider(null), provider(intake),
-                new MockEnvironment());
+                subscriptionMatch, subscriptionNotification, new MockEnvironment());
     }
 
     @Test
