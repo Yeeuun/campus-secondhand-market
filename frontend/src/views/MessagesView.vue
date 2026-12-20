@@ -13,6 +13,8 @@ import MessageBubble from '../components/MessageBubble.vue'
 import CreateOrderDialog from '../components/orders/CreateOrderDialog.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { assessMessage, softRiskTerms } from '../utils/moderation.js'
+import { listNotifications, readNotification, readAllNotifications } from '../api/notifications.js'
+import { notificationItemRoute, mergeNotificationPages } from '../utils/notifications.js'
 
 const route = useRoute(), router = useRouter()
 const threads = ref([]), current = ref(null), messages = ref([]), draft = ref('')
@@ -21,6 +23,48 @@ const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
 const dismissedRisk = ref(false), orderOpen = ref(false)
 const historyContainer = ref(null), hasNewMessages = ref(false)
 const activelyBlocked = ref(false), blockBusy = ref(false)
+const messageTab = ref('trades')
+const notifications = ref([]), notificationBefore = ref(null), notificationUnread = ref(0)
+const notificationLoading = ref(false), notificationBusy = ref(false), notificationError = ref('')
+let notificationsLoaded = false
+async function loadNotifications(append = false) {
+  if (notificationLoading.value) return
+  notificationLoading.value = true; notificationError.value = ''
+  try {
+    const page = await listNotifications(append ? { beforeId: notificationBefore.value } : {})
+    if (!alive) return
+    notifications.value = append ? mergeNotificationPages(notifications.value, page.items) : page.items
+    notificationBefore.value = page.nextBeforeId
+    notificationUnread.value = page.unreadCount
+    notificationsLoaded = true
+  } catch (failure) { if (alive) notificationError.value = failure.message }
+  finally { notificationLoading.value = false }
+}
+async function selectTab(tab) {
+  messageTab.value = tab
+  if (tab === 'notifications' && !notificationsLoaded) await loadNotifications()
+}
+async function markNotificationRead(entry) {
+  if (entry.isRead || notificationBusy.value) return
+  notificationBusy.value = true; notificationError.value = ''
+  try {
+    await readNotification(entry.id)
+    entry.isRead = true
+    notificationUnread.value = Math.max(0, notificationUnread.value - 1)
+  } catch (failure) { notificationError.value = failure.message }
+  finally { notificationBusy.value = false }
+}
+async function markAllNotificationsRead() {
+  if (notificationBusy.value || !notificationUnread.value) return
+  notificationBusy.value = true; notificationError.value = ''
+  try {
+    await readAllNotifications()
+    notifications.value = notifications.value.map(entry => ({ ...entry, isRead: true }))
+    notificationUnread.value = 0
+  } catch (failure) { notificationError.value = failure.message }
+  finally { notificationBusy.value = false }
+}
+function notificationTime(value) { return value ? new Date(value).toLocaleString('zh-CN') : '' }
 const risk = computed(() => assessMessage(draft.value))
 watch(draft, (value, previous) => {
   const previousTerms = new Set(softRiskTerms(previous))
@@ -171,7 +215,17 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 
 <template>
   <main class="messages-page">
-    <div class="page-heading"><div><p>校园集市 · 站内沟通</p><h1>消息中心 <span v-if="totalUnread">{{ totalUnread }} 条未读</span></h1></div><button class="m01-button" @click="error = ''; refresh()">刷新消息</button></div>
+    <div class="page-heading"><div><p>校园集市 · 站内沟通</p><h1>消息中心 <span v-if="messageTab === 'trades' && totalUnread">{{ totalUnread }} 条未读</span></h1></div><button class="m01-button" @click="messageTab === 'trades' ? (error = '', refresh()) : loadNotifications()">刷新消息</button></div>
+    <nav class="message-tabs" aria-label="消息分类"><button type="button" :class="{ active: messageTab === 'trades' }" :aria-current="messageTab === 'trades' ? 'page' : undefined" @click="selectTab('trades')">交易消息<span v-if="totalUnread" class="tab-count">{{ totalUnread }}</span></button><button type="button" :class="{ active: messageTab === 'notifications' }" :aria-current="messageTab === 'notifications' ? 'page' : undefined" @click="selectTab('notifications')">系统通知<span v-if="notificationUnread" class="tab-count">{{ notificationUnread }}</span></button></nav>
+    <section v-if="messageTab === 'notifications'" class="notification-panel" aria-label="个人系统通知">
+      <div class="notification-heading"><h2>系统通知</h2><button type="button" class="m01-button" :disabled="notificationBusy || !notificationUnread" @click="markAllNotificationsRead">全部已读</button></div>
+      <p v-if="notificationError" class="error" role="alert">{{ notificationError }}</p>
+      <p v-if="notificationLoading && !notificationsLoaded" class="empty">正在加载通知…</p>
+      <p v-else-if="!notifications.length" class="empty">暂无系统通知。</p>
+      <ul v-else class="notification-list"><li v-for="entry in notifications" :key="entry.id" class="notification-row" :class="{ unread: !entry.isRead }"><div class="notification-main"><span v-if="!entry.isRead" class="unread-dot" aria-label="未读"></span><div><h3>{{ entry.title }}</h3><p>{{ entry.content }}</p><time :datetime="entry.createdAt">{{ notificationTime(entry.createdAt) }}</time></div></div><div class="notification-actions"><button v-if="!entry.isRead" type="button" class="m01-button" :disabled="notificationBusy" @click="markNotificationRead(entry)">标记已读</button><RouterLink v-if="notificationItemRoute(entry)" class="m01-button" :to="notificationItemRoute(entry)">查看商品</RouterLink></div></li></ul>
+      <button v-if="notificationBefore" type="button" class="m01-button more-notifications" :disabled="notificationLoading" @click="loadNotifications(true)">加载更多</button>
+    </section>
+    <template v-else>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div v-if="route.query.itemId && !current" class="consult"><p>即将咨询商品 #{{ route.query.itemId }}。商品信息由商品服务核验。</p><button class="m01-button primary" :disabled="loading" @click="startConsultation">确认咨询卖家</button></div>
     <section class="messenger" aria-label="站内消息">
@@ -196,10 +250,12 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
       </div>
       <div v-else class="choose"><h2>{{ switching ? '正在加载聊天记录' : '选择一个会话' }}</h2><p>与买家或卖家在站内安心沟通。</p></div>
     </section>
+    </template>
   </main>
 </template>
 
 <style scoped>
+.message-tabs{display:flex;gap:12px;margin:0 0 18px;border-bottom:1px solid #e2e8f0}.message-tabs button{box-sizing:border-box;border:0;border-bottom:2px solid transparent;background:transparent;color:#475569;font-family:inherit;font-size:13px;font-weight:400;line-height:20px;padding:8px 12px;cursor:pointer}.message-tabs button:hover{color:#4338ca;background:#eef2ff}.message-tabs button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}.message-tabs button.active{color:#4338ca;border-bottom-color:#6366f1;font-weight:400}.tab-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:12px;background:#e11d48;color:#fff;font-size:11px;line-height:18px}.notification-panel{min-height:360px;padding:22px 24px;border:1px solid #e2e8f0;border-radius:20px;background:#fff}.notification-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.notification-heading h2{margin:0}.notification-list{list-style:none;padding:0;margin:14px 0}.notification-row{display:flex;justify-content:space-between;gap:16px;border-top:1px solid #edf0f5;padding:16px 0}.notification-row.unread{background:#f8faff}.notification-main{display:flex;gap:10px;min-width:0}.notification-main h3{font-size:14px;font-weight:600;margin:0 0 6px}.notification-main p{font-size:13px;line-height:20px;color:#475569;margin:0 0 7px;overflow-wrap:anywhere}.notification-main time{font-size:12px;color:#94a3b8}.unread-dot{flex:none;width:7px;height:7px;margin-top:7px;border-radius:50%;background:#6366f1}.notification-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.notification-actions .m01-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:6px 12px;text-decoration:none;font-size:13px;font-weight:400;white-space:nowrap}.notification-actions .m01-button:hover{color:#4338ca}.notification-actions .m01-button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}.more-notifications{margin-top:8px}
 .product-link { flex:1; min-width:0; border:0; background:transparent; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; }
 .product-meta { display:block; font-size:12px; color:#64748b; margin-top:5px; }
 .messages-page { width: min(1120px,100%); margin: 32px auto; padding: 0 24px; }
