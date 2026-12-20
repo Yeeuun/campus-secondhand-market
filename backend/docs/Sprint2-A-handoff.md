@@ -1,6 +1,15 @@
 # Sprint 2 A 模块交付说明
 
-当前需求基线为 SRS V2.5。PO 已确认 M09、M10、M13 无实质性需求变化，沿用已有实现及验收证据。范围为 M13 拉黑、M05 消息风控及 M10 审核接入。M10 模型与审核队列归 E，订单和推荐撮合的后续联动由各负责人验证。下文 V2.4 编号保留为历史测试证据。
+当前 A 侧增量需求基线为 SRS V2.6；原 M13 拉黑、M05 消息风控及 M10 审核接入沿用已验收成果。V2.6 本轮新增 FR-P2-11-02、AC-11-2、BR-P2-11-03、BR-P2-11-04 的独立个人系统通知。M10 模型与审核队列归 E，订阅匹配归 B，订单和推荐撮合的后续联动由各负责人验证。下文 V2.4 编号保留为历史测试证据。
+
+## V2.6 独立个人系统通知
+
+- 数据库草案：`database/migrations/drafts/M11__user_notification_number_pending.sql`。`user_notification` 与 `conversation`、`message` 分离，`UNIQUE(user_id,type,ref_id)` 实现跨实例去重；正式迁移编号待团队协调。
+- B 已确认内部接口 `com.campusmarket.m11notification.NotificationService.notifySubscriptionMatches(long sellerId,long itemId,String itemTitle,List<Long> recipientIds): int`。原单条接口继续兼容。类型固定为 `subscription_match`，源事务回滚会同步回滚通知。B 负责订阅表、管理、事务外语义扩展及发布触发，A 写入前复核账号及双向拉黑。
+- REST：`GET /api/v1/notifications`、`PUT /api/v1/notifications/{id}/read`、`PUT /api/v1/notifications/read-all`。沿用 Session、CSRF、ApiResponse；读写仅按当前登录用户，越权单条已读返回 404。
+- 前端消息中心新增“交易消息”“系统通知”入口，独立通知列表提供未读、分页和已读操作。`refType=item` 时仅链接现有 `/items/{id}`，售出、下架和不可见商品继续由 M02 详情权限处理，不自动创建 M05 会话。
+- 事务风险：当前 `ItemService.publish` 先锁卖家用户行。若 B 在发布之后逐个调用 A 接口，较小 ID 收件人的后续加锁可能逆序。B 需在同一事务中于发布前确定收件人并将卖家和全部收件人按 ID 升序批量预锁，或与 A 协调其他事务编排。细节见 `docs/M11-personal-notification-collaboration.md`。
+- H2：M11 4/4，M13 6/6，M01/M05 定向 76/76；前端 39/39，生产构建通过。真实 MySQL 测试库已备份并部署草案；真实 Session/CSRF HTTP 专项 Surefire 1/1 通过。浏览器入口、已读及下架跳转通过，浏览器分页及有会话时的视觉复验待补。截图和数据库证据见 `docs/M11-V2.6-mysql-acceptance.md`。B 的真实订阅匹配仍待验收。
 
 ## 接口与行为
 
