@@ -8,6 +8,7 @@ const navItems = [
   { id: 'products', label: '商品审核', icon: '▧' },
   { id: 'reports', label: '举报处置', icon: '⚑' },
   ...(adminApi.listAiAudits ? [{ id: 'ai-audits', label: 'AI 审核队列', icon: '◇' }] : []),
+  ...(adminApi.moderateContent ? [{ id: 'content-governance', label: '内容治理', icon: '⚐' }] : []),
   { id: 'categories', label: '分类管理', icon: '▦' },
   { id: 'users', label: '用户治理', icon: '♙' },
   { id: 'logs', label: '审计日志', icon: '≡' },
@@ -40,6 +41,7 @@ const loginUrl = import.meta.env.VITE_ADMIN_LOGIN_URL || (import.meta.env.DEV
   ? new URL('/login', `${window.location.protocol}//${window.location.hostname}:5173`).href
   : '/login')
 const filters = reactive({ products: 'all', reports: 'all', users: '', logs: '' })
+const moderation = reactive({ kind: 'review', id: '', reason: '', target: null, loading: false })
 const dialog = reactive({ open: false, kind: '', row: null })
 const form = reactive({ name: '', parentId: null, sort: 10, enabled: true, decision: '', action: '', reason: '' })
 
@@ -58,7 +60,7 @@ function statusLabel(status) {
   return ({ pending: '待处理', upheld: '已成立', rejected: '已驳回', active: '正常', banned: '已封禁', muted: '已禁言', on_sale: '在售', sold: '已售', off_shelf: '已下架', approved: '已通过', rejectedAudit: '已驳回', pendingAudit: '待审核' })[status] || status
 }
 function actionLabel(action) {
-  return ({ CATEGORY_CREATED: '新增分类', CATEGORY_UPDATED: '修改分类', CATEGORY_ENABLED: '启用分类', CATEGORY_DISABLED: '停用分类', ORDER_CANCELLED: '管理员取消订单', USER_BANNED: '封禁用户', USER_BAN_SUPPLEMENTED: '补充封禁处置', USER_UNBANNED: '解除封禁' })[action] || action
+  return ({ REVIEW_HIDDEN: '隐藏违规评价', WANTED_POST_FORCE_CLOSED: '强制关闭求购', CATEGORY_CREATED: '新增分类', CATEGORY_UPDATED: '修改分类', CATEGORY_ENABLED: '启用分类', CATEGORY_DISABLED: '停用分类', ORDER_CANCELLED: '管理员取消订单', USER_BANNED: '封禁用户', USER_BAN_SUPPLEMENTED: '补充封禁处置', USER_UNBANNED: '解除封禁' })[action] || action
 }
 function openDialog(kind, row = null, decision = '') {
   dialog.open = true
@@ -119,6 +121,30 @@ watch([page, access], ([currentPage, currentAccess], _, onCleanup) => {
   }, 3000)
   onCleanup(() => window.clearInterval(timer))
 })
+async function lookupModerationTarget() {
+  moderation.target = null
+  moderation.reason = ''
+  const id = moderation.id.trim()
+  if (!/^[1-9][0-9]{0,18}$/.test(id)) return notify('请输入有效的记录 ID。')
+  const kind = moderation.kind
+  moderation.loading = true
+  try {
+    const target = await adminApi.lookupModerationTarget(kind, id)
+    if (moderation.kind === kind && moderation.id.trim() === id) moderation.target = target
+  } catch (error) { handleError(error) }
+  finally { moderation.loading = false }
+}
+async function submitModeration() {
+  if (!moderation.target || !moderation.reason.trim()) return
+  const kind = moderation.kind
+  const id = moderation.id.trim()
+  let result
+  if (await run(async () => { result = await adminApi.moderateContent(kind, id, moderation.reason.trim()) })) {
+    moderation.target = null
+    moderation.reason = ''
+    notify(kind === 'review' ? `评价已隐藏，当前信誉分 ${result.score}。` : '求购帖已强制关闭。')
+  }
+}
 async function submitConversationReview() {
   const reason = conversationReview.reason.trim()
   if (!reason) return notify('请填写对话复核理由。')
@@ -346,6 +372,29 @@ onMounted(refresh)
               <button type="button" class="button button-quiet" @click="conversationReview.id = null">取消</button>
               <button class="button button-primary" :disabled="busy">提交复核</button>
             </div>
+          </form>
+        </section>
+
+        <section v-else-if="page === 'content-governance'" class="page-content">
+          <div class="page-intro"><div><h2>内容治理</h2><p>按记录 ID 核对内容，再填写处置理由。</p></div></div>
+          <form class="panel ai-review-form" @submit.prevent="lookupModerationTarget">
+            <label class="field-label">记录类型<select v-model="moderation.kind" :disabled="busy" @change="moderation.target = null">
+              <option value="review">评价</option><option value="wanted_post">求购帖</option>
+            </select></label>
+            <label class="field-label">记录 ID<input v-model="moderation.id" :disabled="busy" inputmode="numeric" required maxlength="19" @input="moderation.target = null" /></label>
+            <div class="ai-review-actions"><button class="button button-quiet" :disabled="moderation.loading || busy">查询记录</button></div>
+          </form>
+          <form v-if="moderation.target" class="panel ai-review-form" @submit.prevent="submitModeration">
+            <h3>{{ moderation.kind === 'review' ? '评价 #' : '求购帖 #' }}{{ moderation.id.trim() }}</h3>
+            <div class="decision-context" v-if="moderation.kind === 'review'">
+              <strong>关联订单 #{{ moderation.target.orderId }}</strong><p>{{ moderation.target.content || '无评价正文' }}</p>
+            </div>
+            <div v-else class="decision-context"><strong>{{ moderation.target.title }}</strong><p>{{ moderation.target.description }}</p></div>
+            <p v-if="moderation.target.status === 'off_shelf'" class="form-hint">该求购帖已被强制关闭。</p>
+            <template v-else>
+              <label class="field-label">处置理由<textarea v-model="moderation.reason" required maxlength="200" rows="3"></textarea></label>
+              <div class="ai-review-actions"><button class="button button-danger-light" :disabled="busy || !moderation.reason.trim()">{{ moderation.kind === 'review' ? '隐藏评价并重算信誉' : '确认强制关闭' }}</button></div>
+            </template>
           </form>
         </section>
 

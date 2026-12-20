@@ -21,6 +21,7 @@ class MessageRiskAuditIntegrationTest extends MessageAcceptance {
         String sql = Files.readString(Path.of("../database/migrations/V011__m10_ai_audit_record.sql"));
         jdbc.execute(sql.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ")
                 .replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", ""));
+        com.campusmarket.m10audit.AuditDeliveryTestSchema.apply(jdbc);
     }
     @Test void realIntakeProducesHighRiskNoticeAfterCommit() throws Exception {
         long id = conversation();

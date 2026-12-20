@@ -29,13 +29,30 @@ class AiAuditRepository {
     boolean store(AiAuditIntake.Target target, long targetId, String sourceKey,
                   LocalAuditModel.Result result, String failureSummary) {
         return jdbc.update("""
-                UPDATE ai_audit_record SET risk_level = ?, risk_points = ?, summary = ?, suggestion = ?, status = ?
+                UPDATE ai_audit_record SET risk_level = ?, risk_points = ?, summary = ?, suggestion = ?, status = ?, risk_delivery_due_at = ?
                 WHERE target_type = ? AND target_id = ? AND source_key = ? AND status = 'pending'
                 """,
                 result == null ? null : result.riskLevel(), result == null ? null : result.riskPoints(),
                 result == null ? failureSummary : result.summary(),
                 result == null ? "manual_review" : result.suggestion(), result == null ? "degraded" : "success",
+                target == AiAuditIntake.Target.conversation && result != null && "high".equals(result.riskLevel())
+                        ? LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")) : null,
                 target.name(), targetId, sourceKey) == 1;
+    }
+
+    record RiskDelivery(long id, long conversationId, String sourceKey) {}
+
+    List<RiskDelivery> dueRiskDeliveries(LocalDateTime now) {
+        return jdbc.query("""
+                SELECT id, target_id, source_key FROM ai_audit_record
+                WHERE risk_delivery_due_at <= ?
+                ORDER BY risk_delivery_due_at, id LIMIT 50
+                """, (rs, n) -> new RiskDelivery(rs.getLong("id"), rs.getLong("target_id"), rs.getString("source_key")), now);
+    }
+
+    void rescheduleRiskDelivery(long id, LocalDateTime notBefore) {
+        jdbc.update("UPDATE ai_audit_record SET risk_delivery_due_at = ? WHERE id = ? AND risk_delivery_due_at IS NOT NULL",
+                notBefore, id);
     }
 
     void recoverExpired(LocalDateTime cutoff) {

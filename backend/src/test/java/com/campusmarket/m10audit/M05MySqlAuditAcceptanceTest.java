@@ -58,7 +58,10 @@ class M05MySqlAuditAcceptanceTest {
                 intake.submit(AiAuditIntake.Target.conversation, conversation, key, clean, List.of());
             });
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            while (events.isEmpty() && System.nanoTime() < deadline) Thread.sleep(25);
+            while (events.isEmpty() && System.nanoTime() < deadline) {
+                intake.deliverConversationRisks();
+                Thread.sleep(25);
+            }
             assertThat(captured).hasSize(1);
             assertThat(captured.get(0)).doesNotContain("张三", "test@example.edu.cn", "13800138000", "secret123");
             assertThat(events).hasSize(1);

@@ -84,6 +84,17 @@ function categoryFromApi(row) {
 }
 
 export const httpAdminApi = {
+  async lookupModerationTarget(kind, id) {
+    const resource = kind === 'review' ? 'reviews' : 'wanted-posts'
+    return request('/admin/' + resource + '/' + encodeURIComponent(id))
+  },
+
+  async moderateContent(kind, id, reason) {
+    const path = kind === 'review' ? 'reviews/' + encodeURIComponent(id) + '/hide'
+      : 'wanted-posts/' + encodeURIComponent(id) + '/force-close'
+    return request('/admin/' + path, { method: 'PUT', body: { reason } })
+  },
+
   async listAiAudits() {
     return asRows(await request('/admin/ai-audits', { signal: AbortSignal.timeout(10_000) }), 'AI 审核')
   },

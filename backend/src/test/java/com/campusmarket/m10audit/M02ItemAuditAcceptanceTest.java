@@ -60,6 +60,7 @@ class M02ItemAuditAcceptanceTest {
         jdbc = new JdbcTemplate(dataSource);
         jdbc.execute(Files.readString(Path.of("../database/migrations/V011__m10_ai_audit_record.sql"))
                 .replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", ""));
+        AuditDeliveryTestSchema.apply(jdbc);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         AsyncAiAuditIntake intake = new AsyncAiAuditIntake(
                 new LocalAuditModel("success"), new AiAuditRepository(jdbc), mock(ApplicationEventPublisher.class));
