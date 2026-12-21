@@ -20,7 +20,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  * 不覆盖 com.campusmarket.common.GlobalExceptionHandler 对其他模块的默认行为。
  */
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
-@RestControllerAdvice(basePackages = {"com.campusmarket.m02item", "com.campusmarket.m03search"})
+@RestControllerAdvice(basePackages = {"com.campusmarket.m02item", "com.campusmarket.m03search", "com.campusmarket.m11wanted"})
 public class ModuleExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ModuleExceptionHandler.class);

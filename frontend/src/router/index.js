@@ -14,6 +14,7 @@ import MyItems from '../views/items/MyItems.vue'
 import Favorites from '../views/items/Favorites.vue'
 import ReviewView from '../views/ReviewView.vue'
 import ReportView from '../views/ReportView.vue'
+import WantedView from '../views/wanted/WantedView.vue'
 import { createAuthGuard } from './authGuard.js'
 
 export const router = createRouter({
@@ -26,6 +27,8 @@ export const router = createRouter({
     { path: '/items/:id(\\d+)', name: 'item-detail', component: ItemDetail, meta: { requiresAuth: true } },
     { path: '/my/items', name: 'my-items', component: MyItems, meta: { requiresAuth: true } },
     { path: '/my/favorites', name: 'favorites', component: Favorites, meta: { requiresAuth: true } },
+    { path: '/wanted', name: 'wanted', component: WantedView, meta: { requiresAuth: true } },
+    { path: '/my/wanted', name: 'my-wanted', component: WantedView, meta: { requiresAuth: true } },
     { path: '/me/credit', name: 'my-credit', component: CreditView, meta: { requiresAuth: true } },
     { path: '/me', name: 'me', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/me/blocks', name: 'blocks', component: BlocksView, meta: { requiresAuth: true } },

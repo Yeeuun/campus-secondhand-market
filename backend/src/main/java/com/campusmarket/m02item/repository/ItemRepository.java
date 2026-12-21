@@ -82,7 +82,7 @@ public class ItemRepository {
             PreparedStatement ps = connection.prepareStatement(
                     "INSERT INTO item (seller_id, category_id, title, price, `condition`, description,"
                             + " status, audit_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    Statement.RETURN_GENERATED_KEYS);
+                    new String[]{"id"});
             ps.setLong(1, sellerId);
             ps.setLong(2, categoryId);
             ps.setString(3, title);
