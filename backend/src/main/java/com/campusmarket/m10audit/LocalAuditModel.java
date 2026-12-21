@@ -1,12 +1,13 @@
 package com.campusmarket.m10audit;
 
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
-class LocalAuditModel {
-    record Result(String riskLevel, String riskPoints, String summary, String suggestion) {}
+@ConditionalOnProperty(name = "m10.model.provider", havingValue = "local", matchIfMissing = true)
+class LocalAuditModel implements AuditModel {
 
     private final String mode;
 
@@ -17,7 +18,7 @@ class LocalAuditModel {
         this.mode = mode;
     }
 
-    Result inspect(AiAuditIntake.Target target, String text, List<String> images) throws InterruptedException {
+    @Override public Result inspect(AiAuditIntake.Target target, String text, List<String> images) throws InterruptedException {
         if ("failure".equals(mode)) throw new IllegalStateException("模拟模型调用失败");
         if ("timeout".equals(mode)) Thread.sleep(10_000);
         return switch (target) {

@@ -3,8 +3,9 @@ package com.campusmarket.common.ai;
 import java.util.List;
 
 /** Content is supplied by the caller after authorization and privacy filtering. */
-public record AiRequest(List<Message> messages) {
+public record AiRequest(List<Message> messages, boolean jsonOutput) {
     public AiRequest { messages = messages == null ? List.of() : List.copyOf(messages); }
+    public AiRequest(List<Message> messages) { this(messages, false); }
     @Override public String toString() { return "AiRequest[redacted]"; }
 
     public enum Role { SYSTEM, USER, ASSISTANT }
