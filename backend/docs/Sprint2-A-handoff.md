@@ -63,7 +63,7 @@ V2.4 的 BR-P2-10-03、BR-P2-10-04 确认 5 条上下文、60 秒 3 次和 300 �
 | BR-P2-10-01、02 | 审核只作辅助，失败或 8 秒超时降级。既有真实 HTTP/MySQL 模拟失败与超时测试通过 |
 | FR-P2-13-01 ~ 03 | 拉黑、解除、双向限制及历史保留，沿用 M13 69/69 和人工 UI 验收；B/C 联动仍由对应负责人验证 |
 
-本地使用 LocalAuditModel 完成接口、成功及降级联调。外部大模型的语义识别效果尚未验收。
+本阶段使用 LocalAuditModel 完成接口、成功及降级联调。后续真实 DeepSeek 文本语义验收结果见文末“M10 真实模型交付”。
 
 ## 部署顺序
 
@@ -104,3 +104,7 @@ Excel 表按现存 HTTP 结果、Surefire 报告及历史验收汇总整理。�
 ## A/E 联调
 
 详见 [A/E 联调报告](../../docs/Sprint2-AE-integration.md)。已合并 E 的 d76959e，独立测试库备份后部署 V013。合并后后端定向 71/71、真实 MySQL HTTP 3/3、前端 55/55 和生产构建通过。M10 使用 LocalAuditModel 验证失败补发，M14 的真实 DeepSeek 验收单独记录。
+
+## M10 真实模型交付
+
+详见 [M10 DeepSeek 接入与验收](../../docs/M10-DeepSeek-integration.md)。默认保留 LocalAuditModel，服务端启用 `m10-deepseek` Profile 并设置 `M10_DEEPSEEK_API_KEY` 后，M10 使用共享网关的独立路由。2026-12-21 在独立 MySQL 测试库完成真实 HTTP 专项 1/1，通过两次真实模型请求验证高风险提示和正常语境。超时降级使用模拟网关验证，图片语义识别尚未进行真实模型验收。M10 密钥仅由服务端环境变量注入。
