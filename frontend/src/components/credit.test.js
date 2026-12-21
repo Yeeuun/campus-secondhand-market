@@ -1,5 +1,12 @@
-import { mount, flushPromises } from '@vue/test-utils'
-import { test, expect, vi } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { test, expect, vi, afterEach } from 'vitest'
+import { notifyCreditChanged, subscribeCreditChanged } from '../utils/creditRefresh.js'
+import { dClient } from '../api/d.js'
+import { creditClient } from '../api/credit.js'
+import { http } from '../api/m01/http.js'
+vi.mock('../api/m01/http.js', () => ({ http: { post: vi.fn(), put: vi.fn() } }))
+enableAutoUnmount(afterEach)
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.clearAllMocks() })
 import CreditBadge from './CreditBadge.vue'
 import CreditPanel from './CreditPanel.vue'
 import AdminReviewHide from './AdminReviewHide.vue'
@@ -73,4 +80,44 @@ test('credit client uses session and CSRF for hide, with no client-supplied pena
   expect(fetcher).toHaveBeenLastCalledWith('/api/v1/admin/reviews/8/hide', expect.objectContaining({ method: 'PUT', credentials: 'same-origin', headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'token' }), body: JSON.stringify({ reason: '广告' }) }))
   await client.creditLogs({ page: 1, pageSize: 10 })
   expect(fetcher.mock.calls.at(-1)[0]).toBe('/api/v1/users/me/credit-logs?page=1&pageSize=10')
+})
+
+test('successful review and hide writes refresh the affected mounted badge; failed writes do not notify', async () => {
+  const client = { credit: vi.fn().mockResolvedValueOnce({ score: 100 }).mockResolvedValueOnce({ score: 95 }).mockResolvedValue({ score: 100 }) }
+  const wrapper = mount(CreditBadge, { props: { client, userId: 2 } }); await flushPromises()
+  http.post.mockResolvedValueOnce({ data: { data: { toUserId: 2 } } })
+  await dClient.submitReview({ orderId: 10, level: 'bad' }); await flushPromises()
+  expect(wrapper.text()).toContain('95')
+  http.put.mockResolvedValueOnce({ data: { data: { userId: 2, score: 100 } } })
+  await creditClient.hideReview(1, '广告'); await flushPromises()
+  expect(wrapper.text()).toContain('100')
+  const listener = vi.fn(), unsubscribe = subscribeCreditChanged(listener)
+  http.post.mockRejectedValueOnce(new Error('提交失败'))
+  await expect(dClient.submitReview({})).rejects.toThrow('提交失败')
+  expect(listener).not.toHaveBeenCalled(); unsubscribe()
+})
+
+test('targeted credit changes refresh both summary and own logs, and ignore other users', async () => {
+  const client = { credit: vi.fn().mockResolvedValue({ score: 100 }), creditLogs: vi.fn().mockResolvedValue({ items: [], total: 0 }) }
+  mount(CreditPanel, { props: { client, userId: 2 } }); await flushPromises()
+  notifyCreditChanged(3); await flushPromises()
+  expect(client.credit).toHaveBeenCalledTimes(1); expect(client.creditLogs).toHaveBeenCalledTimes(1)
+  notifyCreditChanged(2); await flushPromises()
+  expect(client.credit).toHaveBeenCalledTimes(2); expect(client.creditLogs).toHaveBeenCalledTimes(2)
+})
+
+test('visible polling and returning to page refresh; unmount clears timer and listeners', async () => {
+  vi.useFakeTimers()
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  const client = { credit: vi.fn().mockResolvedValue({ score: 100 }) }
+  const wrapper = mount(CreditBadge, { props: { client, userId: 2 } }); await flushPromises()
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(client.credit).toHaveBeenCalledTimes(2)
+  visibility.mockReturnValue('hidden'); await vi.advanceTimersByTimeAsync(30000)
+  expect(client.credit).toHaveBeenCalledTimes(2)
+  visibility.mockReturnValue('visible'); window.dispatchEvent(new Event('focus')); await flushPromises()
+  expect(client.credit).toHaveBeenCalledTimes(3)
+  wrapper.unmount(); notifyCreditChanged(2); window.dispatchEvent(new Event('focus'))
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(client.credit).toHaveBeenCalledTimes(3); expect(vi.getTimerCount()).toBe(0)
 })

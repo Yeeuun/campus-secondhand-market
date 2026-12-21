@@ -7,6 +7,10 @@ const reportActionMap = {
   '取消违规订单': 'cancel_order',
 }
 
+function responseError(response, message) {
+  return Object.assign(new Error(message), { status: response.status })
+}
+
 async function getCsrfToken() {
   if (csrfToken) return csrfToken
   if (!csrfPromise) {
@@ -18,7 +22,7 @@ async function getCsrfToken() {
       const payload = await response.json().catch(() => null)
       const token = payload?.data?.token
       if (!response.ok || typeof token !== 'string' || token.length === 0) {
-        throw new Error(payload?.message || '无法获取 CSRF 令牌，请刷新页面后重试。')
+        throw responseError(response, payload?.message || '无法获取 CSRF 令牌，请刷新页面后重试。')
       }
       csrfToken = token
       return token
@@ -44,6 +48,7 @@ async function request(path, options = {}) {
     credentials: 'include',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: options.signal,
   })
 
   const text = await response.text()
@@ -51,12 +56,12 @@ async function request(path, options = {}) {
   try {
     payload = text ? JSON.parse(text) : null
   } catch {
-    throw new Error('服务器返回的内容不是有效 JSON。')
+    throw responseError(response, '服务器返回的内容不是有效 JSON。')
   }
 
   if (!response.ok || (payload && payload.code && payload.code !== 'OK')) {
     if (payload?.code === 'CSRF_INVALID' || payload?.code === 'SESSION_EXPIRED') csrfToken = null
-    throw new Error((payload && payload.message) || ('请求失败（HTTP ' + response.status + '）'))
+    throw Object.assign(responseError(response, payload?.message || ('请求失败（HTTP ' + response.status + '）')), { code: payload?.code })
   }
   return payload && Object.prototype.hasOwnProperty.call(payload, 'data')
     ? payload.data
@@ -79,6 +84,28 @@ function categoryFromApi(row) {
 }
 
 export const httpAdminApi = {
+  async lookupModerationTarget(kind, id) {
+    const resource = kind === 'review' ? 'reviews' : 'wanted-posts'
+    return request('/admin/' + resource + '/' + encodeURIComponent(id))
+  },
+
+  async moderateContent(kind, id, reason) {
+    const path = kind === 'review' ? 'reviews/' + encodeURIComponent(id) + '/hide'
+      : 'wanted-posts/' + encodeURIComponent(id) + '/force-close'
+    return request('/admin/' + path, { method: 'PUT', body: { reason } })
+  },
+
+  async listAiAudits() {
+    return asRows(await request('/admin/ai-audits', { signal: AbortSignal.timeout(10_000) }), 'AI 审核')
+  },
+
+  async reviewConversationAudit(id, decision, reason) {
+    return request('/admin/ai-audits/' + encodeURIComponent(id) + '/review', {
+      method: 'POST',
+      body: { decision, reason },
+    })
+  },
+
   async getCurrentIdentity() {
     return request('/users/me')
   },
@@ -175,9 +202,9 @@ export const httpAdminApi = {
     })
   },
 
-  async listAuditLogs({ page = 1, size = 100 } = {}) {
+  async listAuditLogs({ page = 1, size = 20 } = {}) {
     const query = new URLSearchParams({ page: String(page), size: String(size) })
     const result = await request('/admin/audit-logs?' + query.toString())
-    return asRows(result, '审计日志')
+    return { ...result, items: asRows(result, '审计日志') }
   },
 }

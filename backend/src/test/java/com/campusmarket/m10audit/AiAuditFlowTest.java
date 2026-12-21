@@ -32,6 +32,7 @@ class AiAuditFlowTest {
         var jdbc = new JdbcTemplate(dataSource);
         String migration = Files.readString(Path.of("../database/migrations/V011__m10_ai_audit_record.sql"));
         jdbc.execute(migration.replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", ""));
+        AuditDeliveryTestSchema.apply(jdbc);
         records = new AiAuditRepository(jdbc);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         events = mock(ApplicationEventPublisher.class);
@@ -55,7 +56,8 @@ class AiAuditFlowTest {
             await(() -> records.list().size() >= 3 && records.list().stream()
                     .noneMatch(row -> "pending".equals(row.status())), 3);
             assertEquals(List.of(4L, 3L, 2L), records.list().stream().map(AiAuditRecord::targetId).toList());
-            verify(events, timeout(1000)).publishEvent(new AiAuditIntake.ConversationRiskDetected(4, "event1"));
+            service.deliverConversationRisks();
+            verify(events).publishEvent(new AiAuditIntake.ConversationRiskDetected(4, "event1"));
         } finally {
             service.stop();
         }
@@ -83,6 +85,30 @@ class AiAuditFlowTest {
         } finally {
             service.stop();
         }
+    }
+
+    @Test
+    void listenerFailureLeavesPersistedDeliveryForRetryAfterRestart() throws Exception {
+        var event = new AiAuditIntake.ConversationRiskDetected(4, "m05:4:20");
+        var service = new AsyncAiAuditIntake(new LocalAuditModel("success"), records, events);
+        doThrow(new IllegalStateException("listener unavailable")).when(events).publishEvent(event);
+        try {
+            service.submit(AiAuditIntake.Target.conversation, 4, event.sourceKey(), "", List.of());
+            await(() -> records.list().stream().anyMatch(row -> "success".equals(row.status())), 3);
+            service.deliverConversationRisks();
+            verify(events).publishEvent(event);
+        } finally { service.stop(); }
+        var pending = records.dueRiskDeliveries(java.time.LocalDateTime.of(9999, 1, 1, 0, 0));
+        assertEquals(1, pending.size());
+        records.rescheduleRiskDelivery(pending.get(0).id(), java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
+        var restarted = new AsyncAiAuditIntake(new LocalAuditModel("success"), records, events);
+        try {
+            doNothing().when(events).publishEvent(event);
+            restarted.deliverConversationRisks();
+            restarted.deliverConversationRisks();
+            verify(events, times(2)).publishEvent(event);
+            assertTrue(records.dueRiskDeliveries(java.time.LocalDateTime.of(9999, 1, 1, 0, 0)).isEmpty());
+        } finally { restarted.stop(); }
     }
 
     private static void await(BooleanSupplier condition, int seconds) throws InterruptedException {

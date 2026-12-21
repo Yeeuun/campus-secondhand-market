@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch, onUnmounted } from 'vue'
 import CreditBadge from './CreditBadge.vue'
+import { useCreditRefresh } from '../utils/useCreditRefresh.js'
 const props = defineProps({ client: { type: Object, required: true }, userId: { type: Number, required: true }, refreshKey: { type: Number, default: 0 } })
 const items = ref([]), total = ref(0), page = ref(1), loading = ref(false), error = ref('')
 const reasons = { review: '交易评价', auto_review: '超时默认好评', no_show: '恶意爽约处罚', violation: '违规举报处罚', hidden_recalculation: '隐藏恶意评价后重算' }
@@ -16,6 +17,7 @@ async function load() {
 }
 function turn(delta) { page.value += delta; load() }
 watch(() => [props.userId, props.refreshKey], () => { page.value = 1; load() }, { immediate: true })
+useCreditRefresh(() => props.userId, () => { page.value = 1; load() })
 onUnmounted(() => { generation++ })
 </script>
 

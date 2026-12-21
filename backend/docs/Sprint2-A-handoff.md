@@ -100,3 +100,7 @@ Excel 表按现存 HTTP 结果、Surefire 报告及历史验收汇总整理。�
 已合入 C 的 M14 和 M04 拉黑适配，保留 M05、M09、M11、M13 功能。详细证据见 [A/C 联调报告](../../docs/Sprint2-AC-integration.md) 与 [验收记录](../../docs/Sprint2-A-acceptance-cases.csv)。
 
 聊天头部使用 `CreditBadge compact`，个人信誉页和商品详情继续使用默认展示。前端 52/52、生产构建通过。正常信用、59 分警告、拉黑只读及 375px 窄屏均已完成浏览器与人工验收。后端沿用此前定向及真实 MySQL 证据。
+
+## A/E 联调
+
+详见 [A/E 联调报告](../../docs/Sprint2-AE-integration.md)。已合并 E 的 d76959e，独立测试库备份后部署 V013。合并后后端定向 71/71、真实 MySQL HTTP 3/3、前端 55/55 和生产构建通过。M10 使用 LocalAuditModel 验证失败补发，M14 的真实 DeepSeek 验收单独记录。

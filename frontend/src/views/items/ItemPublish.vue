@@ -72,6 +72,58 @@
         <ImageUploader v-model="form.imageUrls" :max="9" />
       </div>
 
+      <!-- M12 发布辅助：只生成建议，用户点击后才会写入表单 -->
+      <div class="b-assist">
+        <div class="b-assist-head">
+          <div>
+            <div class="b-assist-title">智能发布辅助</div>
+            <p class="b-assist-sub">
+              根据已填写的标题、描述和成色，生成成色术语、标题与描述建议；只提供参考，不会自动发布。
+            </p>
+          </div>
+          <button type="button" class="b-assist-trigger" :disabled="assisting" @click="requestAssist">
+            {{ assisting ? '生成中…' : '帮我生成建议' }}
+          </button>
+        </div>
+
+        <p v-if="assistError" class="b-error">{{ assistError }}</p>
+
+        <div v-if="assist" class="b-assist-result">
+          <p class="b-assist-source" :class="{ 'is-ai': assist.source === 'ai' }">{{ assistNotice }}</p>
+
+          <div v-if="assist.conditionTerm" class="b-assist-row">
+            <span class="b-assist-label">成色术语</span>
+            <div class="b-assist-value">
+              <span class="b-assist-term">{{ assist.conditionTerm }}</span>
+            </div>
+          </div>
+
+          <div v-if="assist.titleSuggestion" class="b-assist-row">
+            <span class="b-assist-label">标题建议</span>
+            <div class="b-assist-value">
+              <span>{{ assist.titleSuggestion }}</span>
+              <button type="button" class="b-assist-apply" @click="applyTitle">使用该标题</button>
+            </div>
+          </div>
+
+          <div v-if="assist.descriptionSuggestion" class="b-assist-row">
+            <span class="b-assist-label">描述建议</span>
+            <div class="b-assist-value">
+              <p class="b-assist-desc">{{ assist.descriptionSuggestion }}</p>
+              <button type="button" class="b-assist-apply" @click="applyDescription">使用该描述</button>
+            </div>
+          </div>
+
+          <ul v-if="assist.tips && assist.tips.length" class="b-assist-tips">
+            <li v-for="(tip, i) in assist.tips" :key="i">{{ tip }}</li>
+          </ul>
+
+          <div v-if="assist.titleSuggestion || assist.descriptionSuggestion" class="b-assist-actions">
+            <button type="button" class="b-assist-apply" @click="applyAll">全部应用到表单</button>
+          </div>
+        </div>
+      </div>
+
       <p v-if="error" class="b-error">{{ error }}</p>
 
       <div class="b-actions">
@@ -91,7 +143,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ImageUploader from '../../components/items/ImageUploader.vue'
 import BaseSelect from '../../components/items/BaseSelect.vue'
-import { getItem, publishItem, updateItem, listCategories } from '../../api/m02/index.js'
+import { getItem, publishItem, updateItem, listCategories, assistItemPublish } from '../../api/m02/index.js'
 import { CONDITION_OPTIONS } from '../../utils/items.js'
 
 const route = useRoute()
@@ -100,6 +152,18 @@ const isEdit = computed(() => Boolean(route.query.id))
 const categories = ref([])
 const submitting = ref(false)
 const error = ref('')
+
+/** M12 发布辅助状态：assist 为最近一次生成结果，用户点击应用前不会改动表单 */
+const assisting = ref(false)
+const assist = ref(null)
+const assistError = ref('')
+const assistNotice = computed(() => {
+  const result = assist.value
+  if (!result) return ''
+  if (result.source === 'ai') return '由 AI 生成，请核对后使用'
+  if (result.aiAvailable) return 'AI 暂不可用，已切换为本地规则建议'
+  return '未配置 AI 模型，以下为本地规则建议'
+})
 
 /** 下拉选项：首项为占位提示，配合校验阻止空提交 */
 const categoryOptions = computed(() => [
@@ -160,6 +224,40 @@ async function submit() {
   } finally {
     submitting.value = false
   }
+}
+
+/** 调用 M12 发布辅助：仅传当前已填内容，不提交商品 */
+async function requestAssist() {
+  assisting.value = true
+  assistError.value = ''
+  try {
+    const result = await assistItemPublish({
+      title: form.title.trim(),
+      description: form.description.trim(),
+      condition: form.condition,
+      categoryId: form.categoryId
+    })
+    assist.value = result || null
+  } catch (e) {
+    assistError.value = e.message || '生成建议失败，请稍后重试'
+  } finally {
+    assisting.value = false
+  }
+}
+
+function applyTitle() {
+  const value = (assist.value?.titleSuggestion || '').slice(0, 40)
+  if (value) form.title = value
+}
+
+function applyDescription() {
+  const value = (assist.value?.descriptionSuggestion || '').slice(0, 1000)
+  if (value) form.description = value
+}
+
+function applyAll() {
+  applyTitle()
+  applyDescription()
 }
 
 onMounted(async () => {
@@ -364,6 +462,143 @@ onMounted(async () => {
   line-height: 1.6;
 }
 
+/* M12 智能发布辅助 */
+.b-assist {
+  padding: 16px 18px;
+  background: #f8fafc;
+  border: 1px dashed #c7d2fe;
+  border-radius: 16px;
+}
+
+.b-assist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.b-assist-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.b-assist-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.6;
+}
+
+.b-assist-trigger {
+  flex-shrink: 0;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4f46e5;
+  background: #fff;
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.b-assist-trigger:hover:not(:disabled) {
+  background: #eef2ff;
+}
+
+.b-assist-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.b-assist-result {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.b-assist-source {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #92400e;
+}
+
+.b-assist-source.is-ai {
+  color: #4338ca;
+}
+
+.b-assist-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.b-assist-label {
+  flex-shrink: 0;
+  width: 64px;
+  padding-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.b-assist-value {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: #0f172a;
+  line-height: 1.6;
+}
+
+.b-assist-term {
+  padding: 1px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-radius: 999px;
+}
+
+.b-assist-desc {
+  flex: 1 1 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.b-assist-apply {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #4338ca;
+  background: #fff;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.b-assist-apply:hover {
+  background: #eef2ff;
+}
+
+.b-assist-tips {
+  padding-left: 18px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.8;
+}
+
+.b-assist-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
 @media (min-width: 640px) {
   .b-card {
     padding: 32px;
@@ -383,6 +618,7 @@ onMounted(async () => {
   }
   .b-group--title,
   .b-row3,
+  .b-assist,
   .b-error,
   .b-actions,
   .b-footnote {

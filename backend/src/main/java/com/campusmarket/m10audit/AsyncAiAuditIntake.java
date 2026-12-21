@@ -1,5 +1,6 @@
 package com.campusmarket.m10audit;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -8,6 +9,8 @@ import java.util.Objects;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -15,7 +18,6 @@ import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -27,6 +29,7 @@ class AsyncAiAuditIntake implements AiAuditIntake {
             new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64));
     private final ThreadPoolExecutor resultWriter =
             new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(128));
+    private final ScheduledExecutorService maintenance = Executors.newSingleThreadScheduledExecutor();
     private final LocalAuditModel model;
     private final AiAuditRepository records;
     private final ApplicationEventPublisher events;
@@ -87,10 +90,7 @@ class AsyncAiAuditIntake implements AiAuditIntake {
             write(target, id, () -> {
                 String failure = error instanceof TimeoutException
                         ? "模型调用超时，请人工复核。" : "模型调用失败，请人工复核。";
-                if (records.store(target, id, key, value, failure)
-                        && target == Target.conversation && value != null && "high".equals(value.riskLevel())) {
-                    events.publishEvent(new ConversationRiskDetected(id, key));
-                }
+                records.store(target, id, key, value, failure);
             });
         });
     }
@@ -109,7 +109,37 @@ class AsyncAiAuditIntake implements AiAuditIntake {
         }
     }
 
-    @Scheduled(fixedDelay = 30_000)
+    @PostConstruct
+    void startMaintenance() {
+        maintenance.scheduleWithFixedDelay(() -> maintain(this::deliverConversationRisks), 2, 2, TimeUnit.SECONDS);
+        maintenance.scheduleWithFixedDelay(() -> maintain(this::recoverExpired), 30, 30, TimeUnit.SECONDS);
+    }
+
+    private void maintain(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException failure) {
+            log.error("M10 maintenance attempt failed", failure);
+        }
+    }
+
+    void deliverConversationRisks() {
+        try {
+            for (var delivery : records.dueRiskDeliveries(LocalDateTime.now(ZoneId.of("Asia/Shanghai")))) {
+                try {
+                    events.publishEvent(new ConversationRiskDetected(delivery.conversationId(), delivery.sourceKey()));
+                    records.rescheduleRiskDelivery(delivery.id(), null);
+                } catch (RuntimeException failure) {
+                    log.error("M10 conversation risk delivery failed for audit #{}", delivery.id(), failure);
+                    records.rescheduleRiskDelivery(delivery.id(),
+                            LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusSeconds(15));
+                }
+            }
+        } catch (org.springframework.jdbc.BadSqlGrammarException missingMigration) {
+            log.debug("M10 risk delivery requires V013", missingMigration);
+        }
+    }
+
     void recoverExpired() {
         try {
             records.recoverExpired(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).minusSeconds(30));
@@ -120,6 +150,7 @@ class AsyncAiAuditIntake implements AiAuditIntake {
 
     @PreDestroy
     void stop() {
+        maintenance.shutdownNow();
         modelWorkers.shutdownNow();
         resultWriter.shutdown();
     }

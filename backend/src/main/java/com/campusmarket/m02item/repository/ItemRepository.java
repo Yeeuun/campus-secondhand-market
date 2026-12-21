@@ -176,6 +176,44 @@ public class ItemRepository {
         return cards.stream().collect(Collectors.toMap(ItemCardVO::id, Function.identity(), (a, b) -> a));
     }
 
+    /**
+     * M11 相关推荐候选：同分类在售商品，优先成色相同，其次按发布时间倒序。
+     * 带出卖家 ID 供服务层按 M13 拉黑关系过滤；自身与排除商品不在候选内。
+     */
+    public record RelatedCandidate(Long sellerId, ItemCardVO card) {
+    }
+
+    private static final String RELATED_SELECT = "SELECT it.seller_id, it.id, it.title, it.price, it.`condition`, it.status,"
+            + " it.created_at,"
+            + " (SELECT i.url FROM item_image i WHERE i.item_id = it.id"
+            + "   ORDER BY i.is_cover DESC, i.sort_no ASC, i.id ASC LIMIT 1) AS cover_url"
+            + " FROM item it";
+
+    private static final RowMapper<RelatedCandidate> RELATED_MAPPER = (ResultSet rs, int rowNum) -> new RelatedCandidate(
+            rs.getLong("seller_id"),
+            new ItemCardVO(
+                    rs.getLong("id"),
+                    rs.getString("title"),
+                    rs.getBigDecimal("price"),
+                    rs.getInt("condition"),
+                    rs.getString("cover_url"),
+                    rs.getString("status"),
+                    toLocalDateTime(rs.getTimestamp("created_at"))));
+
+    public List<RelatedCandidate> findRelatedCandidates(Long categoryId,
+                                                        Long excludeItemId,
+                                                        Integer condition,
+                                                        int limit) {
+        int preferredCondition = condition == null ? -1 : condition;
+        return jdbcTemplate.query(
+                RELATED_SELECT
+                        + " WHERE it.status = 'on_sale' AND it.category_id = ? AND it.id <> ?"
+                        + " ORDER BY CASE WHEN it.`condition` = ? THEN 0 ELSE 1 END, it.created_at DESC, it.id DESC"
+                        + " LIMIT ?",
+                RELATED_MAPPER,
+                categoryId, excludeItemId, preferredCondition, limit);
+    }
+
     public boolean existsById(Long id) {
         Long count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM item WHERE id = ?", Long.class, id);

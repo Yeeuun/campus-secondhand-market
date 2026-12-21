@@ -1,5 +1,8 @@
 package com.campusmarket.m08admin.controller;
 
+import com.campusmarket.m10audit.AiAuditAdminController;
+import com.campusmarket.m09credit.controller.CreditController;
+
 import com.campusmarket.common.ApiResponse;
 import com.campusmarket.integration.abcd.support.BusinessException;
 import com.campusmarket.m01auth.service.M01Exception;
@@ -17,7 +20,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = AdminDashboardController.class)
+@RestControllerAdvice(assignableTypes = {AdminDashboardController.class, AiAuditAdminController.class, AdminWantedPostController.class, AdminReviewLookupController.class, CreditController.class})
 public class AdminDashboardExceptionHandler {
     @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class,
             HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})

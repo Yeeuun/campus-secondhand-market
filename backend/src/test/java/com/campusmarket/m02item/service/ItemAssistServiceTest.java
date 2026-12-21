@@ -1,0 +1,175 @@
+package com.campusmarket.m02item.service;
+
+import com.campusmarket.common.ai.AiException;
+import com.campusmarket.common.ai.AiGateway;
+import com.campusmarket.common.ai.AiRequest;
+import com.campusmarket.common.ai.AiResponse;
+import com.campusmarket.m02item.dto.ItemAssistRequest;
+import com.campusmarket.m02item.dto.ItemAssistResponse;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** M12 发布辅助：无模型时本地规则兜底、模型可用时解析结果、失败或输出异常时回退。 */
+class ItemAssistServiceTest {
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<AiGateway> gatewayProvider(AiGateway gateway) {
+        ObjectProvider<AiGateway> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(gateway);
+        return provider;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<CategoryQueryPort> categoryProvider(CategoryQueryPort port) {
+        ObjectProvider<CategoryQueryPort> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(port);
+        return provider;
+    }
+
+    @Test
+    @DisplayName("未配置 AI 网关：走本地规则，带出成色术语并脱敏联系方式")
+    void localFallbackWithoutGateway() {
+        ItemAssistService service = new ItemAssistService(gatewayProvider(null), categoryProvider(null));
+
+        ItemAssistResponse response = service.assist(new ItemAssistRequest(
+                "高数下册教材", "九成新，加微信 zhangsan88 联系，电话 13800138000", 3, 1L));
+
+        assertEquals("local", response.source());
+        assertFalse(response.aiAvailable());
+        assertEquals("轻微使用痕迹", response.conditionTerm());
+        assertEquals("高数下册教材 轻微使用痕迹", response.titleSuggestion());
+        assertTrue(response.titleSuggestion().length() <= 40);
+        assertTrue(response.descriptionSuggestion().contains("【成色】轻微使用痕迹："));
+        assertTrue(response.descriptionSuggestion().contains("【交易方式】"));
+        assertFalse(response.descriptionSuggestion().contains("zhangsan88"));
+        assertFalse(response.descriptionSuggestion().contains("13800138000"));
+        assertTrue(response.descriptionSuggestion().length() <= 1000);
+        assertFalse(response.tips().isEmpty());
+        assertTrue(response.tips().size() <= 4);
+    }
+
+    @Test
+    @DisplayName("标题已包含成色词时不重复追加，空标题返回空建议并给出提示")
+    void localTitleRules() {
+        ItemAssistService service = new ItemAssistService(gatewayProvider(null), categoryProvider(null));
+
+        ItemAssistResponse withTerm = service.assist(new ItemAssistRequest("台灯 几乎全新", null, 2, null));
+        assertEquals("台灯 几乎全新", withTerm.titleSuggestion());
+        assertTrue(withTerm.descriptionSuggestion().contains("几乎全新"));
+
+        ItemAssistResponse blank = service.assist(new ItemAssistRequest("  ", null, null, null));
+        assertEquals("", blank.titleSuggestion());
+        assertEquals("", blank.conditionTerm());
+        assertTrue(blank.descriptionSuggestion().contains("【待补充"));
+        assertTrue(blank.tips().stream().anyMatch(t -> t.contains("先填写物品名称")));
+        assertTrue(blank.tips().stream().anyMatch(t -> t.contains("选择成色")));
+    }
+
+    @Test
+    @DisplayName("入参为空对象时也不报错")
+    void nullAndEmptyRequestSafe() {
+        ItemAssistService service = new ItemAssistService(gatewayProvider(null), categoryProvider(null));
+
+        ItemAssistResponse nullRequest = service.assist(null);
+        assertNotNull(nullRequest);
+        assertEquals("local", nullRequest.source());
+        assertEquals("", nullRequest.titleSuggestion());
+
+        ItemAssistResponse empty = service.assist(new ItemAssistRequest(null, null, null, null));
+        assertEquals("local", empty.source());
+        assertEquals("", empty.titleSuggestion());
+    }
+
+    @Test
+    @DisplayName("AI 网关可用：解析带围栏 JSON，发出的文本已脱敏且不超过长度限制")
+    void aiResponseParsedAndPromptRedacted() {
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
+        String fenced = "```json\n{\"titleSuggestion\":\"高数下册 同济第七版 轻微使用痕迹\","
+                + "\"descriptionSuggestion\":\"教材九成新，无缺页。\\n【瑕疵】无明显瑕疵\","
+                + "\"tips\":[\"可写上课本版本\",\"面交时当面验货\",\"别留联系方式\",\"第四条\",\"第五条\"]}\n```";
+        when(gateway.complete(eq("m12"), any(AiRequest.class))).thenReturn(new AiResponse("mock-model", fenced));
+        CategoryQueryPort categories = mock(CategoryQueryPort.class);
+        when(categories.findName(7L)).thenReturn("教材书籍");
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(categories));
+        ItemAssistResponse response = service.assist(new ItemAssistRequest(
+                "高数下册", "加微信 zhangsan88，电话 13800138000", 3, 7L));
+
+        assertEquals("ai", response.source());
+        assertTrue(response.aiAvailable());
+        assertEquals("轻微使用痕迹", response.conditionTerm());
+        assertEquals("高数下册 同济第七版 轻微使用痕迹", response.titleSuggestion());
+        assertTrue(response.descriptionSuggestion().contains("无缺页"));
+        assertEquals(4, response.tips().size());
+
+        ArgumentCaptor<AiRequest> captor = ArgumentCaptor.forClass(AiRequest.class);
+        verify(gateway).complete(eq("m12"), captor.capture());
+        String promptText = captor.getValue().messages().stream()
+                .flatMap(message -> message.parts().stream())
+                .map(part -> ((AiRequest.Text) part).value())
+                .reduce("", (a, b) -> a + "\n" + b);
+        assertFalse(promptText.contains("zhangsan88"));
+        assertFalse(promptText.contains("13800138000"));
+        assertTrue(promptText.contains("教材书籍"));
+    }
+
+    @Test
+    @DisplayName("网关配置可用但调用抛异常：回退本地规则，aiAvailable 仍为 true")
+    void aiFailureFallsBackToLocal() {
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
+        when(gateway.complete(eq("m12"), any(AiRequest.class)))
+                .thenThrow(new AiException(AiException.Code.TIMEOUT));
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null));
+        ItemAssistResponse response = service.assist(new ItemAssistRequest("台灯", "正常使用", 2, null));
+
+        assertEquals("local", response.source());
+        assertTrue(response.aiAvailable());
+        assertEquals("台灯 几乎全新", response.titleSuggestion());
+        assertTrue(response.descriptionSuggestion().contains("几乎全新"));
+    }
+
+    @Test
+    @DisplayName("网关返回非法输出或空字段：回退本地规则")
+    void aiInvalidOutputFallsBack() {
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
+        when(gateway.complete(eq("m12"), any(AiRequest.class)))
+                .thenReturn(new AiResponse("mock-model", "抱歉，我无法生成建议"))
+                .thenReturn(new AiResponse("mock-model", "{\"titleSuggestion\":\"\",\"descriptionSuggestion\":\"\"}"));
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null));
+
+        assertEquals("local", service.assist(new ItemAssistRequest("耳机", "", 1, null)).source());
+        assertEquals("local", service.assist(new ItemAssistRequest("耳机", "", 1, null)).source());
+    }
+
+    @Test
+    @DisplayName("网关未配置（UNCONFIGURED）：不调用模型，直接本地规则")
+    void unconfiguredGatewayNotCalled() {
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.UNCONFIGURED);
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null));
+        ItemAssistResponse response = service.assist(new ItemAssistRequest("耳机", null, 4, null));
+
+        assertEquals("local", response.source());
+        assertFalse(response.aiAvailable());
+        assertEquals("明显使用痕迹", response.conditionTerm());
+        verify(gateway, never()).complete(any(), any());
+    }
+}

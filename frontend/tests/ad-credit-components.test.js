@@ -5,10 +5,15 @@ import { parse, compileScript } from '@vue/compiler-sfc'
 import { createRenderer, h, nextTick, ref } from 'vue'
 
 // Mount the production SFC with Vue's renderer without requiring a DOM runtime.
-const source = await readFile(new URL('../src/components/CreditBadge.vue', import.meta.url), 'utf8')
+// D 的信用徽章会通过 useCreditRefresh 访问 window/document 事件，这里给一个最小桩，避免 node 环境报错。
+globalThis.window ??= { addEventListener() {}, removeEventListener() {}, setInterval: () => 1, clearInterval() {} }
+globalThis.document ??= { addEventListener() {}, removeEventListener() {}, visibilityState: 'visible' }
+const componentUrl = new URL('../src/components/CreditBadge.vue', import.meta.url)
+const source = await readFile(componentUrl, 'utf8')
 const { descriptor } = parse(source)
 const compiled = compileScript(descriptor, { id: 'ad-credit-test', inlineTemplate: true }).content
   .replace(/from (["'])vue\1/g, `from '${import.meta.resolve('vue')}'`)
+  .replace(/from (["'])(\.{1,2}\/[^"']+)\1/g, (_, _q, spec) => `from '${new URL(spec, componentUrl).href}'`)
 const { default: CreditBadge } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)
 
 function node(type, text = '') { return { type, text, props: {}, children: [], parent: null } }

@@ -33,7 +33,16 @@ public class CategoryRepository {
     }
 
     public Optional<Category> findById(long id) {
-        List<Category> rows = jdbcTemplate.query("SELECT " + SELECT_COLUMNS + " FROM category WHERE id = ?",
+        return findById(id, false);
+    }
+
+    public Optional<Category> findByIdForUpdate(long id) {
+        return findById(id, true);
+    }
+
+    private Optional<Category> findById(long id, boolean lock) {
+        List<Category> rows = jdbcTemplate.query("SELECT " + SELECT_COLUMNS + " FROM category WHERE id = ?"
+                        + (lock ? " FOR UPDATE" : ""),
                 (rs, rowNum) -> new Category(
                         rs.getLong("id"), rs.getObject("parent_id", Long.class), rs.getString("name"),
                         rs.getInt("level"), rs.getInt("sort_order"), rs.getBoolean("enabled"),
