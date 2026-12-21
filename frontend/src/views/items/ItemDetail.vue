@@ -72,6 +72,7 @@
             </button>
 
             <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
+            <button v-if="aiVisible" class="b-btn b-btn--consult" @click="aiOpen = true">AI 智能客服</button>
 
             <template v-if="item.status === 'on_sale'">
               <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
@@ -90,6 +91,9 @@
           <p v-if="actionError" class="b-error">{{ actionError }}</p>
         </div>
       </div>
+
+      <AiCustomerDialog v-model="aiOpen" :item-id="item.id" :usable="aiUsable"
+        :limited="aiKind === 'user-limited'" :retry-after-seconds="aiRemaining" @consult="aiOpen = false; consult()" @degraded="aiDegraded" />
 
       <!-- 评价区 -->
       <div v-if="!item.restricted" class="b-reviews">
@@ -145,10 +149,15 @@ import { useRoute, useRouter } from 'vue-router'
 import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility, listRelatedItems } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
+import AiCustomerDialog from '../../components/m14/AiCustomerDialog.vue'
+import { useAiAvailability } from '../../composables/useAiAvailability.js'
 
 const route = useRoute()
 const router = useRouter()
 const item = ref(null)
+const aiOpen = ref(false)
+const { canShow: aiVisible, canUse: aiUsable, kind: aiKind, remaining: aiRemaining, degraded: aiDegraded } =
+  useAiAvailability(() => ({ key: item.value && !item.value.restricted && item.value.status === 'on_sale' ? item.value.id : null }))
 const loading = ref(true)
 const error = ref('')
 const actionError = ref('')
@@ -189,13 +198,14 @@ const needConsult = computed(() => Boolean(
   item.value && item.value.status === 'on_sale' && eligibility.value && !eligibility.value.hasConversation
 ))
 
-async function loadEligibility() {
+async function loadEligibility(selected) {
   eligibility.value = null
   if (!item.value || item.value.restricted || item.value.status !== 'on_sale') return
   try {
-    eligibility.value = await getConversationEligibility(item.value.id)
+    const result = await getConversationEligibility(item.value.id)
+    if (selected === loadSeq) eligibility.value = result
   } catch (e) {
-    eligibility.value = null
+    if (selected === loadSeq) eligibility.value = null
   }
 }
 
@@ -217,6 +227,8 @@ async function load() {
   const seq = ++loadSeq
   loading.value = true
   error.value = ''
+  item.value = null
+  eligibility.value = null
   try {
     const data = await getItem(route.params.id)
     if (seq !== loadSeq) return
@@ -224,7 +236,7 @@ async function load() {
     imageIndex.value = 0
     related.value = []
     relatedImageFailed.value = {}
-    await loadEligibility()
+    await loadEligibility(seq)
     if (seq === loadSeq) loadRelated(data.id, seq)
   } catch (e) {
     if (seq === loadSeq) error.value = e.message
@@ -290,6 +302,7 @@ onMounted(async () => {
 /** 从“相关推荐”跳转到另一件商品时复用同一组件，需要按新 ID 重新加载 */
 watch(() => route.params.id, (id, previous) => {
   if (id && String(id) !== String(previous)) {
+    aiOpen.value = false
     load()
   }
 })

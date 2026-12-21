@@ -53,6 +53,14 @@ public class OrderExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> duplicatePending() {
         return response(HttpStatus.CONFLICT, "ORDER_DUPLICATE_PENDING", "该商品已有待确认申请");
     }
+    @ExceptionHandler(OrderApplicationService.OrderUserBlockedException.class)
+    public ResponseEntity<ApiResponse<Void>> blocked() {
+        return response(HttpStatus.CONFLICT, "USER_BLOCKED", "对方或您已设置屏蔽，无法下单或接单");
+    }
+    @ExceptionHandler(OrderApplicationService.OrderBlockUnavailableException.class)
+    public ResponseEntity<ApiResponse<Void>> blockUnavailable() {
+        return response(HttpStatus.SERVICE_UNAVAILABLE, "BLOCK_SERVICE_UNAVAILABLE", "拉黑状态服务暂不可用，请稍后重试");
+    }
 
     @ExceptionHandler(OrderApplicationService.ConversationRequiredException.class)
     public ResponseEntity<ApiResponse<Void>> conversationRequired() {

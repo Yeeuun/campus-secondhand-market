@@ -62,7 +62,7 @@ class AiGatewayTest {
     }
 
     private AiProperties.Model model(int timeout, int rate, int threshold, long cooldown) {
-        return new AiProperties.Model(endpoint, "test-model", "test-key", timeout, rate, threshold, cooldown, true);
+        return new AiProperties.Model(endpoint, "test-model", "test-key", timeout, rate, threshold, cooldown, true, false);
     }
     private DefaultAiGateway gateway(AiProperties.Model a, AiProperties.Model b) {
         return new DefaultAiGateway(new AiProperties(Map.of("m14", "a", "m10", "b", "alias", "a"),
@@ -94,11 +94,21 @@ class AiGatewayTest {
         assertEquals("data:image/png;base64,YWJj", parts.path(1).path("image_url").path("url").asText());
     }
 
+    @Test void thinkingDisabledIsOptIn() {
+        var normal = model(3000, 60, 3, 1000);
+        var nonThinking = new AiProperties.Model(endpoint, "test-model", "test-key", 3000, 60, 3, 1000, true, true);
+        var gateway = gateway(nonThinking, normal);
+        gateway.complete("m14", request());
+        assertEquals("disabled", received.get().path("thinking").path("type").asText());
+        gateway.complete("m10", request());
+        assertTrue(received.get().path("thinking").isMissingNode());
+    }
+
     @Test void unconfiguredAndInvalidInputsDoNotReachProvider() {
         var empty = new DefaultAiGateway(new AiProperties(null, null), json);
         assertEquals(AiGateway.Availability.UNCONFIGURED, empty.availability("m14"));
         error(UNCONFIGURED, () -> empty.complete("m14", request()));
-        var bad = new AiProperties.Model(endpoint, "model", "", 8000, 60, 3, 1000, true);
+        var bad = new AiProperties.Model(endpoint, "model", "", 8000, 60, 3, 1000, true, false);
         assertEquals(AiGateway.Availability.UNCONFIGURED, gateway(bad, bad).availability("m14"));
         var gateway = gateway(model(3000, 1, 1, 1000), model(3000, 1, 1, 1000));
         error(INVALID_REQUEST, () -> gateway.complete("m14", new AiRequest(List.of(
@@ -130,7 +140,7 @@ class AiGatewayTest {
         int port;
         try (var socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
         var offline = new AiProperties.Model("http://127.0.0.1:" + port + "/v1/chat/completions",
-                "offline", "test-key", 1000, 60, 1, 10000, true);
+                "offline", "test-key", 1000, 60, 1, 10000, true, false);
         var gateway = gateway(offline, model(3000, 60, 1, 10000));
         error(NETWORK, () -> gateway.complete("m14", request()));
         assertEquals(AiGateway.Availability.CIRCUIT_OPEN, gateway.availability("alias"));

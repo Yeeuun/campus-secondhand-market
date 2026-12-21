@@ -80,7 +80,7 @@ class M02OrderAdaptersTest {
         var conversations = mock(OrderConversationPort.class);
         when(identity.currentUserId()).thenReturn(2L);
         when(items.lockById(1)).thenReturn(new OrderItemPort.LockedItem(1, 3, "on_sale", "title", BigDecimal.ONE, null));
-        var service = new OrderApplicationService(identity, items, orders, mock(OrderLockingService.class), notices, conversations);
+        var service = new OrderApplicationService(identity, items, orders, mock(OrderLockingService.class), notices, conversations, org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         assertThrows(OrderApplicationService.OrderConflictException.class, () -> service.create(
                 new CreateOrderRequest(1L, LocalDateTime.now().plusDays(10), "library")));
         verifyNoInteractions(orders, notices, conversations);
@@ -114,7 +114,7 @@ class M02OrderAdaptersTest {
             var orders = mock(TradeOrderRepository.class);
             when(orders.cancel(eq(4L), any(), any(), anyString(), any())).thenReturn(true);
             var notices = mock(OrderNoticePort.class);
-            var service = new OrderApplicationService(identity, adapter, orders, locking, notices, mock(OrderConversationPort.class));
+            var service = new OrderApplicationService(identity, adapter, orders, locking, notices, mock(OrderConversationPort.class), org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
             assertEquals("cancelled", service.cancel(4).status());
             verify(b).restoreOnSaleIfSold(1L);
             verify(notices).sendOrderNotice(any());

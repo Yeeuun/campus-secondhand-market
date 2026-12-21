@@ -29,7 +29,7 @@ class OrderAcceptLockOrderTest {
         when(orders.findPendingIdsForItem(10)).thenReturn(List.of(5L));
         when(orders.findByIdForUpdate(5)).thenReturn(Optional.of(order(5,2,OrderStatus.PENDING_CONFIRM)));
         when(orders.acceptPending(eq(5L),any())).thenReturn(true);
-        var service=new OrderApplicationService(identity,items,orders,mock(OrderLockingService.class),notices,mock(OrderConversationPort.class));
+        var service=new OrderApplicationService(identity,items,orders,mock(OrderLockingService.class),notices,mock(OrderConversationPort.class), org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         assertEquals("pending_trade",service.accept(5).status());
         verify(notices).sendOrderNotices(argThat(cmds -> cmds.size()==1 && cmds.get(0).recipientId()==2));
     }
@@ -45,7 +45,7 @@ class OrderAcceptLockOrderTest {
         when(orders.findByIdForUpdate(5)).thenReturn(Optional.of(order(5,2,OrderStatus.PENDING_CONFIRM)));
         when(orders.acceptPending(eq(5L),any())).thenReturn(true);
         when(orders.cancel(eq(1L),eq(OrderStatus.PENDING_CONFIRM),any(),anyString(),any())).thenReturn(true);
-        var service=new OrderApplicationService(identity,items,orders,mock(OrderLockingService.class),notices,mock(OrderConversationPort.class));
+        var service=new OrderApplicationService(identity,items,orders,mock(OrderLockingService.class),notices,mock(OrderConversationPort.class), org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         assertEquals("pending_trade",service.accept(5).status());
         var calls=inOrder(items,orders,identity,notices);
         calls.verify(identity).currentUserId(); calls.verify(orders).findItemIdByOrderId(5);
@@ -84,7 +84,7 @@ class OrderAcceptLockOrderTest {
         when(items.lockById(10)).thenAnswer(i->{ jdbc.queryForObject("SELECT status FROM item WHERE id=10 FOR UPDATE",String.class); return new OrderItemPort.LockedItem(10,3,"on_sale","book",BigDecimal.ONE,"/cover"); });
         doAnswer(i->{jdbc.update("UPDATE item SET status='sold' WHERE id=10"); return null;}).when(items).markSold(10);
         var notices=mock(OrderNoticePort.class); when(notices.sendOrderNotices(anyList())).thenThrow(new IllegalStateException("batch failed"));
-        var service=new OrderApplicationService(identity,items,new TradeOrderRepository(jdbc),mock(OrderLockingService.class),notices,mock(OrderConversationPort.class));
+        var service=new OrderApplicationService(identity,items,new TradeOrderRepository(jdbc),mock(OrderLockingService.class),notices,mock(OrderConversationPort.class), org.mockito.Mockito.mock(com.campusmarket.m04order.service.OrderBlockPort.class));
         var tx=new org.springframework.transaction.support.TransactionTemplate(new org.springframework.jdbc.datasource.DataSourceTransactionManager(ds));
         tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
         assertThrows(IllegalStateException.class,()->tx.executeWithoutResult(s->service.accept(5)));

@@ -25,16 +25,18 @@ public class OrderApplicationService {
     private final OrderLockingService locking;
     private final OrderNoticePort notices;
     private final OrderConversationPort conversations;
+    private final OrderBlockPort blocks;
 
     public OrderApplicationService(OrderIdentityPort identity, OrderItemPort items,
                                    TradeOrderRepository orders, OrderLockingService locking,
-                                   OrderNoticePort notices, OrderConversationPort conversations) {
+                                   OrderNoticePort notices, OrderConversationPort conversations, OrderBlockPort blocks) {
         this.identity = identity;
         this.items = items;
         this.orders = orders;
         this.locking = locking;
         this.notices = notices;
         this.conversations = conversations;
+        this.blocks = blocks;
     }
 
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
@@ -65,6 +67,7 @@ public class OrderApplicationService {
             throw new DuplicatePendingException();
         }
         identity.lockAndRequireActiveAccounts(List.of(buyerId, item.sellerId()));
+        requireUnblocked(buyerId, item.sellerId());
         if (!conversations.hasConversation(item.itemId(), buyerId, item.sellerId())) {
             throw new ConversationRequiredException();
         }
@@ -121,6 +124,7 @@ public class OrderApplicationService {
         userIds.add(sellerId); userIds.add(target.getBuyerId());
         lockedOrders.forEach(order -> userIds.add(order.getBuyerId()));
         identity.lockAccountsAndRequireActive(userIds, List.of(sellerId, target.getBuyerId()));
+        requireUnblocked(target.getBuyerId(), sellerId);
         if (!orders.acceptPending(orderId, acceptedAt)) {
             throw new OrderConflictException("Order status changed");
         }
@@ -275,6 +279,11 @@ public class OrderApplicationService {
         return new OrderListResponse(summaries, total);
     }
 
+    private void requireUnblocked(long buyer, long seller) {
+        // M13 writers acquire the same account locks before changing user_block.
+        if (blocks.isEitherBlocked(buyer, seller)) throw new OrderUserBlockedException();
+    }
+
     private void lockParticipants(TradeOrder order, long actorId) {
         identity.lockAccountsAndRequireActive(List.of(order.getBuyerId(), order.getSellerId()), List.of(actorId));
     }
@@ -309,6 +318,8 @@ public class OrderApplicationService {
     }
 
     public static final class DuplicatePendingException extends RuntimeException {}
+    public static final class OrderUserBlockedException extends RuntimeException {}
+    public static final class OrderBlockUnavailableException extends RuntimeException {}
     public static final class ConversationRequiredException extends RuntimeException {}
     public static final class OrderItemNotFoundException extends RuntimeException {}
     public static final class OrderNotFoundException extends RuntimeException {}
