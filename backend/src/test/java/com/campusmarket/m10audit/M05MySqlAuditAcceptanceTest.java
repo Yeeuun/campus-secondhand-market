@@ -37,7 +37,7 @@ class M05MySqlAuditAcceptanceTest {
         var captured = new CopyOnWriteArrayList<String>();
         var events = new CopyOnWriteArrayList<Object>();
         var model = new LocalAuditModel("success") {
-            @Override Result inspect(AiAuditIntake.Target target, String text, List<String> images) throws InterruptedException {
+            @Override public Result inspect(AiAuditIntake.Target target, String text, List<String> images) throws InterruptedException {
                 captured.add(text);
                 return super.inspect(target, text, images);
             }

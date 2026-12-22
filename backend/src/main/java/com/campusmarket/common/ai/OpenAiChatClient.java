@@ -105,6 +105,7 @@ final class OpenAiChatClient {
         payload.put("model", model.model());
         payload.put("messages", messages);
         payload.put("stream", false);
+        if (request.jsonOutput()) payload.put("response_format", Map.of("type", "json_object"));
         if (model.thinkingDisabled()) payload.put("thinking", Map.of("type", "disabled"));
         try { return json.writeValueAsBytes(payload); }
         catch (IOException e) { throw new AiException(INVALID_REQUEST); }

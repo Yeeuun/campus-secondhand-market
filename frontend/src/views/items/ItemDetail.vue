@@ -174,7 +174,7 @@ const activeImage = computed(() => {
 const related = ref([])
 const relatedImageFailed = ref({})
 /** 防竞态：点击相关推荐切换商品时只采用最后一次请求的结果 */
-let loadSeq = 0
+let itemLoad = 0
 /** 图片兜底：主图或缩略图 404 时展示占位，不再留白 */
 const mainImageFailed = ref(false)
 const thumbFailed = ref({})
@@ -203,9 +203,9 @@ async function loadEligibility(selected) {
   if (!item.value || item.value.restricted || item.value.status !== 'on_sale') return
   try {
     const result = await getConversationEligibility(item.value.id)
-    if (selected === loadSeq) eligibility.value = result
+    if (selected === itemLoad) eligibility.value = result
   } catch (e) {
-    if (selected === loadSeq) eligibility.value = null
+    if (selected === itemLoad) eligibility.value = null
   }
 }
 
@@ -214,34 +214,34 @@ async function loadRelated(id, seq) {
   relatedImageFailed.value = {}
   try {
     const list = await listRelatedItems(id, 4)
-    if (seq === loadSeq && Array.isArray(list)) {
+    if (seq === itemLoad && Array.isArray(list)) {
       related.value = list
     }
   } catch (e) {
     // 相关推荐是附加信息，失败时静默隐藏，不影响详情与交易流程
-    if (seq === loadSeq) related.value = []
+    if (seq === itemLoad) related.value = []
   }
 }
 
 async function load() {
-  const seq = ++loadSeq
+const selected = ++itemLoad
   loading.value = true
   error.value = ''
   item.value = null
   eligibility.value = null
   try {
-    const data = await getItem(route.params.id)
-    if (seq !== loadSeq) return
-    item.value = data
+    const result = await getItem(route.params.id)
+    if (selected !== itemLoad) return
+    item.value = result
     imageIndex.value = 0
     related.value = []
     relatedImageFailed.value = {}
-    await loadEligibility(seq)
-    if (seq === loadSeq) loadRelated(data.id, seq)
+    await loadEligibility(selected)
+    if (selected === itemLoad) loadRelated(result.id, selected)
   } catch (e) {
-    if (seq === loadSeq) error.value = e.message
+    if (selected === itemLoad) error.value = e.message
   } finally {
-    if (seq === loadSeq) loading.value = false
+    if (selected === itemLoad) loading.value = false
   }
 }
 

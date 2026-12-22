@@ -27,7 +27,7 @@ class AiAuditRepository {
     }
 
     boolean store(AiAuditIntake.Target target, long targetId, String sourceKey,
-                  LocalAuditModel.Result result, String failureSummary) {
+                  AuditModel.Result result, String failureSummary) {
         return jdbc.update("""
                 UPDATE ai_audit_record SET risk_level = ?, risk_points = ?, summary = ?, suggestion = ?, status = ?, risk_delivery_due_at = ?
                 WHERE target_type = ? AND target_id = ? AND source_key = ? AND status = 'pending'

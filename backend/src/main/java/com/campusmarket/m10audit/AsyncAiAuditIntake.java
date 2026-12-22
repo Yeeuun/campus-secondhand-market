@@ -30,11 +30,11 @@ class AsyncAiAuditIntake implements AiAuditIntake {
     private final ThreadPoolExecutor resultWriter =
             new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(128));
     private final ScheduledExecutorService maintenance = Executors.newSingleThreadScheduledExecutor();
-    private final LocalAuditModel model;
+    private final AuditModel model;
     private final AiAuditRepository records;
     private final ApplicationEventPublisher events;
 
-    AsyncAiAuditIntake(LocalAuditModel model, AiAuditRepository records, ApplicationEventPublisher events) {
+    AsyncAiAuditIntake(AuditModel model, AiAuditRepository records, ApplicationEventPublisher events) {
         this.model = model;
         this.records = records;
         this.events = events;
@@ -65,7 +65,7 @@ class AsyncAiAuditIntake implements AiAuditIntake {
     }
 
     private void dispatch(Target target, long id, String key, String text, List<String> images) {
-        var result = new CompletableFuture<LocalAuditModel.Result>();
+        var result = new CompletableFuture<AuditModel.Result>();
         Future<?> task;
         try {
             task = modelWorkers.submit(() -> {

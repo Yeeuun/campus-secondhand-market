@@ -24,6 +24,8 @@ const threads = ref([]), current = ref(null), messages = ref([]), draft = ref(''
 const error = ref(''), loading = ref(true), sending = ref(false), switching = ref(false)
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
 const dismissedRisk = ref(false), orderOpen = ref(false)
+const thumbnailFailed = ref(false)
+watch(() => current.value?.itemThumbnailUrl, () => { thumbnailFailed.value = false })
 const aiOpen = ref(false)
 const { canShow: aiVisible, canUse: aiUsable, kind: aiKind, remaining: aiRemaining, state: aiState, degraded: aiDegraded } =
   useAiAvailability(() => ({ key: current.value?.id, conversationId: current.value?.id, revision: messages.value.at(-1)?.id }))
@@ -249,16 +251,15 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
       </aside>
       <div v-if="current" class="chat">
         <header>
-          <div class="chat-identity"><RouterLink v-if="current.peer" class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="40" /><h2>{{ current.peer.nickname }}</h2></RouterLink><button v-if="current.peer" class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" />{{ activelyBlocked ? '解除' : '拉黑' }}</button></div>
-          <h2 v-if="!current.peer">账号不可用</h2>
-          <CreditBadge v-if="current.peer" :client="creditClient" :user-id="Number(current.peer.id)" />
-          <div class="product"><button v-if="current.itemId > 0" type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button><button v-if="canOpenOrder(current)" class="m01-button" @click="orderOpen = true">确认下单</button></div>
+<div class="chat-identity"><div v-if="current.peer" class="peer-details"><RouterLink class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="36" /><h2>{{ current.peer.nickname }}</h2></RouterLink><CreditBadge compact :client="creditClient" :user-id="Number(current.peer.id)" /></div><h2 v-else>账号不可用</h2><button v-if="current.peer" class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" />{{ activelyBlocked ? '解除' : '拉黑' }}</button></div>
+          <div class="product"><button v-if="current.itemId > 0" type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="!thumbnailFailed && current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" @error="thumbnailFailed = true" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button></div>
           <CreateOrderDialog v-if="current.itemId > 0" v-model="orderOpen" :item-id="current.itemId" @created="refresh" @conflict="refresh" />
           <div class="ai-actions">
-            <button v-if="aiVisible" class="m01-button" @click="aiOpen = true">AI 智能客服</button>
+            <button v-if="aiVisible" class="chat-action" @click="aiOpen = true">AI 智能客服</button>
             <AiSummaryPanel :key="current.id" :conversation-id="current.id" :item-id="current.itemId"
               :item-title="current.itemTitle" :eligible="!!aiState?.summaryEligible" :available="aiVisible"
               :usable="aiUsable" @degraded="aiDegraded" />
+            <button v-if="canOpenOrder(current)" class="chat-action" @click="orderOpen = true">确认下单</button>
           </div>
           <AiCustomerDialog v-model="aiOpen" :item-id="current.itemId > 0 ? current.itemId : null"
             scene="CONVERSATION" :conversation-id="current.id" :can-consult="!current.readOnly"
@@ -278,10 +279,14 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 
 <style scoped>
 .message-tabs{display:flex;gap:12px;margin:0 0 18px;border-bottom:1px solid #e2e8f0}.message-tabs button{box-sizing:border-box;border:0;border-bottom:2px solid transparent;background:transparent;color:#475569;font-family:inherit;font-size:13px;font-weight:400;line-height:20px;padding:8px 12px;cursor:pointer}.message-tabs button:hover{color:#4338ca;background:#eef2ff}.message-tabs button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}.message-tabs button.active{color:#4338ca;border-bottom-color:#6366f1;font-weight:400}.tab-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:12px;background:#e11d48;color:#fff;font-size:11px;line-height:18px}.notification-panel{min-height:360px;padding:22px 24px;border:1px solid #e2e8f0;border-radius:20px;background:#fff}.notification-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.notification-heading h2{margin:0}.notification-list{list-style:none;padding:0;margin:14px 0}.notification-row{display:flex;justify-content:space-between;gap:16px;border-top:1px solid #edf0f5;padding:16px 0}.notification-row.unread{background:#f8faff}.notification-main{display:flex;gap:10px;min-width:0}.notification-main h3{font-size:14px;font-weight:600;margin:0 0 6px}.notification-main p{font-size:13px;line-height:20px;color:#475569;margin:0 0 7px;overflow-wrap:anywhere}.notification-main time{font-size:12px;color:#94a3b8}.unread-dot{flex:none;width:7px;height:7px;margin-top:7px;border-radius:50%;background:#6366f1}.notification-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.notification-actions .m01-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:6px 12px;text-decoration:none;font-size:13px;font-weight:400;white-space:nowrap}.notification-actions .m01-button:hover{color:#4338ca}.notification-actions .m01-button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}.more-notifications{margin-top:8px}
-.ai-actions { display:flex; align-items:center; flex-wrap:nowrap; gap:10px; margin-top:12px; }
+.ai-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .ai-actions:empty { display:none; }
-.product-link { flex:1; min-width:0; border:0; background:transparent; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; }
-.product-meta { display:block; font-size:12px; color:#64748b; margin-top:5px; }
+.chat-action, .ai-actions :deep(.summary-trigger) { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:5px 10px; border:1px solid #c7d2fe; border-radius:8px; background:#f5f3ff; color:#4338ca; font-family:inherit; font-size:13px; font-weight:500; line-height:20px; white-space:nowrap; cursor:pointer; }
+.chat-action:hover, .ai-actions :deep(.summary-trigger:hover:not(:disabled)) { background:#eae7ff; border-color:#a5a0f3; }
+.chat-action:focus-visible, .ai-actions :deep(.summary-trigger:focus-visible) { outline:2px solid #6366f1; outline-offset:2px; }
+.product-link { flex:1; min-width:0; border:0; padding:0; background:transparent; text-align:left; display:flex; align-items:center; gap:8px; cursor:pointer; }
+.product-link > span { min-width:0; }
+.product-meta { display:block; font-size:12px; color:#64748b; margin-top:2px; }
 .messages-page { width: min(1120px,100%); margin: 32px auto; padding: 0 24px; }
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 20px; }
 .page-heading p { color: #64748b; font-size: 12px; } h1 { font-size: 25px; margin: 6px 0; } h1 span { font-size: 12px; color: #4f46e5; } h2 { font-size: 16px; margin: 0 0 10px; }
@@ -289,13 +294,13 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
 .threads { padding: 20px 14px; background: #f8fafc; border-right: 1px solid #edf0f5; }
 .thread { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 8px; border: 1px solid transparent; background: transparent; padding: 15px; border-radius: 14px; color: #334155; margin: 8px 0; }
 .thread.selected { background: white; border-color: #c7d2fe; }.thread span { font-size: 12px; overflow-wrap: anywhere; }.thread small { color: #64748b; }.thread b { background: #e11d48; color: white; border-radius: 15px; padding: 2px 7px; font-size: 11px; }
-.chat { display: flex; flex-direction: column; min-width: 0; }.chat header { padding: 20px 24px; border-bottom: 1px solid #edf0f5; }.chat header p { font-size: 12px; color: #64748b; margin: 0; }
-.peer { display:flex; align-items:center; gap:12px; color:inherit; text-decoration:none; }.peer h2 { margin:0; }.product { display:flex; align-items:center; gap:12px; padding-top:15px; }.product img { width:48px; height:48px; object-fit:cover; border-radius:8px; }.product div { flex:1; min-width:0; }.product strong { font-size:13px; overflow-wrap:anywhere; }.product p { margin-top:5px!important; }.risk { background:#fffbeb; color:#92400e; border-radius:8px; padding:10px; font-size:12px; gap:8px; }.risk button { border:0; background:transparent; color:inherit; font-size:20px; }
-.chat-identity{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chat { display: flex; flex-direction: column; min-width: 0; }.chat header { padding: 12px 20px; border-bottom: 1px solid #edf0f5; }.chat header p { font-size: 12px; color: #64748b; margin: 0; }
+.peer { display:flex; align-items:center; gap:8px; min-width:0; color:inherit; text-decoration:none; grid-column:1; grid-row:1; }.peer h2 { margin:0; overflow-wrap:anywhere; }.peer-details { display:contents; }.peer-details :deep(.d-credit-compact) { grid-column:1 / -1; grid-row:2; margin-left:44px; }.product { display:flex; align-items:center; gap:8px; margin-top:9px; }.product img { flex:0 0 34px; width:34px; height:34px; object-fit:cover; border-radius:6px; }.product strong { font-size:13px; overflow-wrap:anywhere; }.risk { background:#fffbeb; color:#92400e; border-radius:8px; padding:10px; font-size:12px; gap:8px; }.risk button { border:0; background:transparent; color:inherit; font-size:20px; }
+.chat-identity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px}.chat-identity > .m13-action{grid-column:2;grid-row:1}
 .history { flex: 1; padding: 15px 24px; max-height: 440px; min-height: 240px; overflow-y: auto; }.composer { padding: 20px 24px; border-top: 1px solid #edf0f5; }.composer label { display: block; font-size: 12px; margin-bottom: 9px; color: #64748b; }.composer textarea { width: 100%; border: 1px solid #dce2ec; border-radius: 12px; padding: 12px; font: inherit; resize: vertical; }.composer > div { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }.composer small { color: #64748b; }.composer .over { color: #be123c; }
 .new-messages { align-self:center; border:1px solid #c7d2fe; border-radius:18px; background:#eef2ff; color:#4338ca; padding:7px 14px; font-size:12px; }
 .empty,.choose p { color: #64748b; font-size: 13px; line-height: 1.8; }.choose { display: grid; place-content: center; padding: 30px; text-align: center; }.error { background: #fff1f2; color: #9f1239; padding: 14px; border-radius: 12px; font-size: 14px; }.readonly,.consult { padding: 14px 24px; background: #fffbeb; color: #92400e; font-size: 13px; }.consult { margin-bottom: 16px; border-radius: 14px; }
 @media(max-width:700px) { .product-link { flex:1; min-width:0; border:0; background:transparent; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; }
 .product-meta { display:block; font-size:12px; color:#64748b; margin-top:5px; }
-.messages-page { padding: 0 12px; margin: 20px auto; }.messenger { grid-template-columns: 1fr; }.threads { max-height: 230px; overflow-y: auto; border-bottom: 1px solid #edf0f5; }.chat header,.composer,.history { padding: 16px; }.page-heading { align-items: flex-start; }h1 { font-size: 21px; } }
+.messages-page { padding: 0 12px; margin: 20px auto; }.messenger { grid-template-columns: 1fr; }.threads { max-height: 230px; overflow-y: auto; border-bottom: 1px solid #edf0f5; }.chat header { padding: 10px 12px; }.composer,.history { padding: 16px; }.page-heading { align-items: flex-start; }h1 { font-size: 21px; } }
 </style>
