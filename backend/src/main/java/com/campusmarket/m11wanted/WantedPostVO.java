@@ -9,6 +9,7 @@ public record WantedPostVO(
         Long buyerId,
         Long categoryId,
         String categoryName,
+        Integer conditionExpectation,
         String title,
         BigDecimal maxPrice,
         String description,

@@ -220,6 +220,89 @@ public class ItemRepository {
         return count != null && count > 0;
     }
 
+    /** 求购撮合 / 个性化推荐候选：在售商品按最新发布优先截断，封面取首图。 */
+    public List<MatchCandidate> findOnSaleMatchCandidates(int limit) {
+        return jdbcTemplate.query(
+                "SELECT it.id, it.seller_id, it.category_id, it.title, it.description, it.price,"
+                        + " it.`condition`, it.created_at,"
+                        + " (SELECT ii.url FROM item_image ii WHERE ii.item_id = it.id"
+                        + "   ORDER BY ii.is_cover DESC, ii.sort_no ASC, ii.id ASC LIMIT 1) AS cover_url"
+                        + " FROM item it WHERE it.status = 'on_sale'"
+                        + " ORDER BY it.created_at DESC, it.id DESC LIMIT ?",
+                (rs, rowNum) -> new MatchCandidate(
+                        rs.getLong("id"),
+                        rs.getLong("seller_id"),
+                        rs.getLong("category_id"),
+                        rs.getString("title"),
+                        rs.getString("description"),
+                        rs.getBigDecimal("price"),
+                        rs.getObject("condition") == null ? null : rs.getInt("condition"),
+                        toLocalDateTime(rs.getTimestamp("created_at")),
+                        rs.getString("cover_url")),
+                limit);
+    }
+
+    /** 按 ID 批量读取商品，供推荐服务分析近期浏览/收藏偏好；不存在的 ID 自动忽略。 */
+    public List<MatchCandidate> findMatchCandidatesByIds(java.util.Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Long> clean = ids.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (clean.isEmpty()) {
+            return List.of();
+        }
+        String marks = String.join(",", java.util.Collections.nCopies(clean.size(), "?"));
+        return jdbcTemplate.query(
+                "SELECT it.id, it.seller_id, it.category_id, it.title, it.description, it.price,"
+                        + " it.`condition`, it.created_at,"
+                        + " (SELECT ii.url FROM item_image ii WHERE ii.item_id = it.id"
+                        + "   ORDER BY ii.is_cover DESC, ii.sort_no ASC, ii.id ASC LIMIT 1) AS cover_url"
+                        + " FROM item it WHERE it.id IN (" + marks + ")",
+                (rs, rowNum) -> new MatchCandidate(
+                        rs.getLong("id"),
+                        rs.getLong("seller_id"),
+                        rs.getLong("category_id"),
+                        rs.getString("title"),
+                        rs.getString("description"),
+                        rs.getBigDecimal("price"),
+                        rs.getObject("condition") == null ? null : rs.getInt("condition"),
+                        toLocalDateTime(rs.getTimestamp("created_at")),
+                        rs.getString("cover_url")),
+                clean.toArray());
+    }
+
+    /** 同分类已售商品价格均值；condition 非空时先查同成色，供 M12 校内行情参考估价。 */
+    public PriceStats findSoldPriceStats(Long categoryId, Integer condition) {
+        if (categoryId == null) {
+            return new PriceStats(0L, null);
+        }
+        String sql = "SELECT COUNT(*) AS cnt, AVG(price) AS avg_price FROM item"
+                + " WHERE status = 'sold' AND category_id = ?"
+                + (condition == null ? "" : " AND `condition` = ?");
+        Object[] args = condition == null
+                ? new Object[]{categoryId}
+                : new Object[]{categoryId, condition};
+        return jdbcTemplate.queryForObject(sql, (rs, rowNum) -> {
+            long count = rs.getLong("cnt");
+            return new PriceStats(count, count > 0 ? rs.getBigDecimal("avg_price") : null);
+        }, args);
+    }
+
+    public record MatchCandidate(
+            Long id,
+            Long sellerId,
+            Long categoryId,
+            String title,
+            String description,
+            BigDecimal price,
+            Integer condition,
+            LocalDateTime createdAt,
+            String coverUrl) {
+    }
+
+    public record PriceStats(long count, BigDecimal averagePrice) {
+    }
+
     public List<Long> findOnSaleIdsBySeller(Long sellerId) {
         return jdbcTemplate.queryForList(
                 "SELECT id FROM item WHERE seller_id = ? AND status = 'on_sale' ORDER BY id ASC",

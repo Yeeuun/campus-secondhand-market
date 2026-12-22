@@ -29,3 +29,18 @@ export function closeWantedPost(id) {
 export function reopenWantedPost(id) {
   return http.put(`/wanted-posts/${id}/reopen`).then(r => r.data.data)
 }
+
+/** 求购详情 Top 5 在售商品本地撮合。 */
+export function getWantedMatches(id) {
+  return http.get(`/wanted-posts/${id}/matches`).then(r => r.data.data)
+}
+
+/** 卖家发布新商品时获取匹配的求购需求（本地分类 + 关键词评分）。 */
+export function getWantedRecommendations(params) {
+  return http.get('/wanted-posts/recommendations', { params }).then(r => r.data.data)
+}
+
+/** 我有闲置，联系买家：创建或复用与求购发布人的站内会话。 */
+export function contactWantedBuyer(id) {
+  return http.post(`/wanted-posts/${id}/contact`).then(r => r.data.data)
+}

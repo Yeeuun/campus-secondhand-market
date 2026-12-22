@@ -1,9 +1,11 @@
 package com.campusmarket.m11wanted;
 
 import com.campusmarket.common.ApiResponse;
+import com.campusmarket.m02item.dto.ItemCardVO;
 import com.campusmarket.m02item.support.CurrentUser;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -41,6 +44,33 @@ public class WantedPostController {
     @GetMapping("/mine")
     public ApiResponse<List<WantedPostVO>> mine(HttpSession session) {
         return ApiResponse.ok(wantedPostService.listMine(currentUser.requireUserId(session)));
+    }
+
+    /** 求购详情 Top 5 在售商品撮合（本地分类 + 关键词降级，不阻塞于外部模型）。 */
+    @GetMapping("/{id}/matches")
+    public ApiResponse<List<ItemCardVO>> matches(@PathVariable Long id, HttpSession session) {
+        Long viewerId = currentUser.requireUserId(session);
+        return ApiResponse.ok(wantedPostService.matches(id, viewerId));
+    }
+
+    /** 卖家发布新商品时推荐匹配求购需求（本地规则评分）。 */
+    @GetMapping("/recommendations")
+    public ApiResponse<List<WantedPostVO>> recommendations(
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String title,
+            @RequestParam(required = false) String description,
+            @RequestParam(required = false) BigDecimal price,
+            @RequestParam(required = false) Integer condition,
+            HttpSession session) {
+        Long sellerId = currentUser.requireUserId(session);
+        return ApiResponse.ok(wantedPostService.recommendForItem(
+                sellerId, categoryId, title, description, price, condition));
+    }
+
+    /** 我有闲置，联系买家：创建或复用与求购发布人的 M05 站内会话。 */
+    @PostMapping("/{id}/contact")
+    public ApiResponse<WantedContactVO> contact(@PathVariable Long id, HttpSession session) {
+        return ApiResponse.ok(wantedPostService.contactBuyer(currentUser.requireUserId(session), id));
     }
 
     /** 详情：保留状态字段，管理员下架后用户侧可显示「已下架」并隐藏重开入口。 */

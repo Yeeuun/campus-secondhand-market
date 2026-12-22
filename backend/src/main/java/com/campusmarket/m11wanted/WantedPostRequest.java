@@ -3,6 +3,8 @@ package com.campusmarket.m11wanted;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -27,5 +29,14 @@ public record WantedPostRequest(
 
         @NotBlank(message = "求购描述不能为空")
         @Size(max = 2000, message = "求购描述不得超过 2000 字")
-        String description) {
+        String description,
+
+        @Min(value = 1, message = "成色期望取值为 1~4")
+        @Max(value = 4, message = "成色期望取值为 1~4")
+        Integer conditionExpectation) {
+
+    /** 兼容旧调用：未填写成色期望时按不限成色处理。 */
+    public WantedPostRequest(String title, Long categoryId, BigDecimal maxPrice, String description) {
+        this(title, categoryId, maxPrice, description, null);
+    }
 }

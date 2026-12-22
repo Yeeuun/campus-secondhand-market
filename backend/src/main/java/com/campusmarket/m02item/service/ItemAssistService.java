@@ -6,14 +6,19 @@ import com.campusmarket.common.ai.AiRequest;
 import com.campusmarket.common.ai.AiResponse;
 import com.campusmarket.m02item.dto.ItemAssistRequest;
 import com.campusmarket.m02item.dto.ItemAssistResponse;
+import com.campusmarket.m02item.repository.ItemRepository;
+import com.campusmarket.m02item.repository.ItemRepository.PriceStats;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -55,24 +60,35 @@ public class ItemAssistService {
 
     private final ObjectProvider<AiGateway> gateway;
     private final ObjectProvider<CategoryQueryPort> categories;
+    private final ObjectProvider<ItemRepository> itemRepository;
 
-    public ItemAssistService(ObjectProvider<AiGateway> gateway, ObjectProvider<CategoryQueryPort> categories) {
+    @Autowired
+    public ItemAssistService(ObjectProvider<AiGateway> gateway,
+                             ObjectProvider<CategoryQueryPort> categories,
+                             ObjectProvider<ItemRepository> itemRepository) {
         this.gateway = gateway;
         this.categories = categories;
+        this.itemRepository = itemRepository;
+    }
+
+    /** 兼容既有单测：不注入历史成交查询时参考价回退品类默认区间。 */
+    public ItemAssistService(ObjectProvider<AiGateway> gateway, ObjectProvider<CategoryQueryPort> categories) {
+        this(gateway, categories, null);
     }
 
     public ItemAssistResponse assist(ItemAssistRequest request) {
         ItemAssistRequest safe = request == null
-                ? new ItemAssistRequest(null, null, null, null)
+                ? new ItemAssistRequest(null, null, null, null, null)
                 : request;
         String conditionTerm = termFor(safe.condition());
+        PriceRange priceRange = priceRange(safe.categoryId(), safe.condition());
         AiGateway ai = gateway.getIfAvailable();
         boolean aiAvailable = ai != null && ai.availability(CAPABILITY) == AiGateway.Availability.AVAILABLE;
         if (aiAvailable) {
             try {
                 ItemAssistResponse fromAi = askAi(ai, safe, conditionTerm);
                 if (fromAi != null) {
-                    return fromAi;
+                    return withPrice(fromAi, priceRange);
                 }
                 log.info("M12 发布辅助模型输出不可用，回退本地规则");
             } catch (RuntimeException failure) {
@@ -81,7 +97,94 @@ public class ItemAssistService {
                 log.warn("M12 发布辅助模型调用失败，回退本地规则: {}", reason);
             }
         }
-        return local(safe, conditionTerm, aiAvailable);
+        return withPrice(local(safe, conditionTerm, aiAvailable), priceRange);
+    }
+
+    private static ItemAssistResponse withPrice(ItemAssistResponse base, PriceRange price) {
+        return new ItemAssistResponse(base.source(), base.aiAvailable(), base.conditionTerm(),
+                base.titleSuggestion(), base.descriptionSuggestion(), base.tips(),
+                price.min(), price.max(), price.sampleCount(), price.basis());
+    }
+
+    /**
+     * 校内行情参考价（FR-P2-12-02）：优先取同品类 + 同成色已售成交均价；
+     * 无同成色样本时取同品类已售均价按成色系数折算；仍无历史时回退品类基础区间。
+     * 全程本地数据库计算，不调用外部 API。
+     */
+    PriceRange priceRange(Long categoryId, Integer condition) {
+        ItemRepository repository = itemRepository == null ? null : itemRepository.getIfAvailable();
+        if (repository != null && categoryId != null) {
+            try {
+                PriceStats sameCondition = repository.findSoldPriceStats(categoryId, condition);
+                if (sameCondition != null && sameCondition.count() > 0 && sameCondition.averagePrice() != null) {
+                    return buildRange(sameCondition.averagePrice(), BigDecimal.ONE, sameCondition.count(),
+                            "校内同品类同成色已售成交均价（" + sameCondition.count() + " 笔）");
+                }
+                PriceStats categoryStats = repository.findSoldPriceStats(categoryId, null);
+                if (categoryStats != null && categoryStats.count() > 0 && categoryStats.averagePrice() != null) {
+                    return buildRange(categoryStats.averagePrice(), conditionFactor(condition),
+                            categoryStats.count(), "校内同品类已售成交均价按成色折算（"
+                                    + categoryStats.count() + " 笔）");
+                }
+            } catch (RuntimeException ignored) {
+                // 历史成交查询不可用时继续走品类默认区间
+            }
+        }
+        BigDecimal[] base = categoryBase(categoryId);
+        BigDecimal factor = conditionFactor(condition);
+        BigDecimal low = base[0].multiply(factor).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal high = base[1].multiply(factor).setScale(2, RoundingMode.HALF_UP);
+        return new PriceRange(low, high.max(low), 0, "校内同品类参考区间（暂无已售样本，按成色估算）");
+    }
+
+    private static PriceRange buildRange(BigDecimal average, BigDecimal factor, long count, String basis) {
+        BigDecimal low = average.multiply(new BigDecimal("0.85")).multiply(factor)
+                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal high = average.multiply(new BigDecimal("1.15")).multiply(factor)
+                .setScale(2, RoundingMode.HALF_UP);
+        if (low.signum() < 0) {
+            low = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        if (high.compareTo(low) < 0) {
+            high = low;
+        }
+        return new PriceRange(low, high, (int) Math.min(Integer.MAX_VALUE, count), basis);
+    }
+
+    private static BigDecimal conditionFactor(Integer condition) {
+        if (condition == null) {
+            return new BigDecimal("0.90");
+        }
+        return switch (condition) {
+            case 1 -> new BigDecimal("1.10");
+            case 2 -> BigDecimal.ONE;
+            case 3 -> new BigDecimal("0.85");
+            case 4 -> new BigDecimal("0.65");
+            default -> new BigDecimal("0.90");
+        };
+    }
+
+    private static BigDecimal[] categoryBase(Long categoryId) {
+        if (categoryId == null) {
+            return new BigDecimal[]{new BigDecimal("10.00"), new BigDecimal("80.00")};
+        }
+        long id = categoryId;
+        if (id == 1L) {
+            return new BigDecimal[]{new BigDecimal("15.00"), new BigDecimal("45.00")};
+        }
+        if (id == 2L) {
+            return new BigDecimal[]{new BigDecimal("30.00"), new BigDecimal("150.00")};
+        }
+        if (id == 3L) {
+            return new BigDecimal[]{new BigDecimal("10.00"), new BigDecimal("60.00")};
+        }
+        if (id == 4L) {
+            return new BigDecimal[]{new BigDecimal("25.00"), new BigDecimal("120.00")};
+        }
+        return new BigDecimal[]{new BigDecimal("10.00"), new BigDecimal("80.00")};
+    }
+
+    private record PriceRange(BigDecimal min, BigDecimal max, Integer sampleCount, String basis) {
     }
 
     // ---------------- AI 调用 ----------------
@@ -170,8 +273,12 @@ public class ItemAssistService {
         String descriptionSuggestion = localDescription(request.description(), conditionTerm, request.condition());
 
         List<String> tips = new ArrayList<>();
+        int imageCount = request.imageUrls() == null ? 0 : (int) request.imageUrls().stream()
+                .filter(url -> url != null && !url.isBlank()).limit(9).count();
         if (title.isEmpty()) {
-            tips.add("先填写物品名称，再生成标题建议");
+            tips.add(imageCount > 0
+                    ? "已收到 " + imageCount + " 张图片；未配置视觉模型时请手动填写物品名称与品牌型号"
+                    : "先填写物品名称，再生成标题建议");
         }
         if (conditionTerm.isEmpty()) {
             tips.add("选择成色后可自动带出对应成色术语");

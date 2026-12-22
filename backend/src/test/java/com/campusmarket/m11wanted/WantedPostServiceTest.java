@@ -37,18 +37,18 @@ class WantedPostServiceTest {
     }
 
     private static WantedPost post(long id, long buyerId, String status) {
-        return new WantedPost(id, buyerId, 1L, "求购高数教材", new BigDecimal("30.00"), "九成新以上",
+        return new WantedPost(id, buyerId, 1L, 2, "求购高数教材", new BigDecimal("30.00"), "九成新以上",
                 status, LocalDateTime.now(), LocalDateTime.now());
     }
 
     private static WantedPostRequest request(String title) {
-        return new WantedPostRequest(title, 1L, new BigDecimal("30.00"), "九成新以上，可面交");
+        return new WantedPostRequest(title, 1L, new BigDecimal("30.00"), "九成新以上，可面交", 2);
     }
 
     @Test
-    @DisplayName("发布求购默认 open 并返回分类名；标题与描述去除首尾空白")
+    @DisplayName("发布求购默认 open 并返回分类名与成色期望；标题与描述去除首尾空白")
     void createTrimsAndReturnsOpenPost() {
-        when(repository.insert(82L, 1L, "求购高数教材", new BigDecimal("30.00"), "九成新以上，可面交")).thenReturn(9L);
+        when(repository.insert(82L, 1L, 2, "求购高数教材", new BigDecimal("30.00"), "九成新以上，可面交")).thenReturn(9L);
         when(repository.findById(9L)).thenReturn(post(9L, 82L, WantedPost.STATUS_OPEN));
 
         WantedPostVO vo = service.create(82L, request("  求购高数教材  "));
@@ -56,7 +56,8 @@ class WantedPostServiceTest {
         assertEquals(9L, vo.id());
         assertEquals("open", vo.status());
         assertEquals("教材书籍", vo.categoryName());
-        verify(repository).insert(82L, 1L, "求购高数教材", new BigDecimal("30.00"), "九成新以上，可面交");
+        assertEquals(2, vo.conditionExpectation());
+        verify(repository).insert(82L, 1L, 2, "求购高数教材", new BigDecimal("30.00"), "九成新以上，可面交");
     }
 
     @Test
@@ -86,7 +87,7 @@ class WantedPostServiceTest {
 
         assertEquals(ErrorCode.WANTED_POST_STATE_CONFLICT, edit.getErrorCode());
         assertEquals(ErrorCode.WANTED_POST_STATE_CONFLICT, close.getErrorCode());
-        verify(repository, never()).updateContent(anyLong(), anyLong(), anyLong(), any(), any(), any());
+        verify(repository, never()).updateContent(anyLong(), anyLong(), anyLong(), any(), any(), any(), any());
         verify(repository, never()).closeByOwner(anyLong(), anyLong());
     }
 
@@ -125,6 +126,8 @@ class WantedPostServiceTest {
                 () -> service.create(82L, new WantedPostRequest("求购教材", 1L, BigDecimal.ONE, "   "))).getErrorCode());
         assertEquals(ErrorCode.INVALID_INPUT, assertThrows(BizException.class,
                 () -> service.create(82L, new WantedPostRequest("求购教材", 0L, BigDecimal.ONE, "描述"))).getErrorCode());
+        assertEquals(ErrorCode.INVALID_INPUT, assertThrows(BizException.class,
+                () -> service.create(82L, new WantedPostRequest("求购教材", 1L, BigDecimal.ONE, "描述", 5))).getErrorCode());
     }
 
     @Test
@@ -135,7 +138,7 @@ class WantedPostServiceTest {
         BizException error = assertThrows(BizException.class, () -> service.create(82L, request("求购教材")));
 
         assertEquals(ErrorCode.CATEGORY_NOT_FOUND, error.getErrorCode());
-        verify(repository, never()).insert(anyLong(), anyLong(), any(), any(), any());
+        verify(repository, never()).insert(anyLong(), anyLong(), any(), any(), any(), any());
     }
 
     @Test

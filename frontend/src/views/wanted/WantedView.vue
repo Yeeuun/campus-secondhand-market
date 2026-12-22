@@ -36,6 +36,10 @@
           <span>最高预算（元）</span>
           <input v-model="form.maxPrice" type="number" min="0" step="0.01" required placeholder="例如：30.00" />
         </label>
+        <label class="wanted-field">
+          <span>成色期望</span>
+          <BaseSelect v-model="form.conditionExpectation" :options="WANTED_CONDITION_OPTIONS" aria-label="选择成色期望" />
+        </label>
         <label class="wanted-field wanted-span2">
           <span>求购描述</span>
           <textarea v-model="form.description" rows="4" maxlength="2000" required
@@ -76,7 +80,16 @@
         <p class="wanted-desc">{{ post.description }}</p>
         <div class="wanted-meta">
           <span>分类：{{ post.categoryName || `分类 #${post.categoryId}` }}</span>
+          <span>成色：{{ wantedConditionLabel(post.conditionExpectation) }}</span>
           <span>{{ post.status === 'off_shelf' ? wantedStatusHint(post.status) : `发布人 #${post.buyerId}` }}</span>
+        </div>
+        <div v-if="matchesByPost[post.id]?.length" class="wanted-matches">
+          <span class="wanted-matches-title">匹配在售商品</span>
+          <RouterLink v-for="item in matchesByPost[post.id]" :key="item.id" class="wanted-match-row"
+            :to="`/items/${item.id}`">
+            <span class="wanted-match-name">{{ item.title }}</span>
+            <span class="wanted-match-price">¥{{ formatWantedPrice(item.price) }}</span>
+          </RouterLink>
         </div>
         <p v-if="post.status === 'off_shelf'" class="wanted-off-tip" role="status">
           该求购帖已被管理员处置下架，用户侧不可编辑、关闭或重新开启。
@@ -87,6 +100,10 @@
             @click="closePost(post)">关闭求购</button>
           <button v-if="canReopenWanted(post.status)" type="button" class="wanted-primary wanted-small"
             :disabled="busyId === post.id" @click="reopenPost(post)">重新开启</button>
+        </div>
+        <div v-else-if="post.status === 'open' && post.buyerId !== currentUserId" class="wanted-actions">
+          <button type="button" class="wanted-primary wanted-small" :disabled="contactBusyId === post.id"
+            @click="contactBuyer(post)">{{ contactBusyId === post.id ? '正在创建会话…' : '我有闲置，联系买家' }}</button>
         </div>
       </article>
     </div>
@@ -99,11 +116,13 @@ import { useRoute, useRouter } from 'vue-router'
 import BaseSelect from '../../components/items/BaseSelect.vue'
 import { listCategories } from '../../api/m02/index.js'
 import {
-  closeWantedPost, createWantedPost, listMyWantedPosts, listWantedPosts, reopenWantedPost, updateWantedPost,
+  closeWantedPost, contactWantedBuyer, createWantedPost, getWantedMatches, listMyWantedPosts,
+  listWantedPosts, reopenWantedPost, updateWantedPost,
 } from '../../api/wanted.js'
+import { session } from '../../state/session.js'
 import {
-  canCloseWanted, canEditWanted, canReopenWanted, formatWantedPrice, wantedPayload,
-  wantedStatusHint, wantedStatusLabel,
+  WANTED_CONDITION_OPTIONS, canCloseWanted, canEditWanted, canReopenWanted, formatWantedPrice,
+  wantedConditionLabel, wantedPayload, wantedStatusHint, wantedStatusLabel,
 } from '../../utils/wanted.js'
 
 const route = useRoute()
@@ -116,11 +135,14 @@ const loading = ref(false)
 const error = ref('')
 const notice = ref('')
 const busyId = ref(null)
+const contactBusyId = ref(null)
+const matchesByPost = ref({})
 const formVisible = ref(false)
 const editingId = ref(null)
 const submitting = ref(false)
 const formError = ref('')
-const form = reactive({ title: '', categoryId: null, maxPrice: '', description: '' })
+const form = reactive({ title: '', categoryId: null, conditionExpectation: null, maxPrice: '', description: '' })
+const currentUserId = computed(() => Number(session.user?.id || 0))
 
 const categoryOptions = computed(() => [
   { value: null, label: categories.value.length ? '请选择分类' : '分类暂不可用', disabled: true },
@@ -130,7 +152,7 @@ const categoryOptions = computed(() => [
 function resetForm() {
   editingId.value = null
   formError.value = ''
-  Object.assign(form, { title: '', categoryId: null, maxPrice: '', description: '' })
+  Object.assign(form, { title: '', categoryId: null, conditionExpectation: null, maxPrice: '', description: '' })
 }
 
 function startCreate() {
@@ -152,6 +174,7 @@ function startEdit(post) {
   Object.assign(form, {
     title: post.title,
     categoryId: post.categoryId,
+    conditionExpectation: post.conditionExpectation ?? null,
     maxPrice: post.maxPrice,
     description: post.description,
   })
@@ -162,11 +185,46 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    posts.value = isMine.value ? await listMyWantedPosts() : await listWantedPosts()
+    const loaded = isMine.value ? await listMyWantedPosts() : await listWantedPosts()
+    posts.value = loaded
+    await loadMatches(loaded)
   } catch (failure) {
     error.value = failure.message || '加载求购帖失败，请稍后重试'
   } finally {
     loading.value = false
+  }
+}
+
+async function loadMatches(loadedPosts) {
+  const openPosts = loadedPosts.filter(post => post.status === 'open')
+  if (!openPosts.length) {
+    matchesByPost.value = {}
+    return
+  }
+  const entries = await Promise.all(openPosts.map(async post => {
+    try {
+      const matches = await getWantedMatches(post.id)
+      return [post.id, Array.isArray(matches) ? matches.slice(0, 5) : []]
+    } catch {
+      return [post.id, []]
+    }
+  }))
+  matchesByPost.value = Object.fromEntries(entries)
+}
+
+async function contactBuyer(post) {
+  if (contactBusyId.value) return
+  contactBusyId.value = post.id
+  error.value = ''
+  notice.value = ''
+  try {
+    const result = await contactWantedBuyer(post.id)
+    if (!result?.conversationId) throw new Error('未返回会话信息')
+    await router.push({ path: '/messages', query: { conversation: String(result.conversationId) } })
+  } catch (failure) {
+    error.value = failure.message || '发起会话失败，请稍后重试'
+  } finally {
+    contactBusyId.value = null
   }
 }
 
@@ -302,6 +360,12 @@ watch(() => route.name, async () => {
 .wanted-desc { margin: 0 0 14px; color: #52627b; font-size: 13px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; flex: 1; }
 .wanted-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: #7b8aa3; font-size: 12px; border-top: 1px solid #eef2f8; padding-top: 12px; }
 .wanted-off-tip { margin: 12px 0 0; padding: 9px 11px; border-radius: 10px; color: #b91c1c; background: #fef2f2; font-size: 12px; line-height: 1.6; }
+.wanted-matches { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #f8faff; border: 1px solid #e5eaf7; display: grid; gap: 7px; }
+.wanted-matches-title { font-size: 12px; font-weight: 600; color: #4338ca; }
+.wanted-match-row { display: flex; justify-content: space-between; gap: 10px; color: #334155; text-decoration: none; font-size: 12px; line-height: 1.5; }
+.wanted-match-row:hover .wanted-match-name { color: #4f46e5; text-decoration: underline; }
+.wanted-match-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wanted-match-price { flex: 0 0 auto; color: #4f46e5; font-weight: 600; }
 .wanted-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }
 @media (max-width: 760px) {
   .wanted-page { padding: 0 16px; margin-top: 18px; }

@@ -3,7 +3,6 @@ package com.campusmarket.m11wanted;
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -18,12 +17,14 @@ import org.springframework.stereotype.Repository;
 public class WantedPostRepository {
 
     private static final String COLUMNS =
-            "id, buyer_id, category_id, title, max_price, description, status, created_at, updated_at";
+            "id, buyer_id, category_id, condition_expectation, title, max_price, description, status,"
+                    + " created_at, updated_at";
 
     private static final RowMapper<WantedPost> MAPPER = (ResultSet rs, int rowNum) -> new WantedPost(
             rs.getLong("id"),
             rs.getLong("buyer_id"),
             rs.getLong("category_id"),
+            rs.getObject("condition_expectation") == null ? null : rs.getInt("condition_expectation"),
             rs.getString("title"),
             rs.getBigDecimal("max_price"),
             rs.getString("description"),
@@ -37,19 +38,25 @@ public class WantedPostRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public long insert(Long buyerId, Long categoryId, String title, BigDecimal maxPrice, String description) {
+    public long insert(Long buyerId, Long categoryId, Integer conditionExpectation,
+                       String title, BigDecimal maxPrice, String description) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(
-                    "INSERT INTO wanted_post (buyer_id, category_id, title, max_price, description, status)"
-                            + " VALUES (?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO wanted_post (buyer_id, category_id, condition_expectation, title, max_price,"
+                            + " description, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     new String[]{"id"});
             ps.setLong(1, buyerId);
             ps.setLong(2, categoryId);
-            ps.setString(3, title);
-            ps.setBigDecimal(4, maxPrice);
-            ps.setString(5, description);
-            ps.setString(6, WantedPost.STATUS_OPEN);
+            if (conditionExpectation == null) {
+                ps.setNull(3, java.sql.Types.TINYINT);
+            } else {
+                ps.setInt(3, conditionExpectation);
+            }
+            ps.setString(4, title);
+            ps.setBigDecimal(5, maxPrice);
+            ps.setString(6, description);
+            ps.setString(7, WantedPost.STATUS_OPEN);
             return ps;
         }, keyHolder);
         Number key = keyHolder.getKey();
@@ -57,6 +64,11 @@ public class WantedPostRepository {
             throw new IllegalStateException("新增求购帖未返回主键");
         }
         return key.longValue();
+    }
+
+    /** 兼容旧调用：未填写成色期望。 */
+    public long insert(Long buyerId, Long categoryId, String title, BigDecimal maxPrice, String description) {
+        return insert(buyerId, categoryId, null, title, maxPrice, description);
     }
 
     public WantedPost findById(Long id) {
@@ -88,14 +100,20 @@ public class WantedPostRepository {
     }
 
     /** 仅本人且非管理员下架状态的帖子允许编辑。 */
+    public int updateContent(Long id, Long buyerId, Long categoryId, Integer conditionExpectation,
+                             String title, BigDecimal maxPrice, String description) {
+        return jdbcTemplate.update(
+                "UPDATE wanted_post SET category_id = ?, condition_expectation = ?, title = ?, max_price = ?,"
+                        + " description = ?, updated_at = CURRENT_TIMESTAMP(6)"
+                        + " WHERE id = ? AND buyer_id = ? AND status IN (?, ?)",
+                categoryId, conditionExpectation, title, maxPrice, description, id, buyerId,
+                WantedPost.STATUS_OPEN, WantedPost.STATUS_CLOSED);
+    }
+
+    /** 兼容旧调用：未填写成色期望。 */
     public int updateContent(Long id, Long buyerId, Long categoryId, String title,
                              BigDecimal maxPrice, String description) {
-        return jdbcTemplate.update(
-                "UPDATE wanted_post SET category_id = ?, title = ?, max_price = ?, description = ?,"
-                        + " updated_at = CURRENT_TIMESTAMP(6)"
-                        + " WHERE id = ? AND buyer_id = ? AND status IN (?, ?)",
-                categoryId, title, maxPrice, description, id, buyerId,
-                WantedPost.STATUS_OPEN, WantedPost.STATUS_CLOSED);
+        return updateContent(id, buyerId, categoryId, null, title, maxPrice, description);
     }
 
     public int closeByOwner(Long id, Long buyerId) {

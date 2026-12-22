@@ -4,6 +4,26 @@ export const WANTED_STATUS_LABELS = {
   off_shelf: '已下架',
 }
 
+export const WANTED_CONDITION_LABELS = {
+  1: '全新',
+  2: '几乎全新',
+  3: '轻微使用痕迹',
+  4: '明显使用痕迹',
+}
+
+export const WANTED_CONDITION_OPTIONS = [
+  { value: null, label: '不限成色' },
+  { value: 1, label: '全新' },
+  { value: 2, label: '几乎全新' },
+  { value: 3, label: '轻微使用痕迹' },
+  { value: 4, label: '明显使用痕迹' },
+]
+
+export function wantedConditionLabel(value) {
+  if (value == null || value === '') return '不限成色'
+  return WANTED_CONDITION_LABELS[Number(value)] || '不限成色'
+}
+
 export function wantedStatusLabel(status) {
   return WANTED_STATUS_LABELS[status] || '状态未知'
 }
@@ -34,9 +54,11 @@ export function formatWantedPrice(value) {
 }
 
 export function wantedPayload(form) {
+  const rawCondition = form.conditionExpectation
   return {
     title: String(form.title ?? '').trim(),
     categoryId: form.categoryId == null || form.categoryId === '' ? null : Number(form.categoryId),
+    conditionExpectation: rawCondition == null || rawCondition === '' ? null : Number(rawCondition),
     maxPrice: form.maxPrice === '' || form.maxPrice == null ? null : Number(form.maxPrice),
     description: String(form.description ?? '').trim(),
   }

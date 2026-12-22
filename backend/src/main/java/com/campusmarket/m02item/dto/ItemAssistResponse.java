@@ -1,22 +1,25 @@
 package com.campusmarket.m02item.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
-/**
- * M12 发布辅助结果。
- *
- * @param source                "ai" 表示由已配置的模型生成，"local" 表示本地规则兜底
- * @param aiAvailable           请求时 AI 网关是否处于可用状态
- * @param conditionTerm         成色术语全称，如“轻微使用痕迹”
- * @param titleSuggestion       建议标题（≤40 字，可能为空，由用户手工填写）
- * @param descriptionSuggestion 建议描述（≤1000 字）
- * @param tips                  填写提示，最多 4 条
- */
+/** M12 发布辅助响应：文案建议 + 校内参考价区间（无真实模型时也可由本地历史成交计算）。 */
 public record ItemAssistResponse(
         String source,
         boolean aiAvailable,
         String conditionTerm,
         String titleSuggestion,
         String descriptionSuggestion,
-        List<String> tips) {
+        List<String> tips,
+        BigDecimal referencePriceMin,
+        BigDecimal referencePriceMax,
+        Integer priceSampleCount,
+        String priceBasis) {
+
+    /** 兼容旧调用：不携带参考价。 */
+    public ItemAssistResponse(String source, boolean aiAvailable, String conditionTerm,
+                              String titleSuggestion, String descriptionSuggestion, List<String> tips) {
+        this(source, aiAvailable, conditionTerm, titleSuggestion, descriptionSuggestion, tips,
+                null, null, null, null);
+    }
 }

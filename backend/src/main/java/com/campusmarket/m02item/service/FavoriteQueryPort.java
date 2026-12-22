@@ -7,4 +7,9 @@ package com.campusmarket.m02item.service;
 public interface FavoriteQueryPort {
 
     boolean isFavorited(Long userId, Long itemId);
+
+    /** 近期收藏的商品 ID，供 M12 猜你喜欢分析偏好；默认空列表保证旧实现兼容。 */
+    default java.util.List<Long> findFavoriteItemIds(Long userId) {
+        return java.util.List.of();
+    }
 }

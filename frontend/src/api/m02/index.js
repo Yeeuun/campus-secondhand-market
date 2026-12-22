@@ -79,3 +79,11 @@ export function assistItemPublish(payload) {
 export function listRelatedItems(id, limit = 4) {
   return http.get(`/items/${id}/related`, { params: { limit } }).then(r => r.data.data)
 }
+
+/** M12 猜你喜欢：结合近期浏览/收藏/检索偏好，后端本地规则排序并过滤拉黑与本人商品 */
+export function listRecommendedItems(params = {}) {
+  return http.get('/items/recommended', {
+    params,
+    paramsSerializer: { indexes: null },
+  }).then(r => r.data.data)
+}

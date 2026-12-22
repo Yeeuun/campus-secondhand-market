@@ -37,10 +37,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WantedPostAcceptanceTest {
 
     private static final String VALID_BODY = """
-            {"title":"求购高数教材","categoryId":1,"maxPrice":30.00,"description":"九成新以上，可面交"}
+            {"title":"求购高数教材","categoryId":1,"conditionExpectation":2,"maxPrice":30.00,"description":"九成新以上，可面交"}
             """;
     private static final String UPDATED_BODY = """
-            {"title":"求购考研数学三教材","categoryId":2,"maxPrice":45.50,"description":"要求正版，可面交"}
+            {"title":"求购考研数学三教材","categoryId":2,"conditionExpectation":3,"maxPrice":45.50,"description":"要求正版，可面交"}
             """;
 
     @Autowired
@@ -53,6 +53,9 @@ class WantedPostAcceptanceTest {
         String wanted = Files.readString(Path.of("../database/migrations/V014__m11_wanted_post.sql"));
         jdbc.execute(wanted.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ")
                 .replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", ""));
+        jdbc.execute("ALTER TABLE wanted_post ADD COLUMN IF NOT EXISTS condition_expectation TINYINT");
+        jdbc.update("DELETE FROM message");
+        jdbc.update("DELETE FROM conversation");
         jdbc.update("DELETE FROM audit_log");
         jdbc.update("DELETE FROM wanted_post");
         jdbc.update("DELETE FROM `user`");
@@ -72,6 +75,7 @@ class WantedPostAcceptanceTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.buyerId").value(82))
                 .andExpect(jsonPath("$.data.status").value("open"))
+                .andExpect(jsonPath("$.data.conditionExpectation").value(2))
                 .andExpect(jsonPath("$.data.title").value("求购高数教材"));
         long id = jdbc.queryForObject(
                 "SELECT id FROM wanted_post WHERE buyer_id = 82 ORDER BY id DESC LIMIT 1", Long.class);
@@ -85,6 +89,7 @@ class WantedPostAcceptanceTest {
                         .contentType("application/json").content(UPDATED_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.title").value("求购考研数学三教材"))
+                .andExpect(jsonPath("$.data.conditionExpectation").value(3))
                 .andExpect(jsonPath("$.data.maxPrice").value(45.50));
         mvc.perform(put("/api/v1/wanted-posts/" + id).with(actor(83)).with(csrf())
                         .contentType("application/json").content(UPDATED_BODY))
@@ -144,6 +149,39 @@ class WantedPostAcceptanceTest {
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'WANTED_POST_FORCE_CLOSED' AND target_id = ?",
                 Integer.class, id));
+    }
+
+    @Test
+    @DisplayName("我有闲置，联系买家：复用同一求购帖会话，撮合接口默认返回空列表")
+    void contactBuyerCreatesAndReusesWantedConversation() throws Exception {
+        mvc.perform(post("/api/v1/wanted-posts").with(actor(82)).with(csrf())
+                        .contentType("application/json").content(VALID_BODY))
+                .andExpect(status().isOk());
+        long id = jdbc.queryForObject(
+                "SELECT id FROM wanted_post WHERE buyer_id = 82 ORDER BY id DESC LIMIT 1", Long.class);
+
+        mvc.perform(get("/api/v1/wanted-posts/" + id + "/matches").with(actor(83)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        String first = mvc.perform(post("/api/v1/wanted-posts/" + id + "/contact").with(actor(83)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.conversationId").isNumber())
+                .andReturn().getResponse().getContentAsString();
+        long conversationId = jdbc.queryForObject(
+                "SELECT id FROM conversation WHERE item_id = ? AND buyer_id = 83", Long.class, -id);
+        assertEquals(82L, jdbc.queryForObject(
+                "SELECT seller_id FROM conversation WHERE id = ?", Long.class, conversationId));
+        assertEquals(-id, jdbc.queryForObject(
+                "SELECT item_id FROM conversation WHERE id = ?", Long.class, conversationId));
+
+        mvc.perform(post("/api/v1/wanted-posts/" + id + "/contact").with(actor(83)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.conversationId").value(conversationId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM conversation WHERE item_id = ? AND buyer_id = 83",
+                Integer.class, -id));
+        assertEquals(true, first.contains("\"conversationId\":" + conversationId));
     }
 
     private static org.springframework.test.web.servlet.request.RequestPostProcessor actor(long id) {

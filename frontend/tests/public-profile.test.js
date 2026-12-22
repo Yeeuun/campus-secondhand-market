@@ -4,8 +4,8 @@ import { profileMenu, isOwnProfile, userReportLocation, reviewLevelLabel, review
 
 test('profile sidebar connects each shortcut to its real route with an icon', () => {
   const menu = profileMenu(42)
-  assert.deepEqual(menu.map(entry => entry.to), ['/me', '/profiles/42', '/me/credit', '/orders', '/my/items', '/my/wanted', '/my/favorites', '/me/blocks'])
-  assert.deepEqual(menu.map(entry => entry.icon), ['user', 'globe', 'award', 'order', 'package', 'book', 'heart', 'shield'])
+  assert.deepEqual(menu.map(entry => entry.to), ['/me', '/profiles/42', '/me/credit', '/orders', '/my/items', '/my/wanted', '/my/favorites', '/me/subscriptions', '/me/blocks'])
+  assert.deepEqual(menu.map(entry => entry.icon), ['user', 'globe', 'award', 'order', 'package', 'book', 'heart', 'mail', 'shield'])
 })
 
 test('own profile is identified by ID and other-user reports target the profile ID', () => {

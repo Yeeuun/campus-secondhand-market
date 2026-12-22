@@ -149,6 +149,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility, listRelatedItems } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
+import { rememberViewedItem } from '../../utils/recommendationPrefs.js'
 import AiCustomerDialog from '../../components/m14/AiCustomerDialog.vue'
 import { useAiAvailability } from '../../composables/useAiAvailability.js'
 
@@ -233,6 +234,7 @@ const selected = ++itemLoad
     const result = await getItem(route.params.id)
     if (selected !== itemLoad) return
     item.value = result
+    if (!result?.restricted) rememberViewedItem(result.id)
     imageIndex.value = 0
     related.value = []
     relatedImageFailed.value = {}
