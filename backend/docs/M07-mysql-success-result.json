@@ -1,0 +1,17 @@
+{
+  "reportResponseMs" : 41,
+  "reportId" : 1,
+  "reviewRecipient" : 2,
+  "mode" : "success",
+  "mysqlPort" : 33080,
+  "database" : "campus_market_m07_http",
+  "audit" : {
+    "id" : 1,
+    "status" : "success",
+    "suggestion" : "review_report",
+    "summary" : "本地模拟：请核对举报与关联证据。",
+    "source_key" : "report-submit-1"
+  },
+  "reviewId" : 1,
+  "score" : 102
+}

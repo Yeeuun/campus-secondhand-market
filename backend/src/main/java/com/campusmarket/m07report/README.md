@@ -20,6 +20,6 @@ M10 在事务提交后异步送审，回滚不送审。`m10.local-model.mode=tim
 
 本地链路验收：在 backend 执行 `mvn -Dtest=M07ReportAuditAcceptanceTest,AiAuditFlowTest,DContractTest,CreditIntegrationTest test`。M07 用真实 JDBC 仓储、隔离 H2 和真实异步送审，验证重复举报、脱敏、超时及事务回滚；控制台输出本次生成的两个举报 ID。测试 ID 仅属于该次隔离数据库，不能用作共享联调队列 ID。
 
-举报成立后扣分的裁决范围、扣分对象和分值待业务确认，本次仅接入送审。共享环境的已计分评价 ID 需要从对应测试数据库提供。
+举报成立后扣分的裁决范围、扣分对象和分值待业务确认，本次仅接入送审。已补充本地 MySQL 真实 HTTP 验收，两个举报及已计分评价均已保留，环境、ID 与结果见 [验收记录](../../../../../../docs/M07-report-audit-acceptance.md)。
 
 `TargetPort` 通过 A/B/C 的 Service 校验目标和订单关联；E 在管理员鉴权及审计事务内调用 `ReportQueue`。不提供用户绕过 E 直接处置举报的 HTTP 入口。当前接入范围、迁移和验证结果见 [D 整合说明](../integration/abcd/README.md)。
