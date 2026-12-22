@@ -5,6 +5,7 @@ import com.campusmarket.integration.abcd.support.Validation;
 import com.campusmarket.integration.abcd.support.Page;
 import com.campusmarket.m07report.entity.Report;
 import com.campusmarket.m07report.dto.ReportInput;
+import com.campusmarket.m10audit.AiAuditIntake;
 
 import com.campusmarket.m07report.repository.JdbcReportRepository;
 import org.springframework.stereotype.Service;
@@ -12,13 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Set;
+import java.util.List;
 
 @Service
 public class ReportService implements ReportQueue {
     private final JdbcReportRepository repository;
     private final TargetPort targets;
     private final Clock clock;
-    public ReportService(JdbcReportRepository repository,TargetPort targets,Clock clock) {this.repository=repository;this.targets=targets;this.clock=clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));}
+    private final AiAuditIntake audit;
+    public ReportService(JdbcReportRepository repository,TargetPort targets,Clock clock,AiAuditIntake audit) {this.repository=repository;this.targets=targets;this.clock=clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));this.audit=audit;}
     public record Submission(Report report, boolean duplicate) {}
     @Transactional
     public Report submit(long actor,ReportInput input) { return submitResult(actor,input).report(); }
@@ -37,7 +40,10 @@ public class ReportService implements ReportQueue {
         var now=LocalDateTime.now(clock);
         var prior=repository.recent(actor,type,target,now.minusHours(24));
         if(prior!=null) return new Submission(prior,true);
-        return new Submission(repository.insert(actor,type,target,orderId,input.reason(),description,now),false);
+        var report=repository.insert(actor,type,target,orderId,input.reason(),description,now);
+        audit.submit(AiAuditIntake.Target.report,report.id(),"report-submit-"+report.id(),
+                ReportAuditRedactor.reportText(type,input.reason(),description),List.of());
+        return new Submission(report,false);
     }
     public Page<Report> pending(String status,int page,int size) {
         int offset=Validation.offset(page,size);
