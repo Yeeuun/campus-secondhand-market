@@ -32,21 +32,6 @@ public class CategoryRepository {
                         rs.getTimestamp("updated_at").toLocalDateTime()));
     }
 
-    /** 用户端公开分类：只返回启用中的分类，按层级与排序号输出。 */
-    public List<Category> findEnabled() {
-        return jdbcTemplate.query("SELECT " + SELECT_COLUMNS + " FROM category WHERE enabled = 1 "
-                        + "ORDER BY level, sort_order, id",
-                (rs, rowNum) -> new Category(
-                        rs.getLong("id"),
-                        rs.getObject("parent_id", Long.class),
-                        rs.getString("name"),
-                        rs.getInt("level"),
-                        rs.getInt("sort_order"),
-                        rs.getBoolean("enabled"),
-                        rs.getTimestamp("created_at").toLocalDateTime(),
-                        rs.getTimestamp("updated_at").toLocalDateTime()));
-    }
-
     public Optional<Category> findById(long id) {
         return findById(id, false);
     }
