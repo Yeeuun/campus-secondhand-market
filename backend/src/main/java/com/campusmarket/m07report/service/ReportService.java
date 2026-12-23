@@ -6,6 +6,7 @@ import com.campusmarket.integration.abcd.support.Page;
 import com.campusmarket.m07report.entity.Report;
 import com.campusmarket.m07report.dto.ReportInput;
 import com.campusmarket.m10audit.AiAuditIntake;
+import com.campusmarket.m09credit.service.ReportCreditRule;
 
 import com.campusmarket.m07report.repository.JdbcReportRepository;
 import org.springframework.stereotype.Service;
@@ -31,10 +32,10 @@ public class ReportService implements ReportQueue {
         String type=input.targetType();
         if(type==null || !Set.of("item","user","order").contains(type)) throw BusinessException.invalid("举报对象为 item/user/order");
         if(input.orderId()!=null) Validation.id(input.orderId());
-        if(input.reason()==null || !Set.of("false_information","prohibited_item","harassment","trade_dispute","other").contains(input.reason())) throw BusinessException.invalid("请选择有效举报原因");
+        ReportCreditRule.of(input.reason());
         String description=Validation.text(input.description(),200);
         Long orderId="order".equals(type)?Long.valueOf(target):input.orderId();
-        if("trade_dispute".equals(input.reason()) && orderId==null) throw BusinessException.invalid("交易纠纷需关联订单");
+        if(Set.of("trade_dispute", "no_show").contains(input.reason()) && orderId==null) throw BusinessException.invalid("交易纠纷或恶意爽约需关联订单");
         targets.validate(actor,type,target,input.orderId());
         repository.lockTarget(actor,type,target);
         var now=LocalDateTime.now(clock);
@@ -52,6 +53,7 @@ public class ReportService implements ReportQueue {
     }
     public java.util.List<Report> all() { return repository.findAll(); }
     public Report find(long id) { return repository.findById(id); }
+    public Report lock(long id) { return repository.lockById(Validation.id(id)); }
     @Transactional
     public Report resolve(long id,String status,String resolution) {
         Validation.id(id);

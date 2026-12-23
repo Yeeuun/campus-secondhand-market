@@ -58,7 +58,7 @@ class CreditIntegrationTest extends DContractTest {
         jdbc.update("UPDATE trade_order SET completed_at=? WHERE id=100",LocalDateTime.now().minusDays(8));
         assertEquals(2,reviews.fillOverdue(100)); assertEquals(0,reviews.fillOverdue(100));
         assertEquals(101,score()); assertEquals(101,credit.summary(1).score());
-        assertEquals("auto_review",credit.logs(2,1,10).items().get(0).reasonType());
+        assertEquals("review",credit.logs(2,1,10).items().get(0).reasonType());
     }
     @Test void clampRetainsNominalWeightAndRecordsZeroActualDelta() {
         for(int i=0;i<12;i++) review("good");
@@ -73,25 +73,27 @@ class CreditIntegrationTest extends DContractTest {
             jdbc.update("UPDATE `user` SET credit_score=? WHERE id=2",value);
             var summary=credit.summary(2);
             assertEquals(value<60,summary.lowCredit());
-            assertEquals(value>=100?"信用极好":value>=80?"信用良好":"信用待观察",summary.label());
+            assertEquals(value>=100?"信用极好":value>=60?"信用良好":"信用待观察",summary.label());
             assertEquals(value<60?"该用户近期信用偏低，请核实后再面交":"",summary.warning());
         }
     }
     @Test void effectiveReportDeductsOnceAndPendingOrInvalidPenaltiesFail() {
-        long noShow=penalty("no_show",10), violation=penalty("violation",20);
+        long noShow=penalty("no_show_penalty",10), violation=penalty("violation_penalty",20);
         credit.applyReportPenalty(noShow); credit.applyReportPenalty(noShow); credit.applyReportPenalty(violation);
         assertEquals(70,score()); assertEquals(2,count());
-        long pending=penalty("no_show",10);
+        long pending=penalty("no_show_penalty",10);
         jdbc.update("UPDATE report SET status='pending' WHERE id=?",pending);
         assertThrows(BusinessException.class,()->credit.applyReportPenalty(pending));
         assertThrows(BusinessException.class,()->credit.applyReportPenalty(penalty("other",10)));
-        assertThrows(BusinessException.class,()->credit.applyReportPenalty(penalty("violation",21)));
+        assertThrows(BusinessException.class,()->credit.applyReportPenalty(penalty("violation_penalty",21)));
+        assertThrows(BusinessException.class,()->credit.applyReportPenalty(penalty("no_show_penalty",15)));
+        assertThrows(BusinessException.class,()->credit.applyReportPenalty(penalty("violation_penalty",15)));
         assertEquals(70,score());
     }
     @Test void concurrentPenaltyRetriesProduceOneLog() throws Exception {
-        long id=penalty("no_show",15);
+        long id=penalty("no_show_penalty",10);
         concurrent(8,()->{credit.applyReportPenalty(id);return true;});
-        assertEquals(85,score()); assertEquals(1,count());
+        assertEquals(90,score()); assertEquals(1,count());
     }
     @Test void concurrentReviewEventRetriesProduceOneLog() throws Exception {
         var event=review("bad");
@@ -109,7 +111,7 @@ class CreditIntegrationTest extends DContractTest {
         assertEquals(8,jdbc.queryForObject("SELECT COUNT(*) FROM credit_score_log",Integer.class));
     }
     @Test void repeatedReportCannotChangeItsDeduction() {
-        long id=penalty("violation",10); credit.applyReportPenalty(id);
+        long id=penalty("violation_penalty",10); credit.applyReportPenalty(id);
         jdbc.update("UPDATE demo_credit_penalty SET deduction=20 WHERE report_id=?",id);
         assertEquals("PENALTY_CONFLICT",assertThrows(BusinessException.class,()->credit.applyReportPenalty(id)).code);
         assertEquals(90,score()); assertEquals(1,count());
@@ -121,7 +123,7 @@ class CreditIntegrationTest extends DContractTest {
         credit.hideReview(4,first.id(),"核实为恶意刷分");
         assertEquals(115,score()); assertEquals(14,count());
         var adjustment=credit.logs(2,1,10).items().get(0);
-        assertEquals("hidden_recalculation",adjustment.reasonType()); assertEquals(0,adjustment.delta());
+        assertEquals("review_hidden_recalc",adjustment.reasonType()); assertEquals(0,adjustment.delta());
         assertEquals(12,reviews.list(null,2L,1,100).total());
         assertEquals(12,reviews.list(10L,null,1,100).total());
         credit.hideReview(4,first.id(),"重试"); assertEquals(14,count());
@@ -136,7 +138,7 @@ class CreditIntegrationTest extends DContractTest {
         assertEquals(2,score());
     }
     @Test void hideBadReviewRestoresScoreButKeepsEffectivePenalty() {
-        var bad=review("bad"); credit.applyReportPenalty(penalty("violation",20));
+        var bad=review("bad"); credit.applyReportPenalty(penalty("violation_penalty",20));
         credit.hideReview(4,bad.id(),"核实广告");
         assertEquals(80,score());
         assertEquals(5,credit.logs(2,1,10).items().get(0).delta());

@@ -10,7 +10,34 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.clearAllMocks() }
 import CreditBadge from './CreditBadge.vue'
 import CreditPanel from './CreditPanel.vue'
 import AdminReviewHide from './AdminReviewHide.vue'
+import ReportForm from './ReportForm.vue'
 import { createDClient } from '../../tests/fixtures/credit-client.js'
+
+test('V2.7 credit rules and canonical ledger reasons are readable', async () => {
+  const client = { credit: vi.fn().mockResolvedValue({ score: 60, label: '信用良好' }),
+    creditLogs: vi.fn().mockResolvedValue({ total: 4, items: [
+      { id: 1, reasonType: 'review', requestedDelta: 1, delta: 1, balance: 101 },
+      { id: 2, reasonType: 'no_show_penalty', delta: -10, balance: 91 },
+      { id: 3, reasonType: 'violation_penalty', delta: -20, balance: 71 },
+      { id: 4, reasonType: 'review_hidden_recalc', delta: 5, balance: 76 },
+    ] }) }
+  const wrapper = mount(CreditPanel, { props: { client, userId: 2 } }); await flushPromises()
+  expect(wrapper.text()).toContain('60～99'); expect(wrapper.text()).toContain('扣 20 分')
+  expect(wrapper.text()).toContain('超时默认好评'); expect(wrapper.text()).toContain('恶意爽约处罚')
+  expect(wrapper.text()).toContain('违规举报处罚'); expect(wrapper.text()).toContain('隐藏恶意评价后重算')
+})
+
+test('no-show report requires an associated order and fraud is a distinct category', async () => {
+  const client = { submitReport: vi.fn().mockResolvedValue({}) }
+  const wrapper = mount(ReportForm, { props: { client, targetType: 'user', targetId: 2 } })
+  await wrapper.get('select').setValue('no_show'); await wrapper.get('form').trigger('submit')
+  expect(client.submitReport).not.toHaveBeenCalled()
+  await wrapper.get('input').setValue('123'); await wrapper.get('form').trigger('submit'); await flushPromises()
+  expect(client.submitReport).toHaveBeenCalledWith(expect.objectContaining({ reason: 'no_show', orderId: 123 }))
+  const fraud = mount(ReportForm, { props: { client, targetType: 'item', targetId: 3 } })
+  await fraud.get('select').setValue('offsite_fraud'); await fraud.get('form').trigger('submit'); await flushPromises()
+  expect(client.submitReport).toHaveBeenLastCalledWith(expect.objectContaining({ reason: 'offsite_fraud' }))
+})
 
 test('public badge displays warning and clears prior user data while loading', async () => {
   let resolve

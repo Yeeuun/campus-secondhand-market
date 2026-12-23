@@ -1,0 +1,129 @@
+{
+  "verifiedAt": "2026-12-23T14:28:22.885Z",
+  "database": "campus_market_m07_http",
+  "mysqlPort": 33080,
+  "backend": "http://127.0.0.1:8080/api/v1",
+  "reporterId": 5,
+  "sellerId": 6,
+  "adminId": 7,
+  "cases": [
+    {
+      "category": "false_information",
+      "itemId": 3,
+      "reportId": 3,
+      "decision": "uphold",
+      "deduction": 10,
+      "score": 90,
+      "duplicateMerged": true,
+      "repeatDecisionStatus": 409,
+      "ledger": [
+        "-10",
+        "90",
+        "-10",
+        "violation_penalty"
+      ],
+      "status": "processed"
+    },
+    {
+      "category": "offsite_fraud",
+      "itemId": 4,
+      "reportId": 4,
+      "decision": "uphold",
+      "deduction": 20,
+      "score": 70,
+      "duplicateMerged": true,
+      "repeatDecisionStatus": 409,
+      "ledger": [
+        "-20",
+        "70",
+        "-20",
+        "violation_penalty"
+      ],
+      "status": "processed"
+    },
+    {
+      "category": "no_show",
+      "itemId": 5,
+      "reportId": 5,
+      "orderId": 3,
+      "decision": "uphold",
+      "deduction": 10,
+      "score": 60,
+      "duplicateMerged": true,
+      "repeatDecisionStatus": 409,
+      "ledger": [
+        "-10",
+        "60",
+        "-10",
+        "no_show_penalty"
+      ],
+      "status": "processed"
+    },
+    {
+      "category": "other",
+      "itemId": 6,
+      "reportId": 6,
+      "decision": "reject",
+      "deduction": 0,
+      "score": 60,
+      "duplicateMerged": true,
+      "repeatDecisionStatus": 409,
+      "ledger": [],
+      "status": "rejected"
+    }
+  ],
+  "finalSummary": {
+    "userId": 6,
+    "score": 60,
+    "label": "信用良好",
+    "lowCredit": false,
+    "warning": ""
+  },
+  "creditLogs": {
+    "items": [
+      {
+        "id": 5,
+        "userId": 6,
+        "delta": -10,
+        "balance": 60,
+        "requestedDelta": -10,
+        "reasonType": "no_show_penalty",
+        "refId": 5,
+        "voided": false,
+        "createdAt": "2026-12-23T22:28:22.539601"
+      },
+      {
+        "id": 4,
+        "userId": 6,
+        "delta": -20,
+        "balance": 70,
+        "requestedDelta": -20,
+        "reasonType": "violation_penalty",
+        "refId": 4,
+        "voided": false,
+        "createdAt": "2026-12-23T22:28:22.329734"
+      },
+      {
+        "id": 3,
+        "userId": 6,
+        "delta": -10,
+        "balance": 90,
+        "requestedDelta": -10,
+        "reasonType": "violation_penalty",
+        "refId": 3,
+        "voided": false,
+        "createdAt": "2026-12-23T22:28:22.13599"
+      }
+    ],
+    "total": 3
+  },
+  "assertions": {
+    "realHttp": true,
+    "sessionAndCsrf": true,
+    "duplicateMerged": true,
+    "fixedPenalties": true,
+    "rejectionHasNoLedger": true,
+    "repeatDecisionDoesNotRescore": true,
+    "ledgerSumMatchesBalance": true
+  }
+}

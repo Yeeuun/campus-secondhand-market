@@ -33,7 +33,8 @@ class CreditMySqlTest extends CreditIntegrationTest {
         new ResourceDatabasePopulator(
             new FileSystemResource("src/test/resources/m09-mysql-fixtures.sql"),
             new FileSystemResource("../database/migrations/drafts/V008__m06_m07_review_report.sql"),
-            new FileSystemResource("../database/migrations/drafts/V010__m09_credit.sql")
+            new FileSystemResource("../database/migrations/drafts/V010__m09_credit.sql"),
+            new FileSystemResource("../database/migrations/V015__m09_credit_rules_v27.sql")
         ).execute(source);
         properties.add("spring.datasource.url",()->url);
         properties.add("spring.datasource.driver-class-name",()->"com.mysql.cj.jdbc.Driver");

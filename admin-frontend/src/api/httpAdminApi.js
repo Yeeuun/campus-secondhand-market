@@ -138,7 +138,7 @@ export const httpAdminApi = {
   async listReports() {
     const reasons = {
       false_information: '虚假信息', prohibited_item: '违禁物品', harassment: '骚扰',
-      trade_dispute: '交易纠纷', other: '其他',
+      trade_dispute: '交易纠纷', other: '其他', no_show: '恶意爽约', offsite_fraud: '站外引流 / 诈骗风险',
     }
     return asRows(await request('/admin/reports'), '举报').map((row) => ({
       ...row,

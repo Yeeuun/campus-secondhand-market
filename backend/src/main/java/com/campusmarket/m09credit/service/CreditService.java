@@ -43,7 +43,7 @@ public class CreditService {
         };
         int balance = clamp(before + weight);
         if (!logs.append(review.toUserId(), balance - before, balance, weight,
-            review.isAutoGood() ? "auto_review" : "review", "review", review.id(), LocalDateTime.now(clock))) return;
+            "review", "review", review.id(), LocalDateTime.now(clock))) return;
         accounts.saveScore(review.toUserId(), balance);
     }
 
@@ -53,8 +53,9 @@ public class CreditService {
         Validation.id(reportId);
         var penalty = governance.lockConfirmedPenalty(reportId);
         Validation.id(penalty.userId());
-        if (!Set.of("no_show", "violation").contains(penalty.reasonType()) || penalty.deduction() < 10 || penalty.deduction() > 20)
-            throw BusinessException.invalid("举报处罚须为恶意爽约或违规，扣分范围10至20分");
+        if (!("no_show_penalty".equals(penalty.reasonType()) && penalty.deduction() == 10
+                || "violation_penalty".equals(penalty.reasonType()) && Set.of(10, 20).contains(penalty.deduction())))
+            throw BusinessException.invalid("举报处罚须按举报类型固定扣分");
         int before = accounts.lockScore(penalty.userId());
         int balance = clamp(before - penalty.deduction());
         if (!logs.append(penalty.userId(), balance - before, balance, -penalty.deduction(), penalty.reasonType(), "report", reportId, LocalDateTime.now(clock))) {
@@ -79,7 +80,7 @@ public class CreditService {
         logs.voidReview(reviewId, now);
         int balance = 100;
         for (var log : logs.activeEvents(review.toUserId())) balance = clamp(balance + log.requestedDelta());
-        logs.append(review.toUserId(), balance - before, balance, 0, "hidden_recalculation", "hide", reviewId, now);
+        logs.append(review.toUserId(), balance - before, balance, 0, "review_hidden_recalc", "hide", reviewId, now);
         accounts.saveScore(review.toUserId(), balance);
         governance.auditReviewHidden(adminId, reviewId, text, now);
         return CreditSummary.of(review.toUserId(), balance);
