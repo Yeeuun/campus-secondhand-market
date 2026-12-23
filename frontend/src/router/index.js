@@ -14,6 +14,8 @@ import MyItems from '../views/items/MyItems.vue'
 import Favorites from '../views/items/Favorites.vue'
 import ReviewView from '../views/ReviewView.vue'
 import ReportView from '../views/ReportView.vue'
+import WantedView from '../views/wanted/WantedView.vue'
+import SubscriptionView from '../views/SubscriptionView.vue'
 import { createAuthGuard } from './authGuard.js'
 
 export const router = createRouter({
@@ -26,9 +28,12 @@ export const router = createRouter({
     { path: '/items/:id(\\d+)', name: 'item-detail', component: ItemDetail, meta: { requiresAuth: true } },
     { path: '/my/items', name: 'my-items', component: MyItems, meta: { requiresAuth: true } },
     { path: '/my/favorites', name: 'favorites', component: Favorites, meta: { requiresAuth: true } },
+    { path: '/wanted', name: 'wanted', component: WantedView, meta: { requiresAuth: true } },
+    { path: '/my/wanted', name: 'my-wanted', component: WantedView, meta: { requiresAuth: true } },
     { path: '/me/credit', name: 'my-credit', component: CreditView, meta: { requiresAuth: true } },
     { path: '/me', name: 'me', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/me/blocks', name: 'blocks', component: BlocksView, meta: { requiresAuth: true } },
+    { path: '/me/subscriptions', name: 'subscriptions', component: SubscriptionView, meta: { requiresAuth: true } },
     { path: '/orders', name: 'orders', component: OrdersView, meta: { requiresAuth: true } },
     { path: '/orders/:orderId(\\d+)/review', name: 'review', component: ReviewView, meta: { requiresAuth: true } },
     { path: '/messages', name: 'messages', component: MessagesView, meta: { requiresAuth: true } },

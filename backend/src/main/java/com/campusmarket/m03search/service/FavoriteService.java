@@ -75,4 +75,9 @@ public class FavoriteService implements FavoriteQueryPort {
     public boolean isFavorited(Long userId, Long itemId) {
         return userId != null && itemId != null && favoriteRepository.exists(userId, itemId);
     }
+
+    @Override
+    public List<Long> findFavoriteItemIds(Long userId) {
+        return userId == null ? List.of() : favoriteRepository.findItemIdsByUser(userId, 20);
+    }
 }

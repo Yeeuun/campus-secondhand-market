@@ -40,7 +40,27 @@ public class MessageService {
         long id=repository.create(item.id(),actor,item.sellerId(),item.title(),clock.instant());
         return view(repository.find(id),actor);
     }
-    @Transactional(readOnly=true,isolation=Isolation.READ_COMMITTED)
+    /**
+     * 求购帖联系买家：不关联具体商品，以 -wantedPostId 作为会话业务键（conversation.item_id），
+     * 发起联系的卖家作为 buyer_id、求购发布人作为 seller_id，同一求购帖与同一卖家复用一条会话。
+     */
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public MessageViews.Thread createForWanted(long wantedPostId,long wantedBuyerId,String wantedTitle) {
+        long actor=identity.requireCurrentUserId();
+        if(wantedPostId<=0 || wantedBuyerId<=0) throw invalid();
+        if(wantedBuyerId==actor) throw new M05Exception(400,"SELF_CONVERSATION","不能联系自己的求购帖");
+        lockUsers(actor,wantedBuyerId);
+        checkBlock(actor,wantedBuyerId);
+        long wantedKey=-wantedPostId;
+        Conversation existing=repository.byItem(wantedKey,actor);
+        if(existing!=null) return view(existing,actor);
+        if(!active(users.find(wantedBuyerId))) throw new M05Exception(409,"CONVERSATION_READ_ONLY","对方账号不可用");
+        String safeTitle=(wantedTitle==null||wantedTitle.isBlank())?"求购商品":wantedTitle.trim();
+        String title=safeTitle.length()>240?safeTitle.substring(0,240):safeTitle;
+        long id=repository.create(wantedKey,actor,wantedBuyerId,"求购："+title,clock.instant());
+        return view(repository.find(id),actor);
+    }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public MessageViews.Threads list(Long beforeId,int limit) {
         long actor=identity.requireCurrentUserId(); validatePage(beforeId,null,limit);
         var rows=repository.list(actor,beforeId==null?Long.MAX_VALUE:beforeId,limit+1);
@@ -51,7 +71,7 @@ public class MessageService {
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public MessageViews.Message send(long id,String input) {
         long actor=identity.requireCurrentUserId(); Conversation initial=participant(id,actor);
-        var item=items.lock(initial.itemId());
+        var item=initial.itemId()>0?items.lock(initial.itemId()):null;
         lockUsers(initial.buyerId(),initial.sellerId());
         checkBlock(initial.buyerId(),initial.sellerId());
         Conversation c=repository.lock(id);
@@ -91,6 +111,12 @@ public class MessageService {
         if(blocks.isEitherBlocked(a,b)) throw new M05Exception(409,"USER_BLOCKED","对方或您已设置屏蔽，无法继续交互");
     }
     private MessageViews.Thread view(Conversation c,long actor) {
+        if(c.itemId()<0) {
+            String reason=reason(c,null);
+            return new MessageViews.Thread(c.id(),c.itemId(),c.itemTitle(),"wanted",null,null,actor==c.buyerId(),
+                    users.find(actor==c.buyerId()?c.sellerId():c.buyerId()),repository.unread(c,actor),
+                    c.lastMessageAt(),repository.preview(c.id(),actor),reason!=null,reason);
+        }
         ItemMessagingQuery.Item item;
         try { item=items.find(c.itemId()); } catch(M05Exception unavailable) { item=null; }
         String reason=reason(c,item);
@@ -100,6 +126,7 @@ public class MessageService {
     private String reason(Conversation c,ItemMessagingQuery.Item item) {
         if(!active(users.find(c.buyerId())) || !active(users.find(c.sellerId()))) return "ACCOUNT_UNAVAILABLE";
         if(blocks.isEitherBlocked(c.buyerId(),c.sellerId())) return "USER_BLOCKED";
+        if(c.itemId()<0) return null;
         if(item==null || item.sellerId()!=c.sellerId()) return "ITEM_UNAVAILABLE";
         if("off_shelf".equals(item.status())) return "ITEM_OFF_SHELF";
         if(!Set.of("on_sale","sold").contains(item.status())) return "ITEM_UNAVAILABLE";

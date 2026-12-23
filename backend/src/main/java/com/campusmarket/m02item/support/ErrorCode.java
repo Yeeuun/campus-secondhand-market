@@ -17,7 +17,9 @@ public enum ErrorCode {
     ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),
     SUBSCRIPTION_NOT_FOUND(HttpStatus.NOT_FOUND),
     CATEGORY_NOT_FOUND(HttpStatus.BAD_REQUEST),
-    ITEM_STATE_CONFLICT(HttpStatus.CONFLICT);
+    ITEM_STATE_CONFLICT(HttpStatus.CONFLICT),
+    WANTED_POST_NOT_FOUND(HttpStatus.NOT_FOUND),
+    WANTED_POST_STATE_CONFLICT(HttpStatus.CONFLICT);
 
     private final HttpStatus status;
 

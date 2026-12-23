@@ -5,6 +5,27 @@
       {{ isEdit ? '修改后商品将重新进入审核队列，审核期间仍按当前状态展示' : '填写商品基础信息，发布后即处于“在售”状态并进入管理员审核队列' }}
     </p>
 
+    <section v-if="wantedMatches.length" class="b-wanted-match" aria-labelledby="wanted-match-title">
+      <div class="b-wanted-match-head">
+        <div>
+          <h3 id="wanted-match-title">发布成功！发现 {{ wantedMatches.length }} 条匹配求购需求</h3>
+          <p>系统已按分类与关键词匹配当前在售商品，可直接联系买家沟通。</p>
+        </div>
+        <button type="button" class="b-btn-cancel" @click="router.push(`/items/${publishedItemId}`)">先看商品详情</button>
+      </div>
+      <ul class="b-wanted-list">
+        <li v-for="post in wantedMatches" :key="post.id" class="b-wanted-item">
+          <div class="b-wanted-info">
+            <strong>{{ post.title }}</strong>
+            <span>预算 ¥{{ Number(post.maxPrice || 0).toFixed(2) }} · 成色：{{ wantedConditionLabel(post.conditionExpectation) }} · 分类：{{ post.categoryName || `#${post.categoryId}` }}</span>
+          </div>
+          <button type="button" class="b-assist-apply" :disabled="contactingWantedId === post.id"
+            @click="contactWanted(post)">{{ contactingWantedId === post.id ? '正在创建会话…' : '联系买家' }}</button>
+        </li>
+      </ul>
+      <p v-if="wantedMatchError" class="b-error">{{ wantedMatchError }}</p>
+    </section>
+
     <form class="b-form" @submit.prevent="submit">
       <div class="b-group b-group--title">
         <label class="b-label">商品标题 *</label>
@@ -114,6 +135,14 @@
             </div>
           </div>
 
+          <div v-if="assist.referencePriceMin != null && assist.referencePriceMax != null" class="b-assist-row">
+            <span class="b-assist-label">校内参考价</span>
+            <div class="b-assist-value">
+              <span>¥{{ Number(assist.referencePriceMin).toFixed(2) }} ~ ¥{{ Number(assist.referencePriceMax).toFixed(2) }}</span>
+              <small v-if="assist.priceBasis" class="b-assist-basis">{{ assist.priceBasis }}</small>
+            </div>
+          </div>
+
           <ul v-if="assist.tips && assist.tips.length" class="b-assist-tips">
             <li v-for="(tip, i) in assist.tips" :key="i">{{ tip }}</li>
           </ul>
@@ -144,7 +173,9 @@ import { useRoute, useRouter } from 'vue-router'
 import ImageUploader from '../../components/items/ImageUploader.vue'
 import BaseSelect from '../../components/items/BaseSelect.vue'
 import { getItem, publishItem, updateItem, listCategories, assistItemPublish } from '../../api/m02/index.js'
+import { contactWantedBuyer, getWantedRecommendations } from '../../api/wanted.js'
 import { CONDITION_OPTIONS } from '../../utils/items.js'
+import { wantedConditionLabel } from '../../utils/wanted.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -152,6 +183,10 @@ const isEdit = computed(() => Boolean(route.query.id))
 const categories = ref([])
 const submitting = ref(false)
 const error = ref('')
+const wantedMatches = ref([])
+const publishedItemId = ref(null)
+const contactingWantedId = ref(null)
+const wantedMatchError = ref('')
 
 /** M12 发布辅助状态：assist 为最近一次生成结果，用户点击应用前不会改动表单 */
 const assisting = ref(false)
@@ -214,15 +249,51 @@ async function submit() {
   error.value = validate()
   if (error.value) return
   submitting.value = true
+  wantedMatchError.value = ''
   try {
+    const data = payload()
     const result = isEdit.value
-      ? await updateItem(route.query.id, payload())
-      : await publishItem(payload())
+      ? await updateItem(route.query.id, data)
+      : await publishItem(data)
+    if (!isEdit.value) {
+      try {
+        const matches = await getWantedRecommendations({
+          categoryId: data.categoryId,
+          title: data.title,
+          description: data.description,
+          price: data.price,
+          condition: data.condition,
+        })
+        if (Array.isArray(matches) && matches.length) {
+          wantedMatches.value = matches
+          publishedItemId.value = result.id
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+          return
+        }
+      } catch {
+        // 求购推荐失败不阻塞发布成功后的商品详情跳转
+      }
+    }
     router.push(`/items/${result.id}`)
   } catch (e) {
     error.value = e.message
   } finally {
     submitting.value = false
+  }
+}
+
+async function contactWanted(post) {
+  if (contactingWantedId.value) return
+  contactingWantedId.value = post.id
+  wantedMatchError.value = ''
+  try {
+    const result = await contactWantedBuyer(post.id)
+    if (!result?.conversationId) throw new Error('未返回会话信息')
+    await router.push({ path: '/messages', query: { conversation: String(result.conversationId) } })
+  } catch (e) {
+    wantedMatchError.value = e.message || '发起会话失败，请稍后重试'
+  } finally {
+    contactingWantedId.value = null
   }
 }
 
@@ -235,7 +306,8 @@ async function requestAssist() {
       title: form.title.trim(),
       description: form.description.trim(),
       condition: form.condition,
-      categoryId: form.categoryId
+      categoryId: form.categoryId,
+      imageUrls: form.imageUrls
     })
     assist.value = result || null
   } catch (e) {
@@ -314,6 +386,78 @@ onMounted(async () => {
   font-size: 12px;
   color: #94a3b8;
   line-height: 1.6;
+}
+
+.b-wanted-match {
+  margin-bottom: 18px;
+  padding: 18px;
+  border: 1px solid #c7d2fe;
+  border-radius: 16px;
+  background: #f5f7ff;
+}
+
+.b-wanted-match-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.b-wanted-match-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: #312e81;
+}
+
+.b-wanted-match-head p {
+  margin: 0;
+  font-size: 12px;
+  color: #6366f1;
+}
+
+.b-wanted-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.b-wanted-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e0e7ff;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.b-wanted-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.b-wanted-info strong {
+  font-size: 14px;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.b-wanted-info span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.b-assist-basis {
+  display: block;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .b-form {

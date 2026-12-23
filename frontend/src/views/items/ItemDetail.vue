@@ -149,6 +149,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility, listRelatedItems } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
+import { rememberViewedItem } from '../../utils/recommendationPrefs.js'
 import AiCustomerDialog from '../../components/m14/AiCustomerDialog.vue'
 import { useAiAvailability } from '../../composables/useAiAvailability.js'
 
@@ -174,6 +175,7 @@ const activeImage = computed(() => {
 const related = ref([])
 const relatedImageFailed = ref({})
 /** 防竞态：点击相关推荐切换商品时只采用最后一次请求的结果 */
+let itemLoad = 0
 /** 图片兜底：主图或缩略图 404 时展示占位，不再留白 */
 const mainImageFailed = ref(false)
 const thumbFailed = ref({})
@@ -197,7 +199,6 @@ const needConsult = computed(() => Boolean(
   item.value && item.value.status === 'on_sale' && eligibility.value && !eligibility.value.hasConversation
 ))
 
-let itemLoad = 0
 async function loadEligibility(selected) {
   eligibility.value = null
   if (!item.value || item.value.restricted || item.value.status !== 'on_sale') return
@@ -224,7 +225,7 @@ async function loadRelated(id, seq) {
 }
 
 async function load() {
-  const selected = ++itemLoad
+const selected = ++itemLoad
   loading.value = true
   error.value = ''
   item.value = null
@@ -233,6 +234,7 @@ async function load() {
     const result = await getItem(route.params.id)
     if (selected !== itemLoad) return
     item.value = result
+    if (!result?.restricted) rememberViewedItem(result.id)
     imageIndex.value = 0
     related.value = []
     relatedImageFailed.value = {}
@@ -244,7 +246,6 @@ async function load() {
     if (selected === itemLoad) loading.value = false
   }
 }
-watch(() => route.params.id, () => { aiOpen.value = false; load() })
 
 async function toggleFavorite() {
   actionError.value = ''
@@ -303,6 +304,7 @@ onMounted(async () => {
 /** 从“相关推荐”跳转到另一件商品时复用同一组件，需要按新 ID 重新加载 */
 watch(() => route.params.id, (id, previous) => {
   if (id && String(id) !== String(previous)) {
+    aiOpen.value = false
     load()
   }
 })

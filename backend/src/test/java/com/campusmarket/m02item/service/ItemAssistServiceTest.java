@@ -6,6 +6,9 @@ import com.campusmarket.common.ai.AiRequest;
 import com.campusmarket.common.ai.AiResponse;
 import com.campusmarket.m02item.dto.ItemAssistRequest;
 import com.campusmarket.m02item.dto.ItemAssistResponse;
+import com.campusmarket.m02item.repository.ItemRepository;
+import com.campusmarket.m02item.repository.ItemRepository.PriceStats;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -36,6 +39,47 @@ class ItemAssistServiceTest {
         ObjectProvider<CategoryQueryPort> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(port);
         return provider;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<ItemRepository> itemRepoProvider(ItemRepository repository) {
+        ObjectProvider<ItemRepository> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(repository);
+        return provider;
+    }
+
+    @Test
+    @DisplayName("本地参考估价：优先使用同品类同成色已售均价并生成 ±15% 区间")
+    void localPriceRangeUsesSameConditionSoldAverage() {
+        ItemRepository repository = mock(ItemRepository.class);
+        when(repository.findSoldPriceStats(1L, 2)).thenReturn(new PriceStats(3, new BigDecimal("30.00")));
+        ItemAssistService service = new ItemAssistService(gatewayProvider(null), categoryProvider(null),
+                itemRepoProvider(repository));
+
+        ItemAssistResponse response = service.assist(new ItemAssistRequest(
+                "高数教材", "九成新", 2, 1L, java.util.List.of("/uploads/a.jpg")));
+
+        assertEquals(new BigDecimal("25.50"), response.referencePriceMin());
+        assertEquals(new BigDecimal("34.50"), response.referencePriceMax());
+        assertEquals(3, response.priceSampleCount());
+        assertTrue(response.priceBasis().contains("同成色"));
+    }
+
+    @Test
+    @DisplayName("无历史成交样本时按分类与成色生成参考区间，仍不调用真实 API")
+    void localPriceRangeFallsBackToCategoryBase() {
+        ItemRepository repository = mock(ItemRepository.class);
+        when(repository.findSoldPriceStats(1L, 2)).thenReturn(new PriceStats(0, null));
+        when(repository.findSoldPriceStats(1L, null)).thenReturn(new PriceStats(0, null));
+        ItemAssistService service = new ItemAssistService(gatewayProvider(null), categoryProvider(null),
+                itemRepoProvider(repository));
+
+        ItemAssistResponse response = service.assist(new ItemAssistRequest("高数教材", "九成新", 2, 1L));
+
+        assertEquals(new BigDecimal("15.00"), response.referencePriceMin());
+        assertEquals(new BigDecimal("45.00"), response.referencePriceMax());
+        assertEquals(0, response.priceSampleCount());
+        assertTrue(response.priceBasis().contains("暂无已售样本"));
     }
 
     @Test

@@ -5,7 +5,9 @@ export function profileMenu(userId) {
     { label: '我的信誉分', icon: 'award', to: '/me/credit' },
     { label: '我的订单', icon: 'order', to: '/orders' },
     { label: '我的发布', icon: 'package', to: '/my/items' },
+    { label: '我的求购', icon: 'book', to: '/my/wanted' },
     { label: '我的收藏', icon: 'heart', to: '/my/favorites' },
+    { label: '关键词订阅', icon: 'mail', to: '/me/subscriptions' },
     { label: '黑名单', icon: 'shield', to: '/me/blocks' },
   ]
 }
