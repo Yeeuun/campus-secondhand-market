@@ -1,6 +1,6 @@
 package com.campusmarket.m10audit;
 
-import com.campusmarket.m05message.service.ConversationRiskListener;
+import com.campusmarket.m05message.repository.MessageRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.CookieManager;
@@ -33,6 +33,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** Real HTTP/MySQL acceptance. The spy fails only the synthetic conversation's first delivery. */
@@ -58,7 +61,7 @@ class AERecoveryMySqlHttpTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired ApplicationEventPublisher events;
-    @MockitoSpyBean ConversationRiskListener listener;
+    @MockitoSpyBean MessageRepository messages;
 
     record Result(int status, JsonNode body) {}
     final class Session {
@@ -124,17 +127,19 @@ class AERecoveryMySqlHttpTest {
         var auditAtFailure = new AtomicLong(-1);
         var noticesAtFailure = new AtomicLong(-1);
         doAnswer(invocation -> {
-            var event = (AiAuditIntake.ConversationRiskDetected) invocation.getArgument(0);
-            if (event.conversationId() == conversation) {
+            long noticeConversation = invocation.getArgument(0);
+            if (noticeConversation == conversation) {
                 attempts.incrementAndGet();
                 if (failed.compareAndSet(false, true)) {
-                    auditAtFailure.set(count("SELECT COUNT(*) FROM ai_audit_record WHERE target_type='conversation' AND target_id=? AND source_key=? AND status='success' AND risk_level='high'", conversation, event.sourceKey()));
-                    noticesAtFailure.set(count("SELECT COUNT(*) FROM message WHERE conversation_id=? AND event_key LIKE ?", conversation, "m05-risk:" + event.sourceKey() + ":%"));
-                    throw new IllegalStateException("Synthetic listener failure");
+                    String eventKey = invocation.getArgument(2);
+                    String sourceKey = eventKey.substring("m05-risk:".length(), eventKey.lastIndexOf(':'));
+                    auditAtFailure.set(count("SELECT COUNT(*) FROM ai_audit_record WHERE target_type='conversation' AND target_id=? AND source_key=? AND status='success' AND risk_level='high'", conversation, sourceKey));
+                    noticesAtFailure.set(count("SELECT COUNT(*) FROM message WHERE conversation_id=? AND event_key LIKE ?", conversation, "m05-risk:" + sourceKey + ":%"));
+                    throw new IllegalStateException("Synthetic notice write failure");
                 }
             }
             return invocation.callRealMethod();
-        }).when(listener).onRisk(any());
+        }).when(messages).notice(eq(conversation), anyLong(), anyString(), anyString(), any());
         String path = "/api/v1/conversations/" + conversation + "/messages";
         assertThat(buyer.call("POST", path, java.util.Map.of("content", "普通消息")).status()).isEqualTo(200);
         assertThat(buyer.call("POST", path, java.util.Map.of("content", "废物")).status()).isEqualTo(400);
@@ -148,7 +153,7 @@ class AERecoveryMySqlHttpTest {
         assertThat(failed).isTrue();
         assertThat(auditAtFailure.get()).isEqualTo(1);
         assertThat(noticesAtFailure.get()).isZero();
-        assertThat(attempts.get()).isGreaterThanOrEqualTo(2);
+        assertThat(attempts.get()).isGreaterThanOrEqualTo(3);
         String key = jdbc.queryForObject("SELECT source_key FROM ai_audit_record WHERE target_type='conversation' AND target_id=?", String.class, conversation);
         events.publishEvent(new AiAuditIntake.ConversationRiskDetected(conversation, key));
         assertThat(count("SELECT COUNT(*) FROM ai_audit_record WHERE target_type='conversation' AND target_id=?", conversation)).isEqualTo(1);
