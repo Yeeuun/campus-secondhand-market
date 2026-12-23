@@ -43,7 +43,7 @@ public class ModelOutput {
             if (quote.length() < 2 || !facts.get(source.id()).contains(quote)) throw new IllegalArgumentException("EVIDENCE_MISMATCH");
         }
         String action = node.path("action").asText("NONE");
-        if (!List.of("NONE", "SEARCH", "CONSULT").contains(action)) throw new IllegalArgumentException("INVALID_ACTION");
+        if (!List.of("NONE", "SEARCH", "WANTED", "CONSULT").contains(action)) throw new IllegalArgumentException("INVALID_ACTION");
         return new NaturalAnswer(node.path("answer").asText(), result.sources(), result.needsHuman(), action);
     }
     public AnswerData answer(String raw, Map<String, String> facts, List<String> names) {
@@ -131,6 +131,7 @@ public class ModelOutput {
                 case "rule:report" -> "平台举报规则";
                 case "rule:block" -> "平台拉黑规则";
                 case "guide:search" -> "首页搜索筛选";
+                case "guide:wanted" -> "求购专区";
                 default -> throw new IllegalArgumentException();
             };
         }

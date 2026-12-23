@@ -7,12 +7,13 @@ const props = defineProps({
   itemId: { type: [Number, String], default: null },
   conversationId: { type: [Number, String], default: null },
   scene: { type: String, default: null },
+  wantedAvailable: { type: Boolean, default: false },
   canConsult: { type: Boolean, default: true },
   usable: { type: Boolean, default: true },
   limited: { type: Boolean, default: false },
   retryAfterSeconds: { type: Number, default: null }
 })
-const emit = defineEmits(['consult', 'degraded', 'search'])
+const emit = defineEmits(['consult', 'degraded', 'search', 'wanted'])
 const question = ref(''), entries = ref([]), loading = ref(false), history = ref(null)
 const quick = computed(() => props.scene === 'HOME'
   ? ['交易流程是什么？', '信誉分如何计算？', '如何举报？', '订单什么时候自动完成？']
@@ -96,13 +97,15 @@ async function send() {
             <div v-if="entry.pending" class="typing" role="status" aria-label="正在生成回答"><i></i><i></i><i></i></div>
             <template v-else>
               <p v-if="entry.error || entry.degraded" class="notice">{{ entry.error || (entry.reason === 'USER_RATE_LIMIT' ? limitText(entry.retryAfterSeconds) : reasonText(entry.reason)) }}</p>
-              <p v-if="entry.answer" class="reply">{{ stripDisclaimer(entry.answer, entry.disclaimer || AI_DISCLAIMER) }}</p>
+              <p v-if="scene === 'HOME' && entry.guidance === 'WANTED' && !wantedAvailable" class="reply">当前版本尚未接入求购专区，可先使用首页搜索筛选。</p>
+              <p v-else-if="entry.answer" class="reply">{{ stripDisclaimer(entry.answer, entry.disclaimer || AI_DISCLAIMER) }}</p>
               <div v-if="entry.sources?.length || entry.disclaimer" class="meta">
                 <span v-if="entry.sources?.length">来源：{{ entry.sources.map(source => source.label).join('、') }}</span>
                 <span v-if="entry.disclaimer">{{ entry.disclaimer }}</span>
               </div>
               <slot name="answer-extra" :entry="entry" />
-              <button v-if="scene === 'HOME' && entry.guidance === 'SEARCH'" type="button" class="consult" @click="emit('search')">前往首页搜索筛选</button>
+              <button v-if="scene === 'HOME' && entry.guidance === 'WANTED' && wantedAvailable" type="button" class="consult" @click="emit('wanted')">前往求购专区</button>
+              <button v-else-if="scene === 'HOME' && (entry.guidance === 'SEARCH' || (entry.guidance === 'WANTED' && !wantedAvailable))" type="button" class="consult" @click="emit('search')">前往首页搜索筛选</button>
               <button v-else-if="canConsult && scene !== 'HOME' && entry.needsHuman && (itemId || conversationId)" type="button" class="consult" @click="emit('consult')">咨询卖家</button>
             </template>
           </div>
