@@ -6,12 +6,13 @@ defineProps({
   itemId: { type: [Number, String], default: null },
   conversationId: { type: [Number, String], default: null },
   scene: { type: String, default: null },
+  wantedAvailable: { type: Boolean, default: false },
   canConsult: { type: Boolean, default: true },
   usable: { type: Boolean, default: true },
   limited: { type: Boolean, default: false },
   retryAfterSeconds: { type: Number, default: null }
 })
-const emit = defineEmits(['update:modelValue', 'consult', 'degraded', 'search'])
+const emit = defineEmits(['update:modelValue', 'consult', 'degraded', 'search', 'wanted'])
 </script>
 
 <template>
@@ -19,8 +20,8 @@ const emit = defineEmits(['update:modelValue', 'consult', 'degraded', 'search'])
     width="min(660px, 94vw)" align-center destroy-on-close
     @update:model-value="emit('update:modelValue', $event)">
     <AiCustomerPanel v-if="modelValue" :item-id="itemId" :conversation-id="conversationId"
-      :scene="scene" :can-consult="canConsult" :usable="usable" :limited="limited" :retry-after-seconds="retryAfterSeconds" @consult="canConsult && emit('consult')"
-      @search="emit('search')" @degraded="(reason, seconds) => emit('degraded', reason, seconds)" />
+      :scene="scene" :wanted-available="wantedAvailable" :can-consult="canConsult" :usable="usable" :limited="limited" :retry-after-seconds="retryAfterSeconds" @consult="canConsult && emit('consult')"
+      @search="emit('search')" @wanted="emit('wanted')" @degraded="(reason, seconds) => emit('degraded', reason, seconds)" />
   </el-dialog>
 </template>
 

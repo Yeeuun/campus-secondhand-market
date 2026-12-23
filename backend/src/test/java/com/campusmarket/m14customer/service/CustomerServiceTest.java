@@ -71,6 +71,16 @@ class CustomerServiceTest {
         assertEquals("信息来自平台公开规则，最终以平台说明为准", answer.disclaimer());
         verifyNoInteractions(context);
     }
+    @Test void homeWantedGuidanceRequiresWantedSource() {
+        naturalReply("登录后可进入求购专区发布求购。", "guide:wanted", false, "WANTED");
+        var answer = service.ask(new Question(null, "在哪里发布求购？", null, "HOME"));
+        assertEquals("WANTED", answer.guidance());
+        assertEquals("guide:wanted", answer.sources().get(0).id());
+        naturalReply("可在首页搜索筛选。", "guide:search", false, "WANTED");
+        assertNull(service.ask(new Question(null, "怎么找商品？", null, "HOME")).guidance());
+        naturalReply("可在首页搜索筛选。", "guide:search", false, "SEARCH");
+        assertEquals("SEARCH", service.ask(new Question(null, "怎么找商品？", null, "HOME")).guidance());
+    }
     @Test void visibilityAndConversationAuthorizationPrecedeModel() {
         when(context.conversation(20,2,CustomerContext.Read.IDENTITY)).thenThrow(M14Exception.forbidden());
         assertEquals(403, assertThrows(M14Exception.class, () -> service.ask(new Question(10L,"问题",20L))).status());

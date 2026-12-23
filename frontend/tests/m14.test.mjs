@@ -75,6 +75,39 @@ test('home asks without product context and offers search instead of seller cons
   assert.equal(find(root, n => n.type === 'button' && text(n).includes('咨询卖家')), undefined)
   app.unmount()
 })
+test('home offers wanted navigation only for wanted guidance', async () => {
+  ask = async () => ({ answer: '登录后可发布求购。', guidance: 'WANTED', needsHuman: false })
+  let wanted = false
+  const app = renderer.createApp(defineComponent({ setup: () => () => h(Customer, {
+    scene: 'HOME', wantedAvailable: true, onWanted: () => { wanted = true }
+  }) }))
+  const root = { children: [] }; app.mount(root); await flush()
+  find(root, n => n.type === 'textarea').props.onInput({ target: { value: '如何发布求购？' } })
+  await flush()
+  find(root, n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await flush()
+  find(root, n => n.type === 'button' && text(n).includes('前往求购专区')).props.onClick()
+  assert.equal(wanted, true)
+  assert.equal(find(root, n => n.type === 'button' && text(n).includes('首页搜索筛选')), undefined)
+  app.unmount()
+})
+
+test('home falls back to search when wanted route is unavailable', async () => {
+  ask = async () => ({ answer: '登录后可发布求购。', guidance: 'WANTED' })
+  let searched = false
+  const app = renderer.createApp(defineComponent({ setup: () => () => h(Customer, {
+    scene: 'HOME', wantedAvailable: false, onSearch: () => { searched = true }
+  }) }))
+  const root = { children: [] }; app.mount(root); await flush()
+  find(root, n => n.type === 'textarea').props.onInput({ target: { value: '如何发布求购？' } })
+  await flush()
+  find(root, n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await flush()
+  assert.match(text(root), /尚未接入求购专区/)
+  assert.equal(find(root, n => n.type === 'button' && text(n).includes('前往求购专区')), undefined)
+  find(root, n => n.type === 'button' && text(n).includes('首页搜索筛选')).props.onClick()
+  assert.equal(searched, true)
+  app.unmount()
+})
+
 test('customer sends scoped questions, emits consultation, drops stale responses', async () => {
   calls.length = 0
   const id = ref(1), pending = deferred()

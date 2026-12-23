@@ -70,7 +70,7 @@
 
     <button v-if="aiVisible" type="button" class="home-ai-entry" @click="aiOpen = true">AI 智能客服</button>
     <AiCustomerDialog v-model="aiOpen" scene="HOME" :usable="aiUsable"
-      :limited="aiKind === 'user-limited'" :retry-after-seconds="aiRemaining" @degraded="aiDegraded" @search="focusSearch" />
+      :limited="aiKind === 'user-limited'" :retry-after-seconds="aiRemaining" @degraded="aiDegraded" @search="focusSearch" @wanted="openWanted" :wanted-available="router.hasRoute('wanted')" />
 
     <!-- 分页 -->
     <div v-if="total > pageSize" class="b-pager">
@@ -95,6 +95,11 @@ const router = useRouter()
 const aiOpen = ref(false), searchField = ref(null)
 const { canShow: aiVisible, canUse: aiUsable, kind: aiKind, remaining: aiRemaining, degraded: aiDegraded } =
   useAiAvailability(() => ({ key: 'home' }))
+function openWanted() {
+  if (!router.hasRoute('wanted')) return
+  aiOpen.value = false
+  router.push({ name: 'wanted' })
+}
 function focusSearch() {
   aiOpen.value = false
   nextTick(() => {
