@@ -22,6 +22,10 @@ import java.time.*;
 @ComponentScan(basePackages={"com.campusmarket.m06review","com.campusmarket.m07report","com.campusmarket.m09credit"})
 @Import({DemoJdbcAdapters.class,DemoActorConfiguration.class,FixtureCreditConfiguration.class,DExceptionHandler.class})
 public class M09TestConfiguration {
+    // M10 is outside this isolated credit fixture; its real handoff is covered by M07ReportAuditAcceptanceTest.
+    @Bean com.campusmarket.m10audit.AiAuditIntake auditIntake() {
+        return org.mockito.Mockito.mock(com.campusmarket.m10audit.AiAuditIntake.class);
+    }
     @Bean Clock clock() { return Clock.system(ZoneId.of("Asia/Shanghai")); }
     @Bean ImagePort images() { return (user,urls)->{}; }
     @Bean OncePerRequestFilter fixtureSecurity(ActorPort actors,ObjectMapper json) {

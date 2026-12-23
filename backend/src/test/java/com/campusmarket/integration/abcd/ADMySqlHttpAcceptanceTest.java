@@ -52,12 +52,20 @@ class ADMySqlHttpAcceptanceTest {
     private static final String SECRET = UUID.randomUUID().toString() + UUID.randomUUID();
     @DynamicPropertySource static void database(DynamicPropertyRegistry properties) {
         String user=System.getenv("AD_MYSQL_USERNAME"), password=System.getenv("AD_MYSQL_PASSWORD");
-        if(user==null || user.isBlank() || password==null || password.isEmpty())
+        if(user==null || user.isBlank() || ((password==null || password.isEmpty()) && System.getenv("M07_MYSQL_URL")==null))
             throw new IllegalStateException("Dedicated isolated MySQL credentials required");
         properties.add("spring.datasource.url", () -> URL);
         properties.add("spring.datasource.username", () -> user);
-        properties.add("spring.datasource.password", () -> password);
+        properties.add("spring.datasource.password", () -> password==null?"":password);
         properties.add("m01.verification-secret", () -> SECRET);
+        String localUrl=System.getenv("M07_MYSQL_URL");
+        if(localUrl!=null) {
+            if(!localUrl.matches("jdbc:mysql://127\\.0\\.0\\.1:33080/campus_market_m07_http\\?.*"))
+                throw new IllegalStateException("M07 acceptance requires the dedicated local database");
+            properties.add("spring.datasource.url", () -> localUrl);
+            properties.add("server.address", () -> "127.0.0.1");
+            properties.add("m10.local-model.mode", () -> System.getenv().getOrDefault("M07_MODEL_MODE","success"));
+        }
     }
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
@@ -106,6 +114,44 @@ class ADMySqlHttpAcceptanceTest {
         jdbc.update(connection->{ var statement=connection.prepareStatement(sql,new String[]{"id"});
             for(int i=0;i<args.length;i++) statement.setObject(i+1,args[i]); return statement; },keys);
         return keys.getKey().longValue();
+    }
+    @Test
+    @EnabledIfEnvironmentVariable(named="M07_MYSQL_URL", matches="jdbc:mysql://127\\.0\\.0\\.1:33080/campus_market_m07_http\\?.*")
+    void reportAuditAndScoredReview() throws Exception {
+        assertEquals("campus_market_m07_http",jdbc.queryForObject("SELECT DATABASE()",String.class));
+        String mode=System.getenv().getOrDefault("M07_MODEL_MODE","success");
+        String tag=UUID.randomUUID().toString().replace("-", "").substring(0,16);
+        var buyer=new Session(); var seller=new Session();
+        long a=buyer.login("m07-"+tag+"-a@mail.szpu.edu.cn");
+        long b=seller.login("m07-"+tag+"-b@mail.szpu.edu.cn");
+        long category=jdbc.queryForObject("SELECT id FROM category ORDER BY id LIMIT 1",Long.class);
+        long item=insert("INSERT INTO item(seller_id,category_id,title,price,`condition`,status,audit_status) VALUES(?,?,?,25,2,'on_sale','approved')",b,category,"M07 "+tag);
+        long order=insert("INSERT INTO trade_order(item_id,item_title_snapshot,item_price_snapshot,item_cover_snapshot,buyer_id,seller_id,status,appoint_time,appoint_place,completed_at) VALUES(?,?,25,'',?,?,'completed',NOW(),'test',NOW())",item,"M07 "+tag,a,b);
+        long review=buyer.write("POST","/reviews",Map.of("orderId",order,"level","good","content","M07本地MySQL已计分评价","images",List.of()),201).path("data").path("id").asLong();
+        assertTrue(review>0);
+        assertEquals(102,buyer.get("/users/"+b+"/credit",200).path("data").path("score").asInt());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM credit_score_log WHERE source_type='review' AND ref_id=? AND delta=2 AND is_void=0",Integer.class,review));
+        var body=Map.of("targetType","item","targetId",item,"reason","false_information","description","M07真实HTTP送审验收");
+        long start=System.nanoTime();
+        var first=buyer.write("POST","/reports",body,201).path("data");
+        long elapsed=(System.nanoTime()-start)/1_000_000;
+        long report=first.path("id").asLong();
+        assertTrue(report>0); assertTrue(elapsed<2000);
+        var duplicate=buyer.write("POST","/reports",body,201).path("data");
+        assertEquals(report,duplicate.path("id").asLong());
+        assertTrue(duplicate.path("duplicate").asBoolean());
+        String expected="timeout".equals(mode)?"degraded":"success";
+        long deadline=System.nanoTime()+15_000_000_000L;
+        while(System.nanoTime()<deadline && jdbc.queryForObject("SELECT COUNT(*) FROM ai_audit_record WHERE target_type='report' AND target_id=? AND status=?",Integer.class,report,expected)==0) Thread.sleep(100);
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM ai_audit_record WHERE target_type='report' AND target_id=?",Integer.class,report));
+        var audit=jdbc.queryForMap("SELECT id,status,suggestion,summary,source_key FROM ai_audit_record WHERE target_type='report' AND target_id=?",report);
+        assertEquals(expected,audit.get("status"));
+        assertEquals("report-submit-"+report,audit.get("source_key"));
+        if("timeout".equals(mode)) { assertEquals("manual_review",audit.get("suggestion")); assertTrue(audit.get("summary").toString().contains("超时")); }
+        assertEquals("pending",jdbc.queryForObject("SELECT status FROM report WHERE id=?",String.class,report));
+        var result=Map.of("mode",mode,"reportId",report,"reviewId",review,"reviewRecipient",b,"score",102,"reportResponseMs",elapsed,"audit",audit,"database","campus_market_m07_http","mysqlPort",33080);
+        Files.writeString(Path.of("target/m07-mysql-"+mode+".json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(result));
+        System.out.println("M07 MySQL HTTP: "+json.writeValueAsString(result));
     }
     @Test void isolatedCreditProfileChatAndBlock() throws Exception {
         assertEquals("campus_market_cross_test",jdbc.queryForObject("SELECT DATABASE()",String.class));
