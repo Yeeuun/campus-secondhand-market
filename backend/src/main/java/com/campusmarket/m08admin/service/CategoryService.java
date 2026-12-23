@@ -30,6 +30,11 @@ public class CategoryService {
         return categoryRepository.findAll();
     }
 
+    /** 用户端只读分类（仅启用中的分类），供商品筛选与关键词订阅使用。 */
+    public List<Category> listEnabledCategories() {
+        return categoryRepository.findEnabled();
+    }
+
     @Transactional
     public Category createCategory(long actorId, CategoryRequest request) {
         String name = normalizeAndValidateName(request.name());
