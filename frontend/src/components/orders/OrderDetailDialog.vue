@@ -70,7 +70,7 @@ const reviewLevel = computed(() => ({ good: '好评', medium: '中评', bad: '�
             <span v-else>当前无法评价</span>
           </template>
         </div>
-        <RouterLink class="action-btn" :to="{ path: '/reports/new', query: { targetType: 'order', targetId: order.orderId, orderId: order.orderId } }">举报订单</RouterLink>
+        <RouterLink class="action-btn" :to="{ path: '/reports/new', query: { targetType: 'order', targetId: order.orderId, orderId: order.orderId, returnTo: '/orders' } }">举报订单</RouterLink>
       </div>
       <div class="dialog-actions"><button v-for="action in actions" :key="action" class="action-btn" :class="{ primary: action === 'accept' || action === 'complete' }" :disabled="busy" @click="emit('operate', { order, action })">{{ busy ? '处理中…' : ACTION_LABEL[action] }}</button></div>
     </template>

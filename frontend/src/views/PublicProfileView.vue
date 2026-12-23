@@ -7,6 +7,7 @@ import { getPublicProfile } from '../api/m01/index.js'
 import { getBlocks, blockUser, unblockUser } from '../api/blocks.js'
 import { formatDate } from '../utils/m01.js'
 import { isOwnProfile, userReportLocation, reviewLevelLabel, reviewImages, reviewTime } from '../utils/publicProfile.js'
+import { canGoBack } from '../utils/backNavigation.js'
 import { session } from '../state/session.js'
 import AppIcon from '../components/AppIcon.vue'
 import UserAvatar from '../components/UserAvatar.vue'
@@ -14,9 +15,12 @@ import StatusMessage from '../components/StatusMessage.vue'
 const route = useRoute()
 const router = useRouter()
 function goBack() {
+  // 举报页是弹层式子页面：历史里若压着 /reports/new，回退会重新进入举报页（鬼打墙），
+  // 这种情况直接落到商品列表，避免在两页之间来回。
+  const back = String(window.history.state?.back || '')
   if (/^[1-9]\d*$/.test(String(route.query.fromConversation || ''))) router.push({path:'/messages',query:{conversation:route.query.fromConversation}})
-  else if (window.history.state?.back) router.back()
-  else router.push('/me')
+  else if (canGoBack(back)) router.back()
+  else router.push('/items')
 }
 const profile = ref(null)
 const activelyBlocked = ref(false), blockBusy = ref(false), blockError = ref('')
@@ -66,7 +70,7 @@ onUnmounted(() => generation++)
         <div class="public-identity">
           <UserAvatar :url="profile.user.avatarUrl" :nickname="profile.user.nickname" :size="76" />
           <div><h2>{{ profile.user.nickname }}</h2><p>注册于 {{ formatDate(profile.user.registeredAt) }}</p></div>
-          <div v-if="!ownProfile && session.user" class="identity-actions"><button class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" /> {{ activelyBlocked ? '解除' : '拉黑' }}</button><RouterLink :to="userReportLocation(profile.user.userId)" class="m13-action"><AppIcon name="flag" :size="16" /> 举报</RouterLink></div>
+          <div v-if="!ownProfile && session.user" class="identity-actions"><button class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" /> {{ activelyBlocked ? '解除' : '拉黑' }}</button><RouterLink :to="userReportLocation(profile.user.userId, route.fullPath)" class="m13-action"><AppIcon name="flag" :size="16" /> 举报</RouterLink></div>
         </div>
         <p v-if="blockError" class="block-error" role="alert">{{ blockError }}</p>
         <CreditBadge :client="creditClient" :user-id="Number(profile.user.userId)" />

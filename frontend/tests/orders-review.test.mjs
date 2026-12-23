@@ -47,7 +47,7 @@ test('open completed order loads eligibility and exposes correct links',async()=
  assert.deepEqual(calls,[1]);assert.match(text(root),/正在查询评价资格/)
  pending[0].resolve({canReview:true,reason:'AVAILABLE'});await flush()
  assert.deepEqual(find(root,n=>n.type==='a'&&text(n)==='去评价').props.to,{name:'review',params:{orderId:1}})
- assert.deepEqual(find(root,n=>n.type==='a'&&text(n)==='举报订单').props.to,{path:'/reports/new',query:{targetType:'order',targetId:1,orderId:1}})
+ assert.deepEqual(find(root,n=>n.type==='a'&&text(n)==='举报订单').props.to,{path:'/reports/new',query:{targetType:'order',targetId:1,orderId:1,returnTo:'/orders'}})
  props.order=order(2,'pending_trade');await flush();assert.deepEqual(calls,[1]);assert.doesNotMatch(text(root),/待接入/)
  app.unmount()
 })

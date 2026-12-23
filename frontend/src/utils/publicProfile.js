@@ -16,8 +16,11 @@ export function isOwnProfile(currentId, profileId) {
   return currentId != null && profileId != null && String(currentId) === String(profileId)
 }
 
-export function userReportLocation(userId) {
-  return { path: '/reports/new', query: { targetType: 'user', targetId: String(userId) } }
+export function userReportLocation(userId, returnTo) {
+  const query = { targetType: 'user', targetId: String(userId) }
+  // 带上来源路径，举报页的返回标签与无历史时的落点都能回到这个主页（含 fromConversation 等查询参数）。
+  if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) query.returnTo = returnTo
+  return { path: '/reports/new', query }
 }
 
 export function reviewLevelLabel(level) {

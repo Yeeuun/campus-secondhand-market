@@ -273,8 +273,8 @@ function consult() {
 
 /** 跳转 D 模块举报表单，携带商品 ID（FR-P1-07-01）。 */
 function report() {
-  // 与 D 的举报页约定一致：/reports/new?targetType=item&targetId=商品ID
-  router.push({ path: '/reports/new', query: { targetType: 'item', targetId: item.value.id } })
+  // 与 D 的举报页约定一致：/reports/new?targetType=item&targetId=商品ID；returnTo 供举报页返回时落回本页
+  router.push({ path: '/reports/new', query: { targetType: 'item', targetId: item.value.id, returnTo: route.fullPath } })
 }
 
 function edit() {
