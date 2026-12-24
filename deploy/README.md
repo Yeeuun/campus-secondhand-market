@@ -25,11 +25,38 @@
 
 | 项 | 建议 | 说明 |
 |---|---|---|
-| 规格 | **2C4G，系统盘 40–60G** | JVM 512m + MySQL 8（buffer pool 256M），2G 内存容易 OOM |
+| 规格 | **2C4G 最省心；2C2G 也能跑**（必须加 2G swap + lowmem 叠加层，见 1.1） | JVM 512m + MySQL 8（buffer pool 256M），1C1G 跑不起来 |
 | 地区 | 香港节点（免备案）／境内节点（需 ICP 备案 7–20 个工作日） | 只演示一周就别走备案 |
 | 计费 | 轻量应用服务器**包月**最划算；按量付费只有 CVM/ECS 才有 | 按量一周通常比包月还贵，且**释放实例会连系统盘一起删** |
 | 镜像 | Ubuntu 22.04 LTS | |
 | 防火墙 | 走 IP 模式放行 22、8081、8082；走域名模式放行 22、80、443 | 22 建议限自己 IP |
+
+### 1.1 内存能压到多低
+
+| 规格 | 能不能跑 | 代价 |
+|---|---|---|
+| 2C4G | 能，默认参数直接跑 | 无，省心 |
+| **2C2G** | **能**，是本项目的最低可行配置 | 必须加 2G swap + 挂 `docker-compose.lowmem.yml`；首次镜像构建会慢（10–20 分钟） |
+| 1C2G | 勉强，构建极易 OOM | 不建议，除非在本地构建好镜像再 `docker save/load` 传上去 |
+| 1C1G | **不行** | MySQL 8 起不来 |
+
+2C2G 的两步准备：
+
+```bash
+# ① 开 2G swap（不建 swap，首次构建 maven+vite 会被 OOM 杀掉）
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+# ② 启动时多挂一个 lowmem 叠加层
+docker compose -f deploy/docker/docker-compose.yml \
+               -f deploy/docker/docker-compose.lowmem.yml \
+               -f deploy/docker/docker-compose.http.yml \
+               --env-file deploy/docker/.env up -d --build
+```
+
+`lowmem` 做的事：MySQL 关 `performance_schema`、buffer pool 压到 96M、连接数限 60；JVM 堆 384M、元空间 160M、改 SerialGC。常驻内存从约 1.8G 降到约 1.2G。
+
+**磁盘别跟着缩**：系统盘至少 40G。镜像构建阶段（Maven 依赖 + node_modules + 镜像层）就要吃掉 8–10G，数据库和上传文件还要占地方，20G 很容易在构建到一半时磁盘满。
 
 ## 2. 域名
 
