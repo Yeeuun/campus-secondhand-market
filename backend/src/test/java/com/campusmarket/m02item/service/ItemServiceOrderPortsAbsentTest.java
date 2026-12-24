@@ -60,7 +60,7 @@ class ItemServiceOrderPortsAbsentTest {
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
-                mock(SubscriptionMatchPort.class), mock(SubscriptionNotificationPort.class), environment);
+                mock(SubscriptionMatchPort.class), mock(SubscriptionNotificationPort.class), provider(null), environment);
     }
 
     private static Item sold() {

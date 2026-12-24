@@ -40,7 +40,7 @@ class ItemServiceRestoreZeroPriceTest {
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
                 provider(accounts), provider(null), provider(null), provider(null),
-                mock(SubscriptionMatchPort.class), mock(SubscriptionNotificationPort.class), environment);
+                mock(SubscriptionMatchPort.class), mock(SubscriptionNotificationPort.class), provider(null), environment);
     }
 
     @Test

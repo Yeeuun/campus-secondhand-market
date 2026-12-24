@@ -35,4 +35,10 @@ public class BlockRepository {
         if(eitherDirection) { sql+=" UNION SELECT blocker_id FROM user_block WHERE blocked_id=? AND blocker_id IN ("+marks+")"; args.add(actor); args.addAll(ids); }
         return Set.copyOf(jdbc.queryForList(sql,Long.class,args.toArray()));
     }
+    /** 与 actor 存在任一方向拉黑关系的全部用户 ID，供列表/检索一次性排除，避免逐条判断。 */
+    public Set<Long> allRelated(long actor) {
+        return Set.copyOf(jdbc.queryForList(
+                "SELECT blocked_id FROM user_block WHERE blocker_id=? UNION SELECT blocker_id FROM user_block WHERE blocked_id=?",
+                Long.class, actor, actor));
+    }
 }

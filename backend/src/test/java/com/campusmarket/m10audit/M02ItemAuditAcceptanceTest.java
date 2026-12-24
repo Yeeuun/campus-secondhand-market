@@ -72,7 +72,7 @@ class M02ItemAuditAcceptanceTest {
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(accountLock), provider(null), provider(intake),
-                subscriptionMatch, subscriptionNotification, new MockEnvironment());
+                subscriptionMatch, subscriptionNotification, provider(null), new MockEnvironment());
     }
 
     @Test
