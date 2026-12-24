@@ -14,7 +14,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 /** D-local compatibility: leave ABC's common exception model untouched. */
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
-@RestControllerAdvice(basePackages={"com.campusmarket.m06review","com.campusmarket.m07report"})
+@RestControllerAdvice(basePackages={"com.campusmarket.m06review","com.campusmarket.m07report","com.campusmarket.m09credit"})
 public class DExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ApiResponse<Void>> business(BusinessException e) {

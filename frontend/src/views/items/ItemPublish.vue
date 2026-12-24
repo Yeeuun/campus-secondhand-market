@@ -5,6 +5,27 @@
       {{ isEdit ? '修改后商品将重新进入审核队列，审核期间仍按当前状态展示' : '填写商品基础信息，发布后即处于“在售”状态并进入管理员审核队列' }}
     </p>
 
+    <section v-if="wantedMatches.length" class="b-wanted-match" aria-labelledby="wanted-match-title">
+      <div class="b-wanted-match-head">
+        <div>
+          <h3 id="wanted-match-title">发布成功！发现 {{ wantedMatches.length }} 条匹配求购需求</h3>
+          <p>系统已按分类与关键词匹配当前在售商品，可直接联系买家沟通。</p>
+        </div>
+        <button type="button" class="b-btn-cancel" @click="router.push(`/items/${publishedItemId}`)">先看商品详情</button>
+      </div>
+      <ul class="b-wanted-list">
+        <li v-for="post in wantedMatches" :key="post.id" class="b-wanted-item">
+          <div class="b-wanted-info">
+            <strong>{{ post.title }}</strong>
+            <span>预算 ¥{{ Number(post.maxPrice || 0).toFixed(2) }} · 成色：{{ wantedConditionLabel(post.conditionExpectation) }} · 分类：{{ post.categoryName || `#${post.categoryId}` }}</span>
+          </div>
+          <button type="button" class="b-assist-apply" :disabled="contactingWantedId === post.id"
+            @click="contactWanted(post)">{{ contactingWantedId === post.id ? '正在创建会话…' : '联系买家' }}</button>
+        </li>
+      </ul>
+      <p v-if="wantedMatchError" class="b-error">{{ wantedMatchError }}</p>
+    </section>
+
     <form class="b-form" @submit.prevent="submit">
       <div class="b-group b-group--title">
         <label class="b-label">商品标题 *</label>
@@ -72,6 +93,66 @@
         <ImageUploader v-model="form.imageUrls" :max="9" />
       </div>
 
+      <!-- M12 发布辅助：只生成建议，用户点击后才会写入表单 -->
+      <div class="b-assist">
+        <div class="b-assist-head">
+          <div>
+            <div class="b-assist-title">智能发布辅助</div>
+            <p class="b-assist-sub">
+              根据已填写的标题、描述和成色，生成成色术语、标题与描述建议；只提供参考，不会自动发布。
+            </p>
+          </div>
+          <button type="button" class="b-assist-trigger" :disabled="assisting" @click="requestAssist">
+            {{ assisting ? '生成中…' : '帮我生成建议' }}
+          </button>
+        </div>
+
+        <p v-if="assistError" class="b-error">{{ assistError }}</p>
+
+        <div v-if="assist" class="b-assist-result">
+          <p class="b-assist-source" :class="{ 'is-ai': assist.source === 'ai' }">{{ assistNotice }}</p>
+
+          <div v-if="assist.conditionTerm" class="b-assist-row">
+            <span class="b-assist-label">成色术语</span>
+            <div class="b-assist-value">
+              <span class="b-assist-term">{{ assist.conditionTerm }}</span>
+            </div>
+          </div>
+
+          <div v-if="assist.titleSuggestion" class="b-assist-row">
+            <span class="b-assist-label">标题建议</span>
+            <div class="b-assist-value">
+              <span>{{ assist.titleSuggestion }}</span>
+              <button type="button" class="b-assist-apply" @click="applyTitle">使用该标题</button>
+            </div>
+          </div>
+
+          <div v-if="assist.descriptionSuggestion" class="b-assist-row">
+            <span class="b-assist-label">描述建议</span>
+            <div class="b-assist-value">
+              <p class="b-assist-desc">{{ assist.descriptionSuggestion }}</p>
+              <button type="button" class="b-assist-apply" @click="applyDescription">使用该描述</button>
+            </div>
+          </div>
+
+          <div v-if="assist.referencePriceMin != null && assist.referencePriceMax != null" class="b-assist-row">
+            <span class="b-assist-label">校内参考价</span>
+            <div class="b-assist-value">
+              <span>¥{{ Number(assist.referencePriceMin).toFixed(2) }} ~ ¥{{ Number(assist.referencePriceMax).toFixed(2) }}</span>
+              <small v-if="assist.priceBasis" class="b-assist-basis">{{ assist.priceBasis }}</small>
+            </div>
+          </div>
+
+          <ul v-if="assist.tips && assist.tips.length" class="b-assist-tips">
+            <li v-for="(tip, i) in assist.tips" :key="i">{{ tip }}</li>
+          </ul>
+
+          <div v-if="assist.titleSuggestion || assist.descriptionSuggestion" class="b-assist-actions">
+            <button type="button" class="b-assist-apply" @click="applyAll">全部应用到表单</button>
+          </div>
+        </div>
+      </div>
+
       <p v-if="error" class="b-error">{{ error }}</p>
 
       <div class="b-actions">
@@ -91,8 +172,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ImageUploader from '../../components/items/ImageUploader.vue'
 import BaseSelect from '../../components/items/BaseSelect.vue'
-import { getItem, publishItem, updateItem, listCategories } from '../../api/m02/index.js'
+import { getItem, publishItem, updateItem, listCategories, assistItemPublish } from '../../api/m02/index.js'
+import { contactWantedBuyer, getWantedRecommendations } from '../../api/wanted.js'
 import { CONDITION_OPTIONS } from '../../utils/items.js'
+import { wantedConditionLabel } from '../../utils/wanted.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -100,14 +183,32 @@ const isEdit = computed(() => Boolean(route.query.id))
 const categories = ref([])
 const submitting = ref(false)
 const error = ref('')
+const wantedMatches = ref([])
+const publishedItemId = ref(null)
+const contactingWantedId = ref(null)
+const wantedMatchError = ref('')
 
-/** 下拉选项：首项为占位提示，配合校验阻止空提交 */
+/** M12 发布辅助状态：assist 为最近一次生成结果，用户点击应用前不会改动表单 */
+const assisting = ref(false)
+const assist = ref(null)
+const assistError = ref('')
+const assistNotice = computed(() => {
+  const result = assist.value
+  if (!result) return ''
+  // 后端判定图片识别失败或模型超时：优先展示统一提示语
+  if (result.notice) return result.notice
+  if (result.source === 'ai') return '由 AI 生成，请核对后使用'
+  if (result.aiAvailable) return 'AI 暂不可用，已切换为本地规则建议'
+  return '未配置 AI 模型，以下为本地规则建议'
+})
+
+/** 下拉选项：首项是占位文字（disabled + hidden，不出现在可选列表里），配合校验阻止空提交 */
 const categoryOptions = computed(() => [
-  { value: null, label: '请选择分类' },
+  { value: null, label: '请选择分类', disabled: true, hidden: true },
   ...categories.value.map((c) => ({ value: c.id, label: c.name }))
 ])
 const conditionOptions = [
-  { value: null, label: '请选择成色' },
+  { value: null, label: '请选择成色', disabled: true, hidden: true },
   ...CONDITION_OPTIONS.map((c) => ({ value: c.value, label: c.label }))
 ]
 
@@ -150,16 +251,89 @@ async function submit() {
   error.value = validate()
   if (error.value) return
   submitting.value = true
+  wantedMatchError.value = ''
   try {
+    const data = payload()
     const result = isEdit.value
-      ? await updateItem(route.query.id, payload())
-      : await publishItem(payload())
+      ? await updateItem(route.query.id, data)
+      : await publishItem(data)
+    if (!isEdit.value) {
+      try {
+        const matches = await getWantedRecommendations({
+          categoryId: data.categoryId,
+          title: data.title,
+          description: data.description,
+          price: data.price,
+          condition: data.condition,
+        })
+        if (Array.isArray(matches) && matches.length) {
+          wantedMatches.value = matches
+          publishedItemId.value = result.id
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+          return
+        }
+      } catch {
+        // 求购推荐失败不阻塞发布成功后的商品详情跳转
+      }
+    }
     router.push(`/items/${result.id}`)
   } catch (e) {
     error.value = e.message
   } finally {
     submitting.value = false
   }
+}
+
+async function contactWanted(post) {
+  if (contactingWantedId.value) return
+  contactingWantedId.value = post.id
+  wantedMatchError.value = ''
+  try {
+    const result = await contactWantedBuyer(post.id)
+    if (!result?.conversationId) throw new Error('未返回会话信息')
+    await router.push({ path: '/messages', query: { conversation: String(result.conversationId) } })
+  } catch (e) {
+    wantedMatchError.value = e.message || '发起会话失败，请稍后重试'
+  } finally {
+    contactingWantedId.value = null
+  }
+}
+
+/** 调用 M12 发布辅助：仅传当前已填内容，不提交商品 */
+async function requestAssist() {
+  assisting.value = true
+  assistError.value = ''
+  try {
+    const result = await assistItemPublish({
+      title: form.title.trim(),
+      description: form.description.trim(),
+      condition: form.condition,
+      categoryId: form.categoryId,
+      imageUrls: form.imageUrls
+    })
+    assist.value = result || null
+  } catch (e) {
+    // V2.10 BR-P2-12-01：图片识别失败/超时统一提示手动填写，不阻断发布
+    console.warn('M12 发布辅助调用失败', e)
+    assistError.value = 'AI 助手暂忙，请手动填写'
+  } finally {
+    assisting.value = false
+  }
+}
+
+function applyTitle() {
+  const value = (assist.value?.titleSuggestion || '').slice(0, 40)
+  if (value) form.title = value
+}
+
+function applyDescription() {
+  const value = (assist.value?.descriptionSuggestion || '').slice(0, 1000)
+  if (value) form.description = value
+}
+
+function applyAll() {
+  applyTitle()
+  applyDescription()
 }
 
 onMounted(async () => {
@@ -216,6 +390,78 @@ onMounted(async () => {
   font-size: 12px;
   color: #94a3b8;
   line-height: 1.6;
+}
+
+.b-wanted-match {
+  margin-bottom: 18px;
+  padding: 18px;
+  border: 1px solid #c7d2fe;
+  border-radius: 16px;
+  background: #f5f7ff;
+}
+
+.b-wanted-match-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.b-wanted-match-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: #312e81;
+}
+
+.b-wanted-match-head p {
+  margin: 0;
+  font-size: 12px;
+  color: #6366f1;
+}
+
+.b-wanted-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.b-wanted-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e0e7ff;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.b-wanted-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.b-wanted-info strong {
+  font-size: 14px;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.b-wanted-info span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.b-assist-basis {
+  display: block;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .b-form {
@@ -364,6 +610,143 @@ onMounted(async () => {
   line-height: 1.6;
 }
 
+/* M12 智能发布辅助 */
+.b-assist {
+  padding: 16px 18px;
+  background: #f8fafc;
+  border: 1px dashed #c7d2fe;
+  border-radius: 16px;
+}
+
+.b-assist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.b-assist-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.b-assist-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.6;
+}
+
+.b-assist-trigger {
+  flex-shrink: 0;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4f46e5;
+  background: #fff;
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.b-assist-trigger:hover:not(:disabled) {
+  background: #eef2ff;
+}
+
+.b-assist-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.b-assist-result {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.b-assist-source {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #92400e;
+}
+
+.b-assist-source.is-ai {
+  color: #4338ca;
+}
+
+.b-assist-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.b-assist-label {
+  flex-shrink: 0;
+  width: 64px;
+  padding-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.b-assist-value {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: #0f172a;
+  line-height: 1.6;
+}
+
+.b-assist-term {
+  padding: 1px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-radius: 999px;
+}
+
+.b-assist-desc {
+  flex: 1 1 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.b-assist-apply {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #4338ca;
+  background: #fff;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.b-assist-apply:hover {
+  background: #eef2ff;
+}
+
+.b-assist-tips {
+  padding-left: 18px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.8;
+}
+
+.b-assist-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
 @media (min-width: 640px) {
   .b-card {
     padding: 32px;
@@ -373,20 +756,13 @@ onMounted(async () => {
   }
 }
 
-/* 桌面端恢复横向布局：描述与图片左右并排，充分利用宽度 */
+/* 桌面端也保持单列：商品描述独立一行，商品图片另起一行 */
 @media (min-width: 960px) {
   .b-form {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: 18px 24px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
     align-items: start;
-  }
-  .b-group--title,
-  .b-row3,
-  .b-error,
-  .b-actions,
-  .b-footnote {
-    grid-column: 1 / -1;
   }
   .b-group--desc .b-textarea {
     min-height: 188px;

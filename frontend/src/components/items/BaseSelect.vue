@@ -12,6 +12,7 @@
         :key="String(opt.value)"
         :value="opt.value"
         :disabled="opt.disabled"
+        :hidden="opt.hidden"
       >
         {{ opt.label }}
       </option>
@@ -28,7 +29,10 @@
  */
 const props = defineProps({
   modelValue: { type: [String, Number, null], default: null },
-  /** [{ value, label, disabled? }] */
+  /**
+   * [{ value, label, disabled?, hidden? }]
+   * hidden 用于占位项：只作为未选择时的展示文字，不在展开列表里出现。
+   */
   options: { type: Array, default: () => [] },
   disabled: { type: Boolean, default: false },
   ariaLabel: { type: String, default: '' }

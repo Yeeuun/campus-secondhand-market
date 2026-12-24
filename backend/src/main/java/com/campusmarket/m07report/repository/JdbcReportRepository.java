@@ -34,6 +34,9 @@ public class JdbcReportRepository {
     public Report findById(long id) {
         return jdbc.query("SELECT * FROM report WHERE id=?", mapper(), id).stream().findFirst().orElse(null);
     }
+    public Report lockById(long id) {
+        return jdbc.query("SELECT * FROM report WHERE id=? FOR UPDATE", mapper(), id).stream().findFirst().orElse(null);
+    }
     public Report resolve(long id, String status, String resolution, LocalDateTime now) {
         if(jdbc.update("UPDATE report SET status=?,resolution=?,updated_at=? WHERE id=? AND status='pending'",status,resolution,now,id)==0) {
             if (jdbc.queryForObject("SELECT COUNT(*) FROM report WHERE id=?", Long.class, id) == 0) throw new BusinessException(404,"REPORT_NOT_FOUND","举报不存在");

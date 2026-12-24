@@ -15,6 +15,12 @@ CREATE TABLE IF NOT EXISTS conversation (
  created_at TIMESTAMP(6) NOT NULL,last_message_at TIMESTAMP(6) NOT NULL,
  UNIQUE(item_id,buyer_id),CHECK(buyer_id<>seller_id)
 );
+CREATE TABLE IF NOT EXISTS user_block (
+ blocker_id BIGINT NOT NULL, blocked_id BIGINT NOT NULL,
+ created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(blocker_id,blocked_id), CHECK(blocker_id<>blocked_id)
+);
 CREATE TABLE IF NOT EXISTS message (
  id BIGINT AUTO_INCREMENT PRIMARY KEY,conversation_id BIGINT NOT NULL,sender_id BIGINT, recipient_id BIGINT, event_key VARCHAR(160) UNIQUE, msg_type VARCHAR(20) NOT NULL DEFAULT 'text',
  -- H2 counts UTF-16 units; MySQL utf8mb4 VARCHAR(500) counts code points.
@@ -142,4 +148,14 @@ CREATE TABLE upload_record (
  UNIQUE KEY uq_upload_url(url),
  KEY idx_upload_owner_usage(owner_id,`usage`),
  CONSTRAINT ck_upload_usage CHECK (`usage` IN ('item','review'))
+);
+ALTER TABLE `user` ADD COLUMN credit_score INT NOT NULL DEFAULT 100;
+ALTER TABLE review ADD COLUMN is_hidden BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE review ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP;
+CREATE TABLE IF NOT EXISTS credit_score_log (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL,
+ delta INT NOT NULL, balance INT NOT NULL CHECK(balance BETWEEN 0 AND 120), requested_delta INT NOT NULL,
+ reason_type VARCHAR(32) NOT NULL, source_type VARCHAR(16) NOT NULL, ref_id BIGINT NOT NULL,
+ is_void BOOLEAN NOT NULL DEFAULT FALSE, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
+ CONSTRAINT uq_credit_source UNIQUE(source_type,ref_id)
 );

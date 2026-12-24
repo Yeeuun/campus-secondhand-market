@@ -16,6 +16,7 @@ const adminUrl = import.meta.env.VITE_ADMIN_FRONTEND_URL
       <nav v-if="session.user" class="nav" aria-label="主导航">
         <RouterLink to="/items">逛商品</RouterLink>
         <RouterLink to="/items/publish">发布</RouterLink>
+        <RouterLink to="/wanted">求购</RouterLink>
         <RouterLink to="/messages">站内消息<MessageBadge /></RouterLink>
         <RouterLink to="/me">个人中心</RouterLink>
         <a v-if="session.user.role === 'admin' && adminUrl" :href="adminUrl">管理后台</a>

@@ -2,6 +2,7 @@ package com.campusmarket.m04order.integration;
 
 import com.campusmarket.m04order.repository.TradeOrderRepository;
 import com.campusmarket.m04order.service.OrderApplicationService;
+import com.campusmarket.m04order.service.OrderBlockPort;
 import com.campusmarket.m04order.service.OrderIdentityPort;
 import com.campusmarket.m04order.service.OrderItemPort;
 import com.campusmarket.m04order.service.OrderLockingService;
@@ -40,7 +41,8 @@ class M05OrderConversationAdapterTest {
                 .withBean(OrderIdentityPort.class, () -> mock(OrderIdentityPort.class))
                 .withBean(OrderItemPort.class, () -> mock(OrderItemPort.class))
                 .withBean(TradeOrderRepository.class, () -> mock(TradeOrderRepository.class))
-                .withBean(OrderLockingService.class, () -> mock(OrderLockingService.class));
+                .withBean(OrderLockingService.class, () -> mock(OrderLockingService.class))
+                .withBean(OrderBlockPort.class, () -> mock(OrderBlockPort.class));
         runner.run(context -> {
             assertEquals(0, context.getBeansOfType(M05OrderConversationAdapter.class).size());
             assertEquals(0, context.getBeansOfType(M05OrderNoticeAdapter.class).size());

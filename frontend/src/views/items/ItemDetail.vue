@@ -56,6 +56,7 @@
                 <div class="b-seller-sub">发布于 {{ item.createdAt }} · 仅限校内当面交易</div>
               </div>
             </RouterLink>
+            <CreditBadge v-if="!item.restricted" :client="creditClient" :user-id="Number(item.sellerId)" />
 
             <p v-if="item.restricted" class="b-notice">
               该商品已由卖家下架，仅可查看基础信息。
@@ -66,25 +67,30 @@
           </div>
 
           <div v-if="!item.restricted" class="b-actions">
-            <button class="b-btn b-btn--ghost" @click="toggleFavorite">
-              {{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}
-            </button>
+            <!-- 买家视角：本人是自己的商品时，收藏、咨询、下单、举报都不出现 -->
+            <template v-if="!isOwner">
+              <button class="b-btn b-btn--ghost" @click="toggleFavorite">
+                {{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}
+              </button>
 
-            <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
-            <button v-if="aiVisible" class="b-btn b-btn--consult" @click="aiOpen = true">AI 智能客服</button>
+              <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
+              <button v-if="aiVisible" class="b-btn b-btn--consult" @click="aiOpen = true">AI 智能客服</button>
 
-            <template v-if="item.status === 'on_sale'">
-              <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
-              <span v-if="needConsult" class="b-hint">请先点击「站内咨询」与卖家沟通，约定时间地点后再下单</span>
-              <span v-else-if="!eligibility" class="b-hint">下单资格暂不可用，请稍后刷新</span>
+              <template v-if="item.status === 'on_sale'">
+                <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
+                <span v-if="needConsult" class="b-hint">请先点击「站内咨询」与卖家沟通，约定时间地点后再下单</span>
+                <span v-else-if="!eligibility" class="b-hint">下单资格暂不可用，请稍后刷新</span>
+              </template>
+              <span v-else class="b-hint">当前状态不可下单</span>
+
+              <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
             </template>
-            <span v-else class="b-hint">当前状态不可下单</span>
 
-            <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
-
-            <template v-if="isOwner">
+            <!-- 卖家视角：只保留有效的卖家操作 -->
+            <template v-else>
               <button v-if="item.status !== 'sold'" class="b-btn b-btn--ghost" @click="edit">编辑</button>
               <button v-if="item.status === 'on_sale'" class="b-btn b-btn--danger" @click="offShelf">下架</button>
+              <span v-if="item.status === 'sold'" class="b-hint">该商品已售出</span>
             </template>
           </div>
           <p v-if="actionError" class="b-error">{{ actionError }}</p>
@@ -113,16 +119,42 @@
           </div>
         </div>
       </div>
+
+      <!-- M11 相关推荐：同分类在售商品，后端已按拉黑关系过滤，无结果时不展示 -->
+      <section v-if="!item.restricted && related.length" class="b-related">
+        <h3 class="b-related-title">相关推荐</h3>
+        <div class="b-related-grid">
+          <RouterLink v-for="card in related" :key="card.id" :to="`/items/${card.id}`" class="b-related-card">
+            <div class="b-related-cover">
+              <img
+                v-if="card.coverUrl && !relatedImageFailed[card.id]"
+                :src="card.coverUrl"
+                :alt="card.title"
+                @error="relatedImageFailed[card.id] = true"
+              />
+              <span v-else>暂无图片</span>
+            </div>
+            <div class="b-related-name">{{ card.title }}</div>
+            <div class="b-related-meta">
+              <span class="b-related-price">¥{{ Number(card.price).toFixed(2) }}</span>
+              <span class="b-related-condition">{{ conditionText(card.condition) }}</span>
+            </div>
+          </RouterLink>
+        </div>
+      </section>
     </template>
   </div>
 </template>
 
 <script setup>
+import { creditClient } from '../../api/credit.js'
+import CreditBadge from '../../components/CreditBadge.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility } from '../../api/m02/index.js'
+import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility, listRelatedItems } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
+import { rememberViewedItem } from '../../utils/recommendationPrefs.js'
 import AiCustomerDialog from '../../components/m14/AiCustomerDialog.vue'
 import { useAiAvailability } from '../../composables/useAiAvailability.js'
 
@@ -144,6 +176,11 @@ const activeImage = computed(() => {
   if (!item.value) return ''
   return item.value.images[imageIndex.value] || item.value.images[0] || ''
 })
+/** M11 相关推荐结果；接口失败或为空时整块隐藏 */
+const related = ref([])
+const relatedImageFailed = ref({})
+/** 防竞态：点击相关推荐切换商品时只采用最后一次请求的结果 */
+let itemLoad = 0
 /** 图片兜底：主图或缩略图 404 时展示占位，不再留白 */
 const mainImageFailed = ref(false)
 const thumbFailed = ref({})
@@ -167,7 +204,6 @@ const needConsult = computed(() => Boolean(
   item.value && item.value.status === 'on_sale' && eligibility.value && !eligibility.value.hasConversation
 ))
 
-let itemLoad = 0
 async function loadEligibility(selected) {
   eligibility.value = null
   if (!item.value || item.value.restricted || item.value.status !== 'on_sale') return
@@ -179,8 +215,22 @@ async function loadEligibility(selected) {
   }
 }
 
+async function loadRelated(id, seq) {
+  related.value = []
+  relatedImageFailed.value = {}
+  try {
+    const list = await listRelatedItems(id, 4)
+    if (seq === itemLoad && Array.isArray(list)) {
+      related.value = list
+    }
+  } catch (e) {
+    // 相关推荐是附加信息，失败时静默隐藏，不影响详情与交易流程
+    if (seq === itemLoad) related.value = []
+  }
+}
+
 async function load() {
-  const selected = ++itemLoad
+const selected = ++itemLoad
   loading.value = true
   error.value = ''
   item.value = null
@@ -189,15 +239,18 @@ async function load() {
     const result = await getItem(route.params.id)
     if (selected !== itemLoad) return
     item.value = result
+    if (!result?.restricted) rememberViewedItem(result.id)
     imageIndex.value = 0
+    related.value = []
+    relatedImageFailed.value = {}
     await loadEligibility(selected)
+    if (selected === itemLoad) loadRelated(result.id, selected)
   } catch (e) {
     if (selected === itemLoad) error.value = e.message
   } finally {
     if (selected === itemLoad) loading.value = false
   }
 }
-watch(() => route.params.id, () => { aiOpen.value = false; load() })
 
 async function toggleFavorite() {
   actionError.value = ''
@@ -225,8 +278,8 @@ function consult() {
 
 /** 跳转 D 模块举报表单，携带商品 ID（FR-P1-07-01）。 */
 function report() {
-  // 与 D 的举报页约定一致：/reports/new?targetType=item&targetId=商品ID
-  router.push({ path: '/reports/new', query: { targetType: 'item', targetId: item.value.id } })
+  // 与 D 的举报页约定一致：/reports/new?targetType=item&targetId=商品ID；returnTo 供举报页返回时落回本页
+  router.push({ path: '/reports/new', query: { targetType: 'item', targetId: item.value.id, returnTo: route.fullPath } })
 }
 
 function edit() {
@@ -250,6 +303,14 @@ onMounted(async () => {
     me.value = await getMe({ silent: true })
   } catch (e) {
     me.value = null
+  }
+})
+
+/** 从“相关推荐”跳转到另一件商品时复用同一组件，需要按新 ID 重新加载 */
+watch(() => route.params.id, (id, previous) => {
+  if (id && String(id) !== String(previous)) {
+    aiOpen.value = false
+    load()
   }
 })
 </script>
@@ -648,9 +709,98 @@ onMounted(async () => {
   color: #475569;
 }
 
+/* M11 相关推荐 */
+.b-related {
+  padding: 22px;
+  margin-top: 22px;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-related-title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.b-related-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.b-related-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  color: inherit;
+  text-decoration: none;
+  background: #fff;
+  border: 1px solid #eef2f7;
+  border-radius: 16px;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+.b-related-card:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.1);
+}
+
+.b-related-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  overflow: hidden;
+  font-size: 12px;
+  color: #94a3b8;
+  background: #f8fafc;
+  border-radius: 12px;
+}
+
+.b-related-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.b-related-name {
+  margin: 10px 0 6px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.b-related-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.b-related-price {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--b-danger);
+}
+
+.b-related-condition {
+  font-size: 11px;
+  color: #64748b;
+}
+
 @media (min-width: 768px) {
   .b-detail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .b-related-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

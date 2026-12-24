@@ -1,9 +1,13 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { creditClient } from '../api/credit.js'
+import CreditBadge from '../components/CreditBadge.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getPublicProfile } from '../api/m01/index.js'
+import { getBlocks, blockUser, unblockUser } from '../api/blocks.js'
 import { formatDate } from '../utils/m01.js'
 import { isOwnProfile, userReportLocation, reviewLevelLabel, reviewImages, reviewTime } from '../utils/publicProfile.js'
+import { canGoBack } from '../utils/backNavigation.js'
 import { session } from '../state/session.js'
 import AppIcon from '../components/AppIcon.vue'
 import UserAvatar from '../components/UserAvatar.vue'
@@ -11,11 +15,15 @@ import StatusMessage from '../components/StatusMessage.vue'
 const route = useRoute()
 const router = useRouter()
 function goBack() {
+  // 举报页是弹层式子页面：历史里若压着 /reports/new，回退会重新进入举报页（鬼打墙），
+  // 这种情况直接落到商品列表，避免在两页之间来回。
+  const back = String(window.history.state?.back || '')
   if (/^[1-9]\d*$/.test(String(route.query.fromConversation || ''))) router.push({path:'/messages',query:{conversation:route.query.fromConversation}})
-  else if (window.history.state?.back) router.back()
-  else router.push('/me')
+  else if (canGoBack(back)) router.back()
+  else router.push('/items')
 }
 const profile = ref(null)
+const activelyBlocked = ref(false), blockBusy = ref(false), blockError = ref('')
 const ownProfile = computed(() => isOwnProfile(session.user?.userId, profile.value?.user?.userId))
 const loading = ref(true)
 const error = ref('')
@@ -24,9 +32,28 @@ const sections = [{ key: 'onSale', label: '在售商品' }, { key: 'sold', label
 async function load() {
   const current = ++generation
   loading.value = true; error.value = ''; profile.value = null
-  try { const result = await getPublicProfile(route.params.id); if (current === generation) profile.value = result }
+  try {
+    const result = await getPublicProfile(route.params.id)
+    if (current !== generation) return
+    profile.value = result
+    activelyBlocked.value = false
+    if (!isOwnProfile(session.user?.userId, result.user.userId)) {
+      const entries = await getBlocks()
+      if (current === generation) activelyBlocked.value = entries.some(entry => String(entry.id) === String(result.user.userId))
+    }
+  }
   catch (failure) { if (current === generation) error.value = failure.message }
   finally { if (current === generation) loading.value = false }
+}
+async function toggleBlock() {
+  if (blockBusy.value || ownProfile.value || !profile.value) return
+  blockBusy.value = true; blockError.value = ''
+  try {
+    if (activelyBlocked.value) await unblockUser(profile.value.user.userId)
+    else await blockUser(profile.value.user.userId)
+    activelyBlocked.value = (await getBlocks()).some(entry => String(entry.id) === String(profile.value.user.userId))
+  } catch (failure) { blockError.value = failure.message }
+  finally { blockBusy.value = false }
 }
 watch(() => route.params.id, load, { immediate: true })
 onUnmounted(() => generation++)
@@ -43,8 +70,10 @@ onUnmounted(() => generation++)
         <div class="public-identity">
           <UserAvatar :url="profile.user.avatarUrl" :nickname="profile.user.nickname" :size="76" />
           <div><h2>{{ profile.user.nickname }}</h2><p>注册于 {{ formatDate(profile.user.registeredAt) }}</p></div>
-          <RouterLink v-if="!ownProfile && session.user" :to="userReportLocation(profile.user.userId)" class="report-link"><AppIcon name="flag" :size="15" /> 举报</RouterLink>
+          <div v-if="!ownProfile && session.user" class="identity-actions"><button class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" /> {{ activelyBlocked ? '解除' : '拉黑' }}</button><RouterLink :to="userReportLocation(profile.user.userId, route.fullPath)" class="m13-action"><AppIcon name="flag" :size="16" /> 举报</RouterLink></div>
         </div>
+        <p v-if="blockError" class="block-error" role="alert">{{ blockError }}</p>
+        <CreditBadge :client="creditClient" :user-id="Number(profile.user.userId)" />
         <p v-if="profile.user.bio" class="public-bio">{{ profile.user.bio }}</p>
         <p class="privacy-caption">此页展示公开资料、商品及收到的评价，不展示校园邮箱或登录信息。</p>
         <div class="sections">
@@ -80,6 +109,7 @@ onUnmounted(() => generation++)
 </template>
 
 <style scoped>
+.public-review-images { display:flex; flex-wrap:wrap; gap:8px; }.public-review-images img { width:80px; height:80px; object-fit:cover; border-radius:8px; }
 .public-page { flex: 1; max-width: 1124px; width: 100%; margin: 0 auto; padding: 32px 28px; }
 .back-link { display: inline-block; font-size: 12px; color: #526789; text-decoration: none; margin-bottom: 24px; border:0; background:transparent; }
 .back-link:hover { color: #4338ca; }
@@ -90,9 +120,7 @@ onUnmounted(() => generation++)
 .public-identity > div { min-width: 0; }
 .public-identity p { font-size: 12px; color: #64748b; margin: 0; }
 .public-badge { margin-left: auto; font-size: 11px; display: flex; align-items: center; gap: 6px; color: #4f46e5; flex-shrink: 0; }
-.report-link { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; flex-shrink: 0; padding: 6px 9px; border: 1px solid #d7dff0; border-radius: 8px; color: #526789; text-decoration: none; font-size: 12px; }
-.report-link:hover { background: #e4eaff; color: #4338ca; }
-.report-link:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+.identity-actions{margin-left:auto;display:flex;align-self:flex-start;gap:8px;flex-wrap:wrap}.block-error{color:#9f1239;font-size:12px}
 .public-bio { white-space:pre-wrap; overflow-wrap:anywhere; }
 .privacy-caption { margin: 18px 0 30px; font-size: 11px; color: #64748b; line-height: 1.8; }
 .sections { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }

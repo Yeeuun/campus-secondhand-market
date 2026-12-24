@@ -2,9 +2,13 @@ export function profileMenu(userId) {
   return [
     { label: '个人资料', icon: 'user', to: '/me' },
     { label: '我的公开主页', icon: 'globe', to: `/profiles/${userId}` },
+    { label: '我的信誉分', icon: 'award', to: '/me/credit' },
     { label: '我的订单', icon: 'order', to: '/orders' },
     { label: '我的发布', icon: 'package', to: '/my/items' },
+    { label: '我的求购', icon: 'book', to: '/my/wanted' },
     { label: '我的收藏', icon: 'heart', to: '/my/favorites' },
+    { label: '关键词订阅', icon: 'mail', to: '/me/subscriptions' },
+    { label: '黑名单', icon: 'shield', to: '/me/blocks' },
   ]
 }
 
@@ -12,8 +16,11 @@ export function isOwnProfile(currentId, profileId) {
   return currentId != null && profileId != null && String(currentId) === String(profileId)
 }
 
-export function userReportLocation(userId) {
-  return { path: '/reports/new', query: { targetType: 'user', targetId: String(userId) } }
+export function userReportLocation(userId, returnTo) {
+  const query = { targetType: 'user', targetId: String(userId) }
+  // 带上来源路径，举报页的返回标签与无历史时的落点都能回到这个主页（含 fromConversation 等查询参数）。
+  if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) query.returnTo = returnTo
+  return { path: '/reports/new', query }
 }
 
 export function reviewLevelLabel(level) {

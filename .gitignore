@@ -28,3 +28,6 @@ database/backups/
 .DS_Store
 Thumbs.db
 *.iml
+
+# 需求文档历史版本（本地归档，不入库）
+docs/requirements/_archive/
