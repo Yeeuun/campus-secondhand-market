@@ -144,12 +144,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="subscriptions-page">
-    <div class="breadcrumb"><RouterLink to="/me">个人中心</RouterLink> / 关键词订阅</div>
-    <div class="layout">
+  <main class="subscriptions-page ui-page">
+    <div class="layout ui-profile-layout">
       <ProfileSidebar />
-      <section class="card" aria-labelledby="subscriptions-title">
-        <div class="heading">
+      <section class="card ui-card" aria-labelledby="subscriptions-title">
+        <div class="heading ui-heading">
           <AppIcon name="mail" :size="22" />
           <div>
             <h1 id="subscriptions-title">关键词订阅</h1>
