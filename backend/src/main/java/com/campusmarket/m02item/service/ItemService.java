@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 /**
@@ -65,6 +66,9 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final SubscriptionNotificationPort subscriptionNotification;
     /** 独立测试模式：没有 M01 账号服务，允许账号状态查询降级为「有效」。 */
     private final boolean standaloneMode;
+    /** M04 未启用时的降级告警只打一次：详情页会反复调用，避免刷屏。 */
+    private final AtomicBoolean orderQueryAbsentWarned = new AtomicBoolean();
+    private final AtomicBoolean orderCloseAbsentWarned = new AtomicBoolean();
 
     public ItemService(ItemRepository itemRepository,
                        ItemImageRepository itemImageRepository,
@@ -764,7 +768,14 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
 
     private boolean hasRelatedOrder(Long itemId, Long viewerId) {
         OrderQueryPort port = orderQuery.getIfAvailable();
-        return port != null && port.hasRelatedOrder(itemId, viewerId);
+        if (port == null) {
+            if (orderQueryAbsentWarned.compareAndSet(false, true)) {
+                log.warn("M04 订单模块未启用（m04.order.enabled=false），已售商品对买家的可见性按无权查看降级；"
+                        + "集成与演示环境需显式设置 M04_ORDER_ENABLED=true");
+            }
+            return false;
+        }
+        return port.hasRelatedOrder(itemId, viewerId);
     }
 
     /** 会话参与者查询失败时按不可见降级，避免因 M05 不可用导致详情整页报错。 */
@@ -915,6 +926,9 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         OrderClosePort orderPort = orderClose.getIfAvailable();
         if (orderPort != null) {
             orderPort.closePendingForOffShelf(itemId);
+        } else if (orderCloseAbsentWarned.compareAndSet(false, true)) {
+            log.warn("M04 订单模块未启用（m04.order.enabled=false），商品下架不会关闭该商品的待确认订单；"
+                    + "集成与演示环境需显式设置 M04_ORDER_ENABLED=true");
         }
         ConversationPort conversationPort = conversation.getIfAvailable();
         if (conversationPort != null) {
