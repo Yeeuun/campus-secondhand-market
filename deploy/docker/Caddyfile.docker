@@ -1,0 +1,21 @@
+# Docker 版入口：Caddy 自动申请 Let's Encrypt 证书，两个站点各用一个域名
+# 域名从 deploy/docker/.env 读：USER_DOMAIN（用户端）、ADMIN_DOMAIN（管理端）、ACME_EMAIL
+#
+# 为什么必须两个域名而不是 /admin 子路径：
+#   两个 dist 的静态资源都是绝对路径 /assets/...，挂子路径会 404。
+
+{
+	email {$ACME_EMAIL}
+	# 首次签发证书失败时可临时打开下面这行看详细日志
+	# debug
+}
+
+{$USER_DOMAIN} {
+	encode gzip
+	reverse_proxy web:8081
+}
+
+{$ADMIN_DOMAIN} {
+	encode gzip
+	reverse_proxy web:8082
+}

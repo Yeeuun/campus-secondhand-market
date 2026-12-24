@@ -1,0 +1,13 @@
+.git
+.gitignore
+**/node_modules
+**/dist
+backend/target
+deploy/site
+deploy/runtime
+deploy/logs
+deploy/env
+deploy/docker/.env
+docs
+worklog
+**/*.log

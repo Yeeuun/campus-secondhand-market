@@ -1,0 +1,22 @@
+# 后端镜像：多阶段构建，产出只含 JDK17 + jar 的运行镜像
+# 构建上下文必须是仓库根目录：
+#   docker build -f deploy/docker/Dockerfile.backend -t campusmarket-backend .
+
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /build
+COPY backend/pom.xml ./
+RUN mvn -B -ntp -q dependency:go-offline
+COPY backend/src ./src
+RUN mvn -B -ntp -DskipTests package
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+RUN useradd -r -u 10001 appuser && mkdir -p /app/uploads && chown -R appuser /app
+COPY --from=build /build/target/campusmarket-backend-*.jar /app/app.jar
+ENV JAVA_OPTS="-Xms256m -Xmx512m -Dfile.encoding=UTF-8" \
+    SPRING_PROFILES_ACTIVE=prod \
+    UPLOAD_DIR=/app/uploads \
+    SERVER_PORT=8080
+USER appuser
+EXPOSE 8080
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
