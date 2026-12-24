@@ -756,21 +756,13 @@ onMounted(async () => {
   }
 }
 
-/* 桌面端恢复横向布局：描述与图片左右并排，充分利用宽度 */
+/* 桌面端也保持单列：商品描述独立一行，商品图片另起一行 */
 @media (min-width: 960px) {
   .b-form {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: 18px 24px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
     align-items: start;
-  }
-  .b-group--title,
-  .b-row3,
-  .b-assist,
-  .b-error,
-  .b-actions,
-  .b-footnote {
-    grid-column: 1 / -1;
   }
   .b-group--desc .b-textarea {
     min-height: 188px;
