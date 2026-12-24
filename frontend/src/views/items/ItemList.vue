@@ -51,8 +51,8 @@
       <p v-if="categoriesError" class="b-tip">{{ categoriesError }}</p>
     </div>
 
-    <!-- 猜你喜欢：结合近浏览 / 收藏 / 检索偏好，无行为时回退最新在售 -->
-    <section v-if="recommended.length" class="b-panel b-recommend" aria-labelledby="recommend-title">
+    <!-- 猜你喜欢：仅浏览态展示，检索态把结果直接放到筛选卡下面，避免必须下滑才能看到搜索结果 -->
+    <section v-if="showRecommend" class="b-panel b-recommend" aria-labelledby="recommend-title">
       <div class="b-recommend-head">
         <h2 id="recommend-title" class="b-result-title">猜你喜欢</h2>
         <span class="b-result-hint">根据你的近期浏览、收藏与检索偏好推荐</span>
@@ -64,8 +64,8 @@
 
     <!-- 结果头 -->
     <div class="b-result-head">
-      <h2 class="b-result-title">精选在售（{{ total }}）</h2>
-      <span class="b-result-hint">仅展示在售商品 · 卖家同意下单后转为已售</span>
+      <h2 class="b-result-title">{{ searching ? '搜索结果' : '精选在售' }}（{{ total }}）</h2>
+      <span class="b-result-hint">{{ searching ? searchingHint : '仅展示在售商品 · 卖家同意下单后转为已售' }}</span>
     </div>
 
     <!-- 状态区 -->
@@ -98,7 +98,7 @@ import { useRouter } from 'vue-router'
 import ItemCard from '../../components/items/ItemCard.vue'
 import BaseSelect from '../../components/items/BaseSelect.vue'
 import { listItems, listCategories, listRecommendedItems } from '../../api/m02/index.js'
-import { CONDITION_OPTIONS } from '../../utils/items.js'
+import { CONDITION_OPTIONS, hasActiveQuery } from '../../utils/items.js'
 import { recommendationPrefs, rememberSearch, rememberViewedItem } from '../../utils/recommendationPrefs.js'
 import AiCustomerDialog from '../../components/m14/AiCustomerDialog.vue'
 import { useAiAvailability } from '../../composables/useAiAvailability.js'
@@ -135,6 +135,20 @@ const q = reactive({
   minPrice: '',
   maxPrice: '',
   conditions: []
+})
+
+/** 检索态：有关键词或任一筛选条件，此时隐藏推荐区，让结果紧贴筛选卡 */
+const searching = computed(() => hasActiveQuery(q))
+const showRecommend = computed(() => recommended.value.length > 0 && !searching.value)
+const searchingHint = computed(() => {
+  const parts = []
+  if (q.keyword) parts.push(`关键词「${q.keyword}」`)
+  if (q.categoryId) {
+    const hit = categories.value.find((c) => c.id === q.categoryId)
+    parts.push(`分类「${hit ? hit.name : q.categoryId}」`)
+  }
+  if (q.conditions.length) parts.push(`${q.conditions.length} 个成色条件`)
+  return parts.length ? `当前筛选：${parts.join(' · ')}` : '仅展示在售商品 · 卖家同意下单后转为已售'
 })
 
 function buildParams(p) {
@@ -179,7 +193,9 @@ function search(p) {
   page.value = p
   rememberSearch({ keyword: q.keyword, categoryId: q.categoryId })
   load()
-  loadRecommended()
+  // 检索态不拉推荐：推荐按近期检索偏好召回，检索时展示只会把结果压到下面
+  if (searching.value) recommended.value = []
+  else loadRecommended()
 }
 
 function reset() {
