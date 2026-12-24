@@ -36,3 +36,17 @@
 在 `http://127.0.0.1:5180/me/subscriptions` 登录合成账号后，商品分类下拉框无法加载，表单出现红色“服务暂时不可用，请稍后重试”。无分类的关键词订阅仍能新增、显示和删除。前端 `SubscriptionView.vue` 调用 `listCategories()`，后者请求 `/api/v1/categories`；当前后端仅找到 `/api/v1/admin/categories` 的分类管理接口。分类筛选订阅因此未通过浏览器验收。复现截图为 [订阅分类不可用](acceptance/ab/subscription-category-unavailable.png)。需 B 与 E 核对公开分类接口契约并由对应负责人修复，本轮不改他们的业务代码。
 
 正式迁移编号及统一数据库设计仍需团队确认。更大并发范围留待后续验收。A/B 页面验收目前为部分通过，待分类接口问题解决后复验。
+
+## 公共分类接口修复复验（2026-12-23）
+
+在干净的 `zc` 上将 B 的 `2f803c6031f81cc1c1c3258fbee8d70272b73a27` 普通合并为 `035f6c0fb89ec54a98c1f278166d1c1ca00b54c3`。B 的这次增量只有 `CategoryPublicController` 和对应测试；新增 `GET /api/v1/categories`，复用 E 的 `CategoryService`。E 的管理接口仍位于 `GET /api/v1/admin/categories`，路径不冲突。旧版 18086/5180 服务没有停止；合并代码使用 `scripts/Start-ABCategoryAcceptance.ps1` 启动在 18088/5182，连接独立库 `campus_market_cross_test`。
+
+| 复验项目 | 结果 | 实际证据 |
+| --- | --- | --- |
+| 普通用户公共分类 | 通过 | 合成账号 84 登录后，`/me/subscriptions`、`/items/publish`、`/items` 均加载 5 个现有启用分类；无先前的“服务暂时不可用”。H2 公共接口测试断言 HTTP 200 及 `OK` 响应。 |
+| 停用分类及停用父级的子分类 | 通过 | 独立库临时插入 900000 停用父级、900001 启用子级、900002 启用父级、900003 停用子级；浏览器刷新后筛选框仅出现 900002。四条临时分类已删除，剩余 0 条。H2 测试还断言相同过滤规则。 |
+| 分类订阅选择并保存 | 通过 | 在 `/me/subscriptions` 选择“数码”并保存合成关键词“分类修复联调”；页面显示“订阅已添加”及“分类：数码”，独立库 `keyword_subscription` 中账号 84、分类 2 的记录为 1 条。 |
+| 商品发布页和首页分类 | 通过 | `/items/publish` 的“选择商品分类”及 `/items` 的“按分类筛选”均展示分类；首页真实库临时分类过滤结果如上。未实际发布商品。 |
+| 管理端接口回归 | 通过 | `CategoryAdminApplicationTest` 4/4：普通用户访问管理分类 HTTP 403，分类启停及错误响应保持原契约；新增公共接口测试 2/2，合计定向回归 6/6。 |
+
+临时分类测试前已备份独立库至忽略目录 `database/backups/campus_market_cross_test_before_category_filter_20261223_220047.sql`（116755 字节）；未操作正式库。原“分类下拉加载失败”缺陷已由 B 的修复解决，旧截图保留为历史复现证据。上述浏览器和 H2 结果不能替代完整 B/E 分类治理及正式迁移验收。
