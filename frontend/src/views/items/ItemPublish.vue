@@ -202,13 +202,13 @@ const assistNotice = computed(() => {
   return '未配置 AI 模型，以下为本地规则建议'
 })
 
-/** 下拉选项：首项为占位提示，配合校验阻止空提交 */
+/** 下拉选项：首项是占位文字（disabled + hidden，不出现在可选列表里），配合校验阻止空提交 */
 const categoryOptions = computed(() => [
-  { value: null, label: '请选择分类' },
+  { value: null, label: '请选择分类', disabled: true, hidden: true },
   ...categories.value.map((c) => ({ value: c.id, label: c.name }))
 ])
 const conditionOptions = [
-  { value: null, label: '请选择成色' },
+  { value: null, label: '请选择成色', disabled: true, hidden: true },
   ...CONDITION_OPTIONS.map((c) => ({ value: c.value, label: c.label }))
 ]
 
