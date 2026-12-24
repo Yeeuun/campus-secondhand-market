@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,6 +23,11 @@ public class OrderUnavailableController {
 
     @RequestMapping(path = "/{id}", method = RequestMethod.GET)
     public ResponseEntity<ApiResponse<Void>> detailUnavailable(@PathVariable long id) {
+        return unavailable();
+    }
+
+    @PutMapping("/{id}/{action:accept|reject|cancel|complete}")
+    public ResponseEntity<ApiResponse<Void>> decisionUnavailable(@PathVariable long id) {
         return unavailable();
     }
 }
