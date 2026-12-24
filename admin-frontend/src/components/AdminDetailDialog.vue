@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { adminApi } from '../api/adminApi.js'
 
-const props = defineProps({ kind: String, row: Object })
+const props = defineProps({ kind: String, row: Object, focus: String })
 const emit = defineEmits(['close', 'review', 'error'])
 const loading = ref(true)
 const error = ref('')
@@ -17,6 +17,12 @@ let active = true
 const labels = { on_sale: '在售', sold: '已售', off_shelf: '已下架', pending: '待审核', approved: '已通过', rejected: '已驳回', upheld: '已成立', active: '正常', banned: '已封禁', pending_confirm: '待卖家确认', pending_trade: '待交易', completed: '已完成', cancelled: '已取消' }
 const reasonLabels = { false_information: '虚假信息', prohibited_item: '违禁物品', harassment: '骚扰', trade_dispute: '交易纠纷', other: '其他', no_show: '恶意爽约', offsite_fraud: '站外引流 / 诈骗风险' }
 const label = (value) => labels[value] || value || '—'
+const resolutionActions = { force_off_shelf_item: '已强制下架商品', suspend_user: '已封禁用户', cancel_order: '已取消违规订单' }
+function formatResolution(value) {
+  if (!value) return ''
+  const match = /^([a-z_]+)[；;]\s*(.*)$/.exec(value)
+  return match && resolutionActions[match[1]] ? `${resolutionActions[match[1]]}；${match[2]}` : value
+}
 
 async function load() {
   loading.value = true
@@ -79,10 +85,14 @@ onUnmounted(() => { active = false; previousFocus?.focus() })
 <template>
   <div class="modal-backdrop" @click.self="emit('close')" @keydown="onKeydown">
     <section class="modal-card detail-card" role="dialog" aria-modal="true" aria-labelledby="detail-title" :aria-busy="loading">
-      <div class="modal-heading"><div><span class="modal-eyebrow">{{ kind === 'product' ? '商品审核' : '举报处置' }}</span><h3 id="detail-title">{{ kind === 'product' ? '商品详情' : '举报详情' }} #{{ row.id }}</h3></div><button ref="closeButton" class="modal-close" aria-label="关闭详情" @click="emit('close')">×</button></div>
+      <div class="modal-heading"><div><span class="modal-eyebrow">{{ kind === 'product' ? '商品审核' : '举报处置' }}</span><h3 id="detail-title">{{ kind === 'product' ? '商品详情' : focus === 'resolution' ? '处理详情' : '举报详情' }} #{{ row.id }}</h3></div><button ref="closeButton" class="modal-close" aria-label="关闭详情" @click="emit('close')">×</button></div>
       <p v-if="loading" role="status">正在加载详情…</p>
       <div v-else-if="error" role="alert"><p>{{ error }}</p><button class="button button-quiet" @click="load">重新加载</button></div>
       <template v-else>
+        <div v-if="focus === 'resolution' && detail?.report.resolution" class="decision-context">
+          <strong>处置结果 <span class="status" :class="detail.report.status === 'rejected' ? 'status-rejected' : 'status-approved'">{{ detail.report.status === 'rejected' ? '举报不成立' : '已成立并处置' }}</span></strong>
+          <p>{{ formatResolution(detail.report.resolution) }}</p>
+        </div>
         <p v-if="detail" class="form-hint">关联对象显示当前信息，可能与举报提交时不同；当前举报记录没有独立证据图片。</p>
         <div class="decision-context">
           <strong>AI 审核记录{{ aiRecords.length ? `（${aiRecords.length}）` : '' }}</strong>
@@ -104,7 +114,7 @@ onUnmounted(() => { active = false; previousFocus?.focus() })
             <dt>完整说明</dt><dd>{{ detail.report.description || '未填写说明' }}</dd>
             <dt>提交时间</dt><dd>{{ detail.report.createdAt }}</dd>
             <dt>处理状态</dt><dd>{{ detail.report.status === 'pending' ? '待处理' : label(detail.report.status) }}</dd>
-            <dt>处置结果</dt><dd>{{ detail.report.resolution || '尚未处置' }}</dd>
+            <dt>处置结果</dt><dd>{{ formatResolution(detail.report.resolution) || '尚未处置' }}</dd>
             <dt>关联订单</dt><dd>{{ detail.report.linkedOrderId ? `#${detail.report.linkedOrderId}` : '无' }}</dd>
           </dl>
           <div v-if="detail.report.targetType === 'user'" class="decision-context">
@@ -141,7 +151,7 @@ onUnmounted(() => { active = false; previousFocus?.focus() })
           </dl>
           <div class="detail-images"><a v-for="(url, index) in product.images" :key="url" :href="url" target="_blank" rel="noopener noreferrer"><img :src="url" :alt="`商品图片 ${index + 1}，点击查看原图`" /></a></div>
           <p v-if="!product.images?.length" class="form-hint">暂无商品图片。</p>
-          <p v-if="kind === 'product'" class="form-hint">商品保持先发后审；审核通过只更新审核状态。</p>
+          <p v-if="kind === 'product'" class="form-hint">商品保持先发后审；更新当前最新审核状态。</p>
         </template>
         <div class="modal-actions">
           <button class="button button-quiet" @click="emit('close')">关闭</button>
@@ -151,7 +161,7 @@ onUnmounted(() => { active = false; previousFocus?.focus() })
           </template>
           <template v-if="detail?.report.status === 'pending'">
             <button class="button button-quiet" @click="emit('review', 'report', detail.report, 'reject')">驳回</button>
-            <button class="button button-primary" @click="emit('review', 'report', detail.report, 'uphold')">成立并处置</button>
+            <button class="button button-danger-light" @click="emit('review', 'report', detail.report, 'uphold')">成立并处置</button>
           </template>
         </div>
       </template>
