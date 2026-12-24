@@ -28,3 +28,19 @@ test('risk term changes distinguish new warnings from ordinary editing', () => {
   assert.ok(softRiskTerms('微信 押金').includes('押金'))
   assert.deepEqual(softRiskTerms('普通内容'),[])
 })
+
+test('sexual suggestions warn while explicit solicitation is blocked', () => {
+  for (const text of ['搞黄吗', '搞 黄 吗', '搞黄色', '开房吗', '今晚开 房 吗', '一起开房', '想跟你睡', '求性感照', '要不要约Ｐ']) {
+    assert.deepEqual(assessMessage(text), { hard: false, soft: true })
+    assert.equal(showRiskBanner(assessMessage(text), false), true)
+  }
+  for (const text of ['一起约炮', '约 炮 吗', '约炮', '要不要一起做爱', '想跟你做爱', '给我裸照', '求一张裸体照', '想看你的私密裸照']) {
+    assert.equal(assessMessage(text).hard, true, text)
+    assert.equal(showRiskBanner(assessMessage(text), false), true)
+  }
+  for (const text of ['黄色连衣裙，成人均可穿', '性教育教材，九成新', '约个时间当面交易', '黄色裸眼 3D 海报', '睡觉用的枕头', '开房间放书', '酒店可以开房吗', '出差一起开房报销', '民宿开房需预约']) {
+    assert.deepEqual(assessMessage(text), { hard: false, soft: false }, text)
+  }
+  assert.equal(assessMessage('搞黄吗 裸聊').hard, true)
+  assert.deepEqual(assessMessage('交易搞黄了'), { hard: false, soft: false })
+})

@@ -70,7 +70,13 @@ class AsyncAiAuditIntake implements AiAuditIntake {
         try {
             task = modelWorkers.submit(() -> {
                 try {
-                    result.complete(model.inspect(target, text, images));
+                    var inspected = model.inspect(target, text, images);
+                    if (target == Target.conversation && key.matches("m05:[0-9]+:[0-9]+")) {
+                        String provider = model instanceof DeepSeekAuditModel ? "deepseek"
+                                : model instanceof LocalAuditModel ? "local" : "other";
+                        log.info("M10 conversation model response validated target={} source={} provider={}", id, key, provider);
+                    }
+                    result.complete(inspected);
                 } catch (InterruptedException error) {
                     Thread.currentThread().interrupt();
                     result.completeExceptionally(error);

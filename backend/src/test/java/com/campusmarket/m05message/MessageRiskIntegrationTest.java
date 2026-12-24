@@ -49,6 +49,23 @@ class MessageRiskIntegrationTest extends MessageAcceptance {
     }
     long published() { return events.stream(MessageRiskEvent.class).count(); }
 
+    @Test void sexualSuggestionsUseExistingThresholdAndHardBlocksAreNotSubmitted() {
+        long id = conversation();
+        messages.send(id, "酒店可以开房吗");
+        messages.send(id, "性教育教材，约个时间交易");
+        messages.send(id, "开房吗");
+        messages.send(id, "搞 黄 吗");
+        assertThat(count(id)).isZero();
+        long before = jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=?", Long.class, id);
+        code(() -> messages.send(id, "约炮吗"), "CONTACT_BLOCKED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE conversation_id=?", Long.class, id))
+                .isEqualTo(before);
+        assertThat(published()).isZero();
+        messages.send(id, "求性感照");
+        assertThat(count(id)).isEqualTo(1);
+        assertThat(published()).isEqualTo(1);
+    }
+
     @Test void tcP210RiskAndCooldown() {
         long id = conversation();
         messages.send(id, "正常价格 100 元");

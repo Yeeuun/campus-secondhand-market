@@ -3,16 +3,17 @@ import { creditClient } from '../api/credit.js'
 import CreditBadge from '../components/CreditBadge.vue'
 
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { confirmConversationRead } from '../utils/messageUnread.js'
 import { useRoute, useRouter } from 'vue-router'
 import { session } from '../state/session.js'
 import * as api from '../api/m05/index.js'
 import { getBlocks, blockUser, unblockUser } from '../api/blocks.js'
 import AppIcon from '../components/AppIcon.vue'
-import { mergeMessages, canSendThread, textLength, readOnlyText, startPolling, canOpenOrder, peerProfileRoute, showRiskBanner, nearBottom, showSystemTime } from '../utils/messages.js'
+import { mergeMessages, canSendThread, textLength, readOnlyText, startPolling, canOpenOrder, peerProfileRoute, showRiskBanner, nearBottom, showSystemTime, shouldSendOnEnter } from '../utils/messages.js'
 import MessageBubble from '../components/MessageBubble.vue'
 import CreateOrderDialog from '../components/orders/CreateOrderDialog.vue'
 import UserAvatar from '../components/UserAvatar.vue'
-import { assessMessage, softRiskTerms } from '../utils/moderation.js'
+import { assessMessage, sexualRisk, softRiskTerms } from '../utils/moderation.js'
 import { listNotifications, readNotification, readAllNotifications } from '../api/notifications.js'
 import { notificationItemRoute, mergeNotificationPages } from '../utils/notifications.js'
 import AiCustomerDialog from '../components/m14/AiCustomerDialog.vue'
@@ -20,10 +21,20 @@ import AiSummaryPanel from '../components/m14/AiSummaryPanel.vue'
 import { useAiAvailability } from '../composables/useAiAvailability.js'
 
 const route = useRoute(), router = useRouter()
+const previewMode = import.meta.env.VITE_ISOLATED_PREVIEW === 'true'
+const page = ref(null), keyboardOpen = ref(false)
+function updateVisualViewport() {
+  const viewport = window.visualViewport
+  if (!viewport) return
+  keyboardOpen.value = window.innerHeight - viewport.height > 120
+  page.value?.style.setProperty('--visual-height', `${viewport.height}px`)
+}
 const threads = ref([]), current = ref(null), messages = ref([]), draft = ref('')
 const error = ref(''), loading = ref(true), sending = ref(false), switching = ref(false)
+const sendError = ref('')
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
 const dismissedRisk = ref(false), orderOpen = ref(false)
+const threadsExpanded = ref(false)
 const thumbnailFailed = ref(false)
 watch(() => current.value?.itemThumbnailUrl, () => { thumbnailFailed.value = false })
 const aiOpen = ref(false)
@@ -80,10 +91,17 @@ async function markAllNotificationsRead() {
 }
 function notificationTime(value) { return value ? new Date(value).toLocaleString('zh-CN') : '' }
 const risk = computed(() => assessMessage(draft.value))
+const riskHint = computed(() => risk.value.hard
+  ? '消息可能包含违规内容或外部联系方式，请修改后发送。'
+  : sexualRisk(draft.value)
+  ? '请保持交流礼貌，避免性骚扰或不当招揽。'
+  : '请在站内沟通，谨慎对待站外联系和提前付款。')
 watch(draft, (value, previous) => {
+  sendError.value = ''
   const previousTerms = new Set(softRiskTerms(previous))
   const currentTerms = softRiskTerms(value)
-  if (!currentTerms.length || currentTerms.some(term => !previousTerms.has(term))) dismissedRisk.value = false
+  if (!currentTerms.length || currentTerms.some(term => !previousTerms.has(term)) ||
+      (assessMessage(value).hard && !assessMessage(previous).hard)) dismissedRisk.value = false
 })
 function scrollToBottom() {
   const element = historyContainer.value
@@ -92,7 +110,13 @@ function scrollToBottom() {
 }
 function onHistoryScroll() { if (nearBottom(historyContainer.value)) hasNewMessages.value = false }
 let alive = true, generation = 0, stopPolling = () => {}, refreshing = false
+const composing = ref(false)
 const canSend = computed(() => canSendThread(current.value, draft.value, sending.value, switching.value))
+function onComposerKeydown(event) {
+  if (!shouldSendOnEnter(event, composing.value)) return
+  event.preventDefault()
+  if (canSend.value) send()
+}
 async function loadList(append = false) {
   const data = await api.conversations(append ? { beforeId: listBefore.value } : {})
   if (!alive) return
@@ -101,11 +125,12 @@ async function loadList(append = false) {
   totalUnread.value = data.totalUnread
 }
 async function readVisible(thread, rows) {
-  if (rows.length && !document.hidden && alive) await api.markRead(thread.id, rows.at(-1).id)
+  if (rows.length && !document.hidden && alive) await confirmConversationRead(api.markRead, thread.id, rows, window)
 }
 async function select(id) {
+  threadsExpanded.value = false
   const selected = ++generation
-  switching.value = true; error.value = ''; messages.value = []; current.value = null; draft.value = ''
+  switching.value = true; error.value = ''; sendError.value = ''; messages.value = []; current.value = null; draft.value = ''
   dismissedRisk.value = false; orderOpen.value = false
   hasNewMessages.value = false
   try {
@@ -172,7 +197,7 @@ async function older() {
 async function send() {
   if (!canSend.value) return
   const id = current.value.id, selected = generation, text = draft.value
-  sending.value = true; error.value = ''
+  sending.value = true; sendError.value = ''
   try {
     const message = await api.sendMessage(id, text)
     if (!alive || selected !== generation) return
@@ -183,7 +208,7 @@ async function send() {
     await refresh()
   } catch (failure) {
     if (alive && selected === generation) {
-      error.value = failure.message // Keep input after CONTACT_BLOCKED and other failures.
+      sendError.value = failure.message // Keep input after CONTACT_BLOCKED and other failures.
       if (failure.code === 'CONVERSATION_READ_ONLY' || failure.code === 'USER_BLOCKED') {
         const data = await api.history(id).catch(() => null)
         if (data && alive && selected === generation) current.value = data.conversation
@@ -217,6 +242,8 @@ async function startConsultation() {
 }
 watch(() => session.user, user => { if (!user) router.replace('/login?redirect=/messages') })
 onMounted(async () => {
+  window.visualViewport?.addEventListener('resize', updateVisualViewport)
+  updateVisualViewport()
   try {
     await loadList()
     if (route.query.conversation && /^\d+$/.test(route.query.conversation)) await select(route.query.conversation)
@@ -224,12 +251,16 @@ onMounted(async () => {
   finally { loading.value = false }
   stopPolling = startPolling(refresh)
 })
-onUnmounted(() => { alive = false; generation++; stopPolling() })
+onUnmounted(() => {
+  alive = false; generation++; stopPolling()
+  window.visualViewport?.removeEventListener('resize', updateVisualViewport)
+})
 </script>
 
 <template>
-  <main class="messages-page ui-page">
+  <main ref="page" class="messages-page ui-page" :class="{ 'keyboard-open': keyboardOpen }">
     <div class="message-heading ui-heading"><div><h1>消息中心 <span v-if="messageTab === 'trades' && totalUnread">{{ totalUnread }} 条未读</span></h1><p>查看交易消息和系统通知。</p></div><button class="m01-button" @click="messageTab === 'trades' ? (error = '', refresh()) : loadNotifications()">刷新消息</button></div>
+    <p v-if="previewMode" class="preview-note">隔离模拟预览 · 数据仅保存在内存中，不调用真实 AI。</p>
     <nav class="message-tabs" aria-label="消息分类"><button type="button" :class="{ active: messageTab === 'trades' }" :aria-current="messageTab === 'trades' ? 'page' : undefined" @click="selectTab('trades')">交易消息<span v-if="totalUnread" class="tab-count">{{ totalUnread }}</span></button><button type="button" :class="{ active: messageTab === 'notifications' }" :aria-current="messageTab === 'notifications' ? 'page' : undefined" @click="selectTab('notifications')">系统通知<span v-if="notificationUnread" class="tab-count">{{ notificationUnread }}</span></button></nav>
     <section v-if="messageTab === 'notifications'" class="notification-panel" aria-label="个人系统通知">
       <div class="notification-heading"><h2>系统通知</h2><button type="button" class="m01-button" :disabled="notificationBusy || !notificationUnread" @click="markAllNotificationsRead">全部已读</button></div>
@@ -243,11 +274,11 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div v-if="route.query.itemId && !current" class="consult"><p>即将咨询商品 #{{ route.query.itemId }}。商品信息由商品服务核验。</p><button class="m01-button primary" :disabled="loading" @click="startConsultation">确认咨询卖家</button></div>
     <section class="messenger" aria-label="站内消息">
-      <aside class="threads"><h2>会话列表</h2><p v-if="loading">正在加载会话…</p><p v-else-if="!threads.length" class="empty">暂无会话。可从商品详情发起咨询。</p>
+      <aside class="threads" :class="{ collapsed: current && !threadsExpanded }"><h2>会话列表</h2><button v-if="current" type="button" class="thread-toggle" :aria-expanded="threadsExpanded" @click="threadsExpanded = !threadsExpanded">会话列表 · {{ current.peer?.nickname || '当前会话' }} {{ threadsExpanded ? '收起' : '展开' }}</button><div class="thread-items"><p v-if="loading">正在加载会话…</p><p v-else-if="!threads.length" class="empty">暂无会话。可从商品详情发起咨询。</p>
         <button v-for="thread in threads" :key="thread.id" class="thread" :class="{ selected: thread.id === current?.id }" :disabled="sending" @click="select(thread.id)">
           <strong>{{ thread.peer?.nickname || '账号不可用' }} <b v-if="thread.unreadCount">{{ thread.unreadCount }}</b></strong><span>{{ thread.itemTitle }}</span><small>{{ thread.lastMessagePreview || (thread.readOnly ? '只读会话' : '站内沟通') }}</small>
         </button>
-        <button v-if="listBefore" class="m01-button" @click="loadList(true).catch(e => error = e.message)">更多会话</button>
+        <button v-if="listBefore" class="m01-button" @click="loadList(true).catch(e => error = e.message)">更多会话</button></div>
       </aside>
       <div v-if="current" class="chat">
         <header>
@@ -269,7 +300,7 @@ onUnmounted(() => { alive = false; generation++; stopPolling() })
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
         <div ref="historyContainer" class="history" aria-label="聊天记录" @scroll="onHistoryScroll"><button v-if="before" class="m01-button" :disabled="switching" @click="older">查看更早消息</button><p v-if="!messages.length" class="empty">还没有消息，开始站内沟通吧。</p><MessageBubble v-for="(message, index) in messages" :key="message.id" :message="message" :mine="message.senderId === session.user?.userId" :show-time="showSystemTime(messages, index)" /></div>
         <button v-if="hasNewMessages" class="new-messages" type="button" @click="scrollToBottom">有新消息，查看最新</button>
-        <form class="composer" @submit.prevent="send"><label for="message-content">发送消息</label><div v-if="showRiskBanner(risk, dismissedRisk)" class="risk" role="status"><span>请在站内沟通，谨慎对待站外联系和提前付款。</span><button type="button" @click="dismissedRisk = true" aria-label="关闭安全提示">×</button></div><textarea id="message-content" v-model="draft" :disabled="current.readOnly || sending" rows="3" placeholder="在站内约定价格、时间和地点，请勿发送外部联系方式。"></textarea><div><small :class="{ over: textLength(draft) > 500 }">{{ textLength(draft) }}/500 字</small><button class="m01-button primary" :disabled="!canSend">{{ sending ? '发送中…' : '发送消息' }}</button></div></form>
+        <form class="composer" @submit.prevent="send"><label for="message-content">发送消息</label><div v-if="showRiskBanner(risk, dismissedRisk)" class="risk" role="status"><span>{{ riskHint }}</span><button type="button" @click="dismissedRisk = true" aria-label="关闭安全提示">×</button></div><p v-if="sendError" class="send-error" role="alert">{{ sendError }}</p><textarea id="message-content" v-model="draft" :disabled="current.readOnly || sending" rows="2" @compositionstart="composing = true" @compositionend="composing = false" @keydown="onComposerKeydown" placeholder="在站内约定价格、时间和地点，请勿发送外部联系方式。"></textarea><div><small :class="{ over: textLength(draft) > 500 }">{{ textLength(draft) }}/500 字</small><button class="m01-button primary" :disabled="!canSend">{{ sending ? '发送中…' : '发送消息' }}</button></div></form>
       </div>
       <div v-else class="choose"><h2>{{ switching ? '正在加载聊天记录' : '选择一个会话' }}</h2><p>与买家或卖家在站内安心沟通。</p></div>
     </section>
@@ -302,4 +333,49 @@ h1 span { font-size: 12px; color: #4f46e5; } h2 { font-size: 16px; margin: 0 0 1
 @media(max-width:760px) { .product-link { flex:1; min-width:0; border:0; background:transparent; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; }
 .product-meta { display:block; font-size:12px; color:#64748b; margin-top:5px; }
 .messenger { grid-template-columns: 1fr; }.threads { max-height: 230px; overflow-y: auto; border-bottom: 1px solid #edf0f5; }.chat header { padding: 10px 12px; }.composer,.history { padding: 16px; }.message-heading { align-items: flex-start; flex-wrap: wrap; } }
+.messages-page { display:flex; flex-direction:column; min-width:0; }
+.preview-note { margin:0 0 8px; color:#64748b; font-size:12px; }
+.messenger { min-height:0; }
+.threads, .chat { min-height:0; min-width:0; }
+.threads { overflow-y:auto; }
+.thread-toggle { display:none; }
+.chat > header, .chat > .readonly, .composer, .new-messages { flex:none; }
+.history { flex:1 1 0; min-height:0; max-height:none; overflow-y:auto; overscroll-behavior:contain; }
+.composer { padding:12px 20px; }
+.composer label { margin-bottom:4px; }
+.composer textarea { display:block; height:56px; min-height:48px; max-height:80px; padding:8px 12px; resize:vertical; }
+.composer > div:not(.risk) { margin-top:6px; }
+.composer .risk { display:flex; align-items:center; justify-content:space-between; margin:0 0 6px; padding:5px 10px; }
+.send-error { margin:0 0 6px; color:#9f1239; font-size:12px; }
+@media (min-width:761px) and (min-height:540px) {
+  .messages-page.ui-page { height:calc(100dvh - 81px); flex:0 0 auto !important; padding:16px 28px; }
+  .message-heading { margin-bottom:10px; }
+  .message-tabs { margin-bottom:10px; flex:none; }
+  .messenger { flex:1 1 0; }
+  .chat > header { padding:10px 20px; max-height:38%; overflow-y:auto; }
+  :global(.m01-shell:has(.messages-page) > .footer) { display:none; }
+}
+@media (max-width:760px), (max-height:539px) {
+  .messenger { flex:none; }
+  .chat { height:clamp(340px, 68dvh, 640px); }
+  .chat > header { max-height:38%; overflow-y:auto; }
+  .keyboard-open .chat { height:max(240px, calc(var(--visual-height, 100dvh) - 20px)); }
+  .composer { padding:10px 12px; }
+  .composer textarea { max-height:80px; }
+  .history { padding:12px; }
+}
+@media (max-width:760px) {
+  .threads.collapsed .thread-items, .threads:has(.thread-toggle) > h2 { display:none; }
+  .threads:has(.thread-toggle) { padding:6px 12px; max-height:160px; }
+  .thread-toggle { display:block; width:100%; text-align:left; border:0; background:transparent; color:#4338ca; padding:6px 0; font-size:13px; }
+  .messenger:has(.chat) { grid-template-rows:auto minmax(0,1fr); }
+}
+@media (max-width:760px) and (min-height:560px) {
+  .messages-page:has(.messenger .chat) { height:calc(100dvh - 104px); flex:0 0 auto !important; padding:12px 18px; }
+  .messages-page.keyboard-open:has(.messenger .chat) { height:max(300px, calc(var(--visual-height, 100dvh) - 104px)); }
+  .message-heading { margin-bottom:6px; }
+  .message-tabs { margin-bottom:8px; }
+  .messenger:has(.chat) { flex:1 1 0; }
+  .messenger .chat, .keyboard-open .chat { height:auto; }
+}
 </style>
