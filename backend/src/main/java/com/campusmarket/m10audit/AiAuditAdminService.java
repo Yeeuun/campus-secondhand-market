@@ -35,6 +35,14 @@ class AiAuditAdminService {
         }
     }
 
+    List<AiAuditRecord> history(String targetType, long targetId) {
+        actors.requireAdminId();
+        if (targetId < 1 || (!"item".equals(targetType) && !"report".equals(targetType))) {
+            throw new AdminApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "无效的审核对象");
+        }
+        return records.history(AiAuditIntake.Target.valueOf(targetType), targetId);
+    }
+
     @Transactional
     public void reviewConversation(long id, String decision, String reason) {
         long actor = actors.requireAdminId();

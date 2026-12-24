@@ -53,6 +53,10 @@ export const mockAdminApi = {
       || (riskPriority[b.riskLevel] ?? 0) - (riskPriority[a.riskLevel] ?? 0)
       || b.createdAt.localeCompare(a.createdAt) || b.id - a.id))
   },
+  async getAiAuditHistory(targetType, targetId) {
+    return delay(aiAudits.filter((row) => row.targetType === targetType && row.targetId === Number(targetId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id))
+  },
   async reviewConversationAudit(id, decision, reason) {
     const row = aiAudits.find((item) => item.id === id && item.targetType === 'conversation')
     if (!row || row.reviewDecision) throw new Error('对话预警已复核或不存在')
@@ -64,6 +68,18 @@ export const mockAdminApi = {
     return delay({ pendingProducts: products.filter((x) => x.auditStatus === 'pending').length, pendingReports: reports.filter((x) => x.status === 'pending').length, activeCategories: categories.filter((x) => x.enabled).length, restrictedUsers: users.filter((x) => x.status !== 'active').length })
   },
   async listProducts() { return delay(products) },
+  async getProductDetail(id) {
+    const row = products.find((item) => item.id === id)
+    if (!row) throw new Error('商品不存在')
+    return delay({ ...row, description: row.detail, categoryName: row.category, images: [] })
+  },
+  async getReportDetail(id) {
+    const row = reports.find((item) => item.id === id)
+    if (!row) throw new Error('举报不存在')
+    const targetType = ({ 商品: 'item', 用户: 'user', 订单: 'order' })[row.targetType] || row.targetType
+    return delay({ report: { ...row, targetType }, targetUser: targetType === 'user'
+      ? users.find((user) => user.id === row.targetId) ?? null : null, linkedOrder: null })
+  },
   async reviewProduct(id, decision, reason) {
     const row = products.find((x) => x.id === id)
     if (!row) throw new Error('商品不存在或已更新，请刷新后重试。')

@@ -6,6 +6,7 @@ import com.campusmarket.m04order.entity.CancelBy;
 import com.campusmarket.m04order.dto.OrderDecisionResponse;
 import com.campusmarket.m04order.repository.TradeOrderRepository;
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -121,6 +122,15 @@ public class OrderModuleCollaborationService {
         return orders.findById(orderId).map(OrderModuleCollaborationService::fact);
     }
 
+    /** Read-only order snapshot for the authenticated E report detail. No contact details or messages. */
+    @Transactional(readOnly = true)
+    public Optional<OrderModerationEvidence> findOrderModerationEvidence(long orderId) {
+        if (orderId < 1) throw new IllegalArgumentException("orderId must be positive");
+        return orders.findById(orderId).map(order -> new OrderModerationEvidence(order.getId(),
+                order.getItemTitleSnapshot(), order.getItemPriceSnapshot(), order.getItemCoverSnapshot(),
+                order.getAppointTime(), order.getAppointPlace()));
+    }
+
     /** Read-only completed-order scan for D; candidates are revalidated by D before mutation. */
     @Transactional(readOnly = true)
     public List<Long> findCompletedBefore(LocalDateTime cutoff, long afterId, int limit) {
@@ -174,4 +184,6 @@ public class OrderModuleCollaborationService {
 
     public record OrderFact(long orderId, long itemId, OrderStatus status, long buyerId,
                             long sellerId, LocalDateTime completedAt) {}
+    public record OrderModerationEvidence(long orderId, String itemTitleSnapshot, BigDecimal itemPriceSnapshot,
+                                          String itemCoverSnapshot, LocalDateTime appointTime, String appointPlace) {}
 }

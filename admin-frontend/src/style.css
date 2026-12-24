@@ -119,6 +119,7 @@ tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: #f8faff; }
 .product-cell, .user-cell, .category-name { display: flex; align-items: center; gap: 10px; min-width: 190px; }
 .product-thumb { width: 35px; height: 35px; border-radius: 9px; background: linear-gradient(140deg, #e7eaff, #d9f3f0); display: grid; place-items: center; color: #747bd1; font-size: 12px; }
+.product-thumb img { width: 35px; height: 35px; object-fit: cover; border-radius: 9px; }
 .product-cell div:last-child, .user-cell div { display: grid; gap: 4px; }
 .product-cell strong, .target-cell strong, .user-cell strong, .category-name strong { font-size: var(--text-body); color: #29354a; }
 .product-cell small, .target-cell small, .user-cell small, .reason-cell small { font-size: var(--text-small); color: var(--text-muted); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -176,6 +177,15 @@ tbody tr:hover { background: #f8faff; }
 .decision-context strong { font-size: var(--text-body); }
 .decision-context span, .decision-context p { font-size: var(--text-small); color: var(--text-muted); margin: 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+.detail-link { border: 0; padding: 0; background: none; color: #4f58b6; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.detail-link:hover { text-decoration: underline; }
+.detail-card { width: min(800px, 100%); max-height: 90vh; overflow-y: auto; }
+.detail-fields { display: grid; grid-template-columns: 95px minmax(0, 1fr); gap: 10px 16px; font-size: var(--text-body); line-height: 1.7; }
+.detail-fields dt { color: var(--text-muted); }
+.detail-fields dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.detail-images { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.detail-images img { width: 140px; height: 140px; object-fit: contain; border: 1px solid #e2e6ee; border-radius: 8px; }
+.detail-user-avatar { width: 40px; height: 40px; object-fit: cover; border-radius: 50%; }
 .page-intro > .button { min-height: 40px; }
 
 .ai-error { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 20px; padding: 20px 24px; background: #fff9ee; border: 1px solid #ecd7ae; border-left: 4px solid #a76213; border-radius: 12px; }
@@ -185,14 +195,24 @@ tbody tr:hover { background: #f8faff; }
 .queue-live-dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #23846b; }
 .ai-queue table { min-width: 960px; }
 .ai-queue .ai-target { font-weight: 700; white-space: nowrap; }
+.ai-queue tr.ai-target-item { background: #f9faff; }
+.ai-queue tr.ai-target-report { background: #f8fcfa; }
+.ai-queue tr.ai-target-item:hover { background: #f2f5ff; }
+.ai-queue tr.ai-target-report:hover { background: #eff8f3; }
+.ai-queue tr.ai-target-item .ai-target { color: #515f91; }
+.ai-queue tr.ai-target-report .ai-target { color: #3d7561; }
 .ai-queue .ai-summary { min-width: 170px; overflow-wrap: anywhere; }
 .table-time { color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ai-queue .row-actions { flex-wrap: wrap; justify-content: flex-start; }
+.ai-queue-action { white-space: nowrap; }
 .ai-status-pending { color: #3e479e; background: #e9ebfd; }
 .ai-review-form { display: grid; gap: 14px; max-width: 680px; margin-top: 20px; padding: 22px; }
 .ai-review-form h3 { margin: 0; font-size: var(--text-section); }
 .ai-review-form .field-label { margin: 0; }
 .ai-review-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.moderation-filters { display: flex; gap: 10px; margin: 16px 0; }
+.moderation-filters input, .moderation-filters select { border: 1px solid #e2e6ee; border-radius: 8px; padding: 8px 10px; background: white; color: #29354a; }
+.moderation-filters input { min-width: 220px; flex: 1; }
+.moderation-pages { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin: 12px 0 26px; color: var(--text-muted); }
 
 @media (max-width: 1100px) {
   .sidebar { width: 205px; }

@@ -84,6 +84,19 @@ class AiAuditRepository {
                 rs.getString("review_decision")));
     }
 
+    List<AiAuditRecord> history(AiAuditIntake.Target target, long targetId) {
+        return jdbc.query("""
+                SELECT id, target_type, target_id, risk_level, risk_points, summary, suggestion,
+                       status, created_at, reviewed_by, review_decision
+                FROM ai_audit_record WHERE target_type = ? AND target_id = ?
+                ORDER BY created_at DESC, id DESC LIMIT 50
+                """, (rs, n) -> new AiAuditRecord(rs.getLong("id"), rs.getString("target_type"),
+                rs.getLong("target_id"), rs.getString("risk_level"), rs.getString("risk_points"),
+                rs.getString("summary"), rs.getString("suggestion"), rs.getString("status"),
+                rs.getObject("created_at", LocalDateTime.class), rs.getObject("reviewed_by", Long.class),
+                rs.getString("review_decision")), target.name(), targetId);
+    }
+
     boolean review(long id, long actor, String decision) {
         return jdbc.update("""
                 UPDATE ai_audit_record SET reviewed_by = ?, review_decision = ?

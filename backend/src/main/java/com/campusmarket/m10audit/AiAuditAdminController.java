@@ -23,6 +23,11 @@ public class AiAuditAdminController {
         return ApiResponse.ok(service.list());
     }
 
+    @GetMapping("/{targetType}/{targetId}")
+    public ApiResponse<List<AiAuditRecord>> history(@PathVariable String targetType, @PathVariable long targetId) {
+        return ApiResponse.ok(service.history(targetType, targetId));
+    }
+
     @PostMapping("/{id}/review")
     public ApiResponse<Void> review(@PathVariable long id, @RequestBody ReviewRequest request) {
         service.reviewConversation(id, request.decision(), request.reason());
