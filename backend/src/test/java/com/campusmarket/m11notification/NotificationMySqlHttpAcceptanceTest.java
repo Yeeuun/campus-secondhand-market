@@ -1,9 +1,12 @@
 package com.campusmarket.m11notification;
 
 import com.campusmarket.m01auth.service.UserDirectoryService;
+import com.campusmarket.m02item.dto.ItemSaveRequest;
+import com.campusmarket.m02item.service.ItemService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.CookieManager;
+import java.math.BigDecimal;
 import java.net.CookiePolicy;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -54,6 +57,7 @@ class NotificationMySqlHttpAcceptanceTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate tx;
     @Autowired NotificationService service;
+    @Autowired ItemService items;
     @Autowired UserDirectoryService users;
     @Autowired ObjectMapper json;
 
@@ -221,5 +225,74 @@ class NotificationMySqlHttpAcceptanceTest {
         assertThat(buyer.call("GET", "/api/v1/notifications", null, false).body().path("data").path("items").size()).isGreaterThan(0);
         System.out.println("M11 isolated MySQL HTTP acceptance: synthetic item=" + itemId +
                 ", buyer notifications=3, other notifications=1, item detail after off_shelf=" + unavailable.status());
+    }
+
+    @Test void tcABRealPublishAndWantedContact() throws Exception {
+        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo("campus_market_cross_test");
+        var buyer = new SessionClient(); var seller = new SessionClient();
+        long buyerId = buyer.login(), sellerId = seller.login();
+        long category = jdbc.queryForObject("SELECT MIN(id) FROM category", Long.class);
+        String first = "{\"keyword\":\"高数\",\"enabled\":true}";
+        String second = "{\"keyword\":\"教材\",\"enabled\":true}";
+        var sub1 = buyer.call("POST", "/api/v1/subscriptions", first, true);
+        var sub2 = buyer.call("POST", "/api/v1/subscriptions", second, true);
+        assertThat(sub1.status()).isEqualTo(200);
+        assertThat(sub2.status()).isEqualTo(200);
+        long subId = sub1.body().path("data").path("id").asLong();
+        assertThat(buyer.call("GET", "/api/v1/subscriptions", null, false).body().path("data").size()).isGreaterThanOrEqualTo(2);
+        String itemBody = "{\"title\":\"高数教材\",\"categoryId\":" + category
+                + ",\"price\":10.00,\"condition\":2,\"description\":\"合成联调商品\",\"imageUrls\":[\"/uploads/202612/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg\"]}";
+        long conversationsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM conversation", Long.class);
+        var published = seller.call("POST", "/api/v1/items", itemBody, true);
+        assertThat(published.status()).isEqualTo(200);
+        long itemId = published.body().path("data").path("id").asLong();
+        assertThat(itemId).isPositive();
+        assertThat(rows(buyerId, itemId)).isEqualTo(1);
+        assertThat(rows(sellerId, itemId)).isZero();
+        var page = buyer.call("GET", "/api/v1/notifications", null, false);
+        assertThat(page.status()).isEqualTo(200);
+        assertThat(page.body().path("data").path("items").toString()).contains("\"refId\":" + itemId);
+        assertThat(buyer.call("GET", "/api/v1/items/" + itemId, null, false).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM conversation", Long.class)).isEqualTo(conversationsBefore);
+        assertThat(seller.call("PUT", "/api/v1/items/" + itemId, itemBody, true).status()).isEqualTo(200);
+        assertThat(rows(buyerId, itemId)).isEqualTo(1);
+        assertThat(seller.call("PUT", "/api/v1/items/" + itemId + "/status", "{\"action\":\"off_shelf\"}", true).status()).isEqualTo(200);
+        assertThat(seller.call("PUT", "/api/v1/items/" + itemId + "/status", "{\"action\":\"on_shelf\"}", true).status()).isEqualTo(200);
+        assertThat(rows(buyerId, itemId)).isEqualTo(1);
+        assertThat(buyer.call("POST", "/api/v1/blocks", "{\"blockedId\":" + sellerId + "}", true).status()).isEqualTo(200);
+        var buyerBlockedPublish = seller.call("POST", "/api/v1/items", itemBody, true);
+        assertThat(buyerBlockedPublish.status()).isEqualTo(200);
+        long buyerBlockedItem = buyerBlockedPublish.body().path("data").path("id").asLong();
+        assertThat(rows(buyerId, buyerBlockedItem)).isZero();
+        assertThat(buyer.call("DELETE", "/api/v1/blocks/" + sellerId, null, true).status()).isEqualTo(200);
+        assertThat(seller.call("POST", "/api/v1/blocks", "{\"blockedId\":" + buyerId + "}", true).status()).isEqualTo(200);
+        var sellerBlockedPublish = seller.call("POST", "/api/v1/items", itemBody, true);
+        assertThat(sellerBlockedPublish.status()).isEqualTo(200);
+        long sellerBlockedItem = sellerBlockedPublish.body().path("data").path("id").asLong();
+        assertThat(rows(buyerId, sellerBlockedItem)).isZero();
+        assertThat(seller.call("DELETE", "/api/v1/blocks/" + buyerId, null, true).status()).isEqualTo(200);
+        var rollbackRequest = new ItemSaveRequest("高数教材回滚", category, new BigDecimal("10.00"), 2,
+                "合成回滚商品", List.of("/uploads/202612/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg"));
+        long rolledBackItem = tx.execute(status -> {
+            long id = items.publishWithKeywords(rollbackRequest, sellerId, List.of()).id();
+            status.setRollbackOnly();
+            return id;
+        });
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM item WHERE id=?", Long.class, rolledBackItem)).isZero();
+        assertThat(rows(buyerId, rolledBackItem)).isZero();
+        assertThat(buyer.call("DELETE", "/api/v1/subscriptions/" + subId, null, true).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM keyword_subscription WHERE id=?", Long.class, subId)).isZero();
+        String wantedBody = "{\"title\":\"求购高数教材\",\"categoryId\":" + category
+                + ",\"maxPrice\":30.00,\"description\":\"合成求购\",\"conditionExpectation\":2}";
+        var wanted = buyer.call("POST", "/api/v1/wanted-posts", wantedBody, true);
+        assertThat(wanted.status()).isEqualTo(200);
+        long wantedId = wanted.body().path("data").path("id").asLong();
+        assertThat(seller.call("GET", "/api/v1/wanted-posts/" + wantedId, null, false).status()).isEqualTo(200);
+        var contact = seller.call("POST", "/api/v1/wanted-posts/" + wantedId + "/contact", null, true);
+        assertThat(contact.status()).isEqualTo(200);
+        long conversationId = contact.body().path("data").path("conversationId").asLong();
+        assertThat(conversationId).isPositive();
+        assertThat(jdbc.queryForObject("SELECT item_id FROM conversation WHERE id=?", Long.class, conversationId)).isEqualTo(-wantedId);
+        System.out.println("AB real HTTP/MySQL passed; item=" + itemId + ", wanted=" + wantedId + ", conversation=" + conversationId);
     }
 }
