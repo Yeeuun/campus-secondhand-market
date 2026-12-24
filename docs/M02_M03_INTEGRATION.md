@@ -188,6 +188,17 @@ B 侧的执行情况：
 - 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
 - 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
 - 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。
+
+## M13 拉黑依赖与“未装配”行为（实测口径）
+
+B 侧四处调用（推荐 `ItemRecommendationService`、相关推荐 `ItemRelatedService`、订阅匹配 `KeywordSubscriptionMatchService`、求购撮合 `WantedPostService`）都用 `ObjectProvider<BlockService>` 可选注入：
+
+- `BlockService` 未装配：按“该部署没有拉黑能力”处理，放行候选并打一条 WARN（只告警一次）；
+- `blockedRelations` 返回 `null`：视为关系未知，fail-closed——推荐与相关推荐返回空、求购撮合返回空、订阅通知不发送。
+
+但**完整应用**缺少 M13 时启动会直接失败，不是静默放行：M04 `M13OrderBlockAdapter`、M05 `MessageService`、M11 `NotificationService` 对 `BlockService` 是构造器硬依赖。实测见 `M13AbsentBeanStartupTest`（移除 `blockService` Bean 定义后启动完整应用）：抛 `UnsatisfiedDependencyException`，根因 `NoSuchBeanDefinitionException: No qualifying bean of type 'com.campusmarket.m13block.service.BlockService'`，链路为 `notificationService` 构造参数 3。
+
+所以正式集成环境缺 M13 = 启动报错，等价于 fail-closed；B 的“未装配放行”分支只在 B 独立运行（模块单测、`m02-standalone`）时可达。若团队要显式化，可加 `campus.market.block.absent-policy=fail-closed|allow`（默认 fail-closed，standalone profile 配 allow），B 侧只需改四处判断分支。
 - `m02.dev-auth=true` 时 B 原型可启用 `DevAuthFilter`，用 `X-Debug-User-Id`/`X-Debug-Role` 模拟身份。集成分支 `application.yml` 明确关闭，前端也不注入这些请求头；正式环境绝不能开启。
 
 ## 前端接入
