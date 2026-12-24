@@ -127,7 +127,7 @@ class SubscriptionNotificationIntegrationTest {
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(accountLock), provider(null), provider(null),
-                matchService, notification, new MockEnvironment());
+                matchService, notification, provider(null), new MockEnvironment());
     }
 
     private static UserDirectoryService.User active(long id) {

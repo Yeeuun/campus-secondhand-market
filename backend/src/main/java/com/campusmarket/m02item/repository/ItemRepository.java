@@ -150,15 +150,30 @@ public class ItemRepository {
     }
 
     public long count(ItemQuery query) {
+        return count(query, Collections.emptyList());
+    }
+
+    /**
+     * 统计条数。excludedSellerIds 用于 M13 可见性：存在任一方向拉黑关系的卖家整批排除，
+     * 条件必须下推到 SQL，否则分页与 total 会与列表不一致。
+     */
+    public long count(ItemQuery query, Collection<Long> excludedSellerIds) {
         List<Object> args = new ArrayList<>();
-        String sql = "SELECT COUNT(*) FROM item it" + whereClause(query, args);
+        String sql = "SELECT COUNT(*) FROM item it" + whereClause(query, args, excludedSellerIds);
         Long total = jdbcTemplate.queryForObject(sql, Long.class, args.toArray());
         return total == null ? 0L : total;
     }
 
     public List<ItemCardVO> findCards(ItemQuery query, int offset, int pageSize) {
+        return findCards(query, offset, pageSize, Collections.emptyList());
+    }
+
+    public List<ItemCardVO> findCards(ItemQuery query,
+                                      int offset,
+                                      int pageSize,
+                                      Collection<Long> excludedSellerIds) {
         List<Object> args = new ArrayList<>();
-        String sql = CARD_SELECT + whereClause(query, args)
+        String sql = CARD_SELECT + whereClause(query, args, excludedSellerIds)
                 + " ORDER BY it.created_at DESC, it.id DESC LIMIT ? OFFSET ?";
         args.add(pageSize);
         args.add(offset);
@@ -310,6 +325,10 @@ public class ItemRepository {
     }
 
     private String whereClause(ItemQuery query, List<Object> args) {
+        return whereClause(query, args, Collections.emptyList());
+    }
+
+    private String whereClause(ItemQuery query, List<Object> args, Collection<Long> excludedSellerIds) {
         StringBuilder sql = new StringBuilder(" WHERE 1 = 1");
         if (StringUtils.hasText(query.getStatus())) {
             sql.append(" AND it.status = ?");
@@ -342,6 +361,19 @@ public class ItemRepository {
                     .append(String.join(", ", Collections.nCopies(query.getConditions().size(), "?")))
                     .append(")");
             args.addAll(query.getConditions());
+        }
+        if (excludedSellerIds != null && !excludedSellerIds.isEmpty()) {
+            List<Long> sellers = excludedSellerIds.stream()
+                    .filter(java.util.Objects::nonNull)
+                    .filter(id -> id > 0)
+                    .distinct()
+                    .toList();
+            if (!sellers.isEmpty()) {
+                sql.append(" AND it.seller_id NOT IN (")
+                        .append(String.join(", ", Collections.nCopies(sellers.size(), "?")))
+                        .append(")");
+                args.addAll(sellers);
+            }
         }
         return sql.toString();
     }

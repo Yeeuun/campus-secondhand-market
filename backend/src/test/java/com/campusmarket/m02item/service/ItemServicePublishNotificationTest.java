@@ -83,7 +83,7 @@ class ItemServicePublishNotificationTest {
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(accountLock), provider(null), provider(null),
-                subscriptionMatch, notification, new MockEnvironment());
+                subscriptionMatch, notification, provider(null), new MockEnvironment());
     }
 
     private static ItemSaveRequest request(String title) {
@@ -145,7 +145,7 @@ class ItemServicePublishNotificationTest {
                 provider(null), provider(accountLock), provider(null), provider(null),
                 subscriptionMatch, (sellerId, itemId, title, recipientIds) -> {
                     throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "通知服务不可用");
-                }, new MockEnvironment());
+                }, provider(null), new MockEnvironment());
 
         BizException error = assertThrows(BizException.class,
                 () -> transactions.execute(status -> service.publish(request("通知失败教材"), 7L)));

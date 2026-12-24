@@ -62,7 +62,7 @@ class ItemServiceCategoryNameTest {
                 provider(null), provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null), provider(null),
                 provider(null), mock(SubscriptionMatchPort.class),
-                mock(SubscriptionNotificationPort.class), environment);
+                mock(SubscriptionNotificationPort.class), provider(null), environment);
     }
 
     private static Item onSale() {
