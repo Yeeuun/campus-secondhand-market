@@ -1,0 +1,11 @@
+{
+  "integratedBaseline": "5cdffd8 + eae64cb14b27e8173d6dffcfca3037074a080db6（未提交）",
+  "latestIntegration": "cdc4e447a8a0da18565241fc523335ca7001abd1",
+  "v016Conflict": false,
+  "v016AppliedTo": "campus_market_d_sprint2_test",
+  "v015OriginalSha256": "831a5e569fe63fcab66cef1470a43f70bc34737e031627bbe55b99cbc2a85e1b",
+  "v015UpdatedSha256": "d8b9583666413fbf22073e080c4f4d0e96a4faa6ce8f0faa825ed2514016aec6",
+  "risk": "V015 已有历史版本，本次改写了脚本。使用 Flyway 等校验历史校验和的部署可能 validate 失败；已执行旧版的库按迁移说明无需重跑 V015。升级前核对实际历史记录和备份，应用前执行新增 V016，避免旧版计分实例混跑。专用测试库未发现 flyway_schema_history；未操作其他库。",
+  "v016": "主目录 origin/ljy 未占用 V016。新增 credit_maintenance 与 credit_backfill_lock，实际在专用测试库执行一次。探针表重跑验证保留暂停与游标。",
+  "previousDeploymentFindings": "上轮迁移主序列与 AI 路由两项部署不符合记录保留，本轮未处理或重新验收。"
+}

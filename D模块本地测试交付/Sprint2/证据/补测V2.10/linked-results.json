@@ -1,0 +1,100 @@
+[
+  {
+    "id": "D07-03",
+    "execution": "通过",
+    "detail": [
+      {
+        "case": "type",
+        "http": 400,
+        "code": "INVALID_INPUT",
+        "before": [
+          15,
+          15,
+          20,
+          8
+        ],
+        "after": [
+          15,
+          15,
+          20,
+          8
+        ]
+      },
+      {
+        "case": "zero",
+        "http": 400,
+        "code": "INVALID_INPUT",
+        "before": [
+          15,
+          15,
+          20,
+          8
+        ],
+        "after": [
+          15,
+          15,
+          20,
+          8
+        ]
+      },
+      {
+        "case": "negative",
+        "http": 400,
+        "code": "INVALID_INPUT",
+        "before": [
+          15,
+          15,
+          20,
+          8
+        ],
+        "after": [
+          15,
+          15,
+          20,
+          8
+        ]
+      },
+      {
+        "case": "reason",
+        "http": 400,
+        "code": "INVALID_INPUT",
+        "before": [
+          15,
+          15,
+          20,
+          8
+        ],
+        "after": [
+          15,
+          15,
+          20,
+          8
+        ]
+      }
+    ]
+  },
+  {
+    "id": "DX-04",
+    "execution": "失败",
+    "detail": [
+      {
+        "action": "suspend_user",
+        "error": "list index out of range"
+      },
+      {
+        "action": "cancel_order",
+        "http": 200,
+        "code": "OK",
+        "message": "操作成功",
+        "userStatus": "active",
+        "score": 90,
+        "orderStatus": "cancelled",
+        "actionAudit": 1,
+        "report": "processed",
+        "auditRequests": 1,
+        "penalties": 1,
+        "decisions": 1
+      }
+    ]
+  }
+]

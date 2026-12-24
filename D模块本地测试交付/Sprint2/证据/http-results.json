@@ -1,0 +1,90 @@
+{
+  "database": "campus_market_d_sprint2_test",
+  "run": "Sprint2 D HTTP/MySQL",
+  "fixtures": {
+    "review": 3,
+    "order": 3,
+    "item": 4,
+    "report": 2,
+    "users": {
+      "seller": 9,
+      "buyer": 10,
+      "other": 11,
+      "admin": 12
+    },
+    "itemReport": 7
+  },
+  "results": [
+    {
+      "id": "D06-01",
+      "status": "通过",
+      "actual": "{'reviewId': 3, 'count': '1', 'sellerScore': '102'}"
+    },
+    {
+      "id": "D06-04",
+      "status": "通过",
+      "actual": "(409, '1')"
+    },
+    {
+      "id": "D06-03",
+      "status": "通过",
+      "actual": "403"
+    },
+    {
+      "id": "D06-06",
+      "status": "通过",
+      "actual": "(400, 400)"
+    },
+    {
+      "id": "D09-02",
+      "status": "通过",
+      "actual": "97"
+    },
+    {
+      "id": "D09-01",
+      "status": "通过",
+      "actual": "{'userId': 9, 'score': 97, 'label': '信用良好', 'lowCredit': False, 'warning': ''}"
+    },
+    {
+      "id": "D07-01",
+      "status": "通过",
+      "actual": "{'id': 2, 'duplicate': 2}"
+    },
+    {
+      "id": "D07-07",
+      "status": "通过",
+      "actual": "{'id': 2, 'duplicate': 2}"
+    },
+    {
+      "id": "D07-02",
+      "status": "通过",
+      "actual": "403"
+    },
+    {
+      "id": "D07-04",
+      "status": "通过",
+      "actual": "400"
+    },
+    {
+      "id": "D09-06",
+      "status": "通过",
+      "actual": "{'status': 'processed', 'score': '87'}"
+    },
+    {
+      "id": "DX-04",
+      "status": "通过",
+      "actual": "{'itemStatus': 'off_shelf', 'auditRows': '2'}"
+    },
+    {
+      "id": "D09-09",
+      "status": "通过",
+      "actual": "409"
+    },
+    {
+      "id": "D06-08",
+      "status": "通过",
+      "actual": "2"
+    }
+  ],
+  "retained": true
+}

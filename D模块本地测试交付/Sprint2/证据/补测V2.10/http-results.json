@@ -1,0 +1,107 @@
+[
+  {
+    "id": "D06-02",
+    "execution": "通过",
+    "detail": [
+      {
+        "state": "pending_confirm",
+        "http": 409,
+        "reviewsBefore": 0,
+        "reviewsAfter": 0,
+        "creditLogs": 0
+      },
+      {
+        "state": "cancelled",
+        "http": 409,
+        "reviewsBefore": 0,
+        "reviewsAfter": 0,
+        "creditLogs": 0
+      },
+      {
+        "state": "missing",
+        "http": 404,
+        "reviewsBefore": 0,
+        "reviewsAfter": 0,
+        "creditLogs": 0
+      }
+    ]
+  },
+  {
+    "id": "D06-07",
+    "execution": "通过",
+    "detail": [
+      {
+        "case": "four",
+        "http": 400,
+        "code": "INVALID_INPUT",
+        "reviews": 0
+      },
+      {
+        "case": "duplicate",
+        "http": 400,
+        "code": "INVALID_INPUT",
+        "reviews": 0
+      },
+      {
+        "case": "external",
+        "http": 400,
+        "code": "INVALID_INPUT",
+        "reviews": 0
+      },
+      {
+        "case": "traversal",
+        "http": 400,
+        "code": "INVALID_INPUT",
+        "reviews": 0
+      },
+      {
+        "case": "foreign",
+        "http": 400,
+        "code": "INVALID_IMAGE",
+        "reviews": 0
+      },
+      {
+        "case": "three",
+        "http": 201,
+        "reviews": 1
+      },
+      {
+        "case": "zero",
+        "http": 201,
+        "reviews": 1
+      }
+    ]
+  },
+  {
+    "id": "D07-03",
+    "execution": "失败",
+    "error": "list index out of range"
+  },
+  {
+    "id": "D07-07",
+    "execution": "通过",
+    "detail": {
+      "reportId": 14,
+      "duplicate": true,
+      "before": {
+        "report": "processed",
+        "auditRequests": 1,
+        "penalties": 1,
+        "decisions": 1
+      },
+      "after": {
+        "report": "processed",
+        "auditRequests": 1,
+        "penalties": 1,
+        "decisions": 1
+      },
+      "scoreBefore": 90,
+      "scoreAfter": 90
+    }
+  },
+  {
+    "id": "DX-04",
+    "execution": "失败",
+    "error": "action suspend_user mismatch"
+  }
+]

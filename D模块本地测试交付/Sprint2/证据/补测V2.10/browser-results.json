@@ -1,0 +1,24 @@
+{
+  "id": "DX-12",
+  "states": {
+    "before": {
+      "hidden": 0,
+      "score": 95,
+      "recalc": 0,
+      "audit": 0
+    },
+    "failed": {
+      "hidden": 0,
+      "score": 95,
+      "recalc": 0,
+      "audit": 0
+    },
+    "retried": {
+      "hidden": 1,
+      "score": 100,
+      "recalc": 1,
+      "audit": 1
+    }
+  },
+  "status": "通过"
+}
