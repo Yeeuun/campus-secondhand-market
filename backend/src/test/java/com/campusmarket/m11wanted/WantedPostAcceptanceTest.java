@@ -1,6 +1,9 @@
 package com.campusmarket.m11wanted;
 
 import com.campusmarket.m01auth.service.CurrentUserService;
+import com.campusmarket.m02item.support.BizException;
+import com.campusmarket.m02item.support.ErrorCode;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -15,6 +18,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -47,6 +52,8 @@ class WantedPostAcceptanceTest {
     JdbcTemplate jdbc;
     @Autowired
     MockMvc mvc;
+    @Autowired
+    WantedPostModerationService moderation;
 
     @BeforeEach
     void setup() throws Exception {
@@ -229,6 +236,44 @@ class WantedPostAcceptanceTest {
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         assertEquals("求购高数教材", jdbc.queryForObject(
                 "SELECT title FROM wanted_post WHERE id = ?", String.class, id));
+    }
+
+    @Test
+    @DisplayName("管理端分页浏览求购帖：按状态过滤、倒序、总数一致，非法状态返回 400")
+    void adminCanBrowseWantedPostsForManualReview() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/api/v1/wanted-posts").with(actor(82)).with(csrf())
+                            .contentType("application/json").content(VALID_BODY))
+                    .andExpect(status().isOk());
+        }
+        long newest = jdbc.queryForObject("SELECT MAX(id) FROM wanted_post", Long.class);
+        jdbc.update("UPDATE wanted_post SET status = 'off_shelf' WHERE id = ?", newest);
+
+        var all = moderation.list(null, 1, 2);
+        assertEquals(3, all.total());
+        assertEquals(2, all.items().size());
+        assertEquals(newest, all.items().get(0).id());
+
+        var open = moderation.list("open", 1, 20);
+        assertEquals(2, open.total());
+        assertEquals(2, moderation.count("OPEN"));
+
+        var offShelf = moderation.list("off_shelf", 1, 20);
+        assertEquals(1, offShelf.total());
+        assertEquals("off_shelf", offShelf.items().get(0).status());
+        assertEquals(82L, offShelf.items().get(0).buyerId());
+        assertEquals("求购高数教材", offShelf.items().get(0).title());
+        assertEquals(0, offShelf.items().get(0).maxPrice().compareTo(new BigDecimal("30.00")));
+        assertEquals(1L, offShelf.items().get(0).categoryId());
+        // 空白状态按“全部”处理，与前端下拉未选一致
+        assertEquals(3, moderation.list("  ", 1, 20).total());
+
+        BizException invalid = assertThrows(BizException.class, () -> moderation.list("deleted", 1, 20));
+        assertEquals(ErrorCode.INVALID_INPUT, invalid.getErrorCode());
+
+        // 页大小越界收敛到上限，页码越界返回空列表而不是报错
+        assertEquals(50, moderation.list(null, 1, 999).pageSize());
+        assertTrue(moderation.list(null, 9, 20).items().isEmpty());
     }
 
     private static org.springframework.test.web.servlet.request.RequestPostProcessor actor(long id) {
