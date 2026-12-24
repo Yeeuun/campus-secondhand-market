@@ -12,6 +12,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -30,6 +33,7 @@ public class WantedPostService {
     public static final int MAX_PAGE_SIZE = 50;
     private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
     private static final int MATCH_LIMIT = 5;
+    private static final Logger log = LoggerFactory.getLogger(WantedPostService.class);
 
     private final WantedPostRepository repository;
     private final ObjectProvider<CategoryQueryPort> categories;
@@ -37,6 +41,8 @@ public class WantedPostService {
     private final ObjectProvider<WantedConversationPort> conversations;
     private final ObjectProvider<BlockService> blocks;
     private final ObjectProvider<ContentRiskPolicy> riskPolicy;
+    /** M13 未装配只在首次调用时告警。 */
+    private final AtomicBoolean blockAbsentWarned = new AtomicBoolean();
 
     @Autowired
     public WantedPostService(WantedPostRepository repository,
@@ -253,13 +259,21 @@ public class WantedPostService {
     private Set<Long> blockedUsers(Long actor, List<Long> targetIds) {
         BlockService blockService = blocks == null ? null : blocks.getIfAvailable();
         if (blockService == null) {
+            if (blockAbsentWarned.compareAndSet(false, true)) {
+                log.warn("M13 拉黑服务未装配：本次求购撮合不做拉黑过滤（该部署不含 M13）");
+            }
             return Set.of();
         }
         try {
             Set<Long> related = blockService.blockedRelations(actor, targetIds);
-            return related == null ? Set.of() : related;
+            if (related == null) {
+                log.warn("M13 拉黑关系返回 null，无法确认过滤范围，求购撮合降级为空");
+                return null;
+            }
+            return related;
         } catch (RuntimeException failure) {
             // 拉黑服务异常时按 fail-closed 处理，不展示可能违规的撮合结果
+            log.warn("M13 拉黑关系查询失败，求购撮合降级为空: {}", failure.getClass().getSimpleName());
             return null;
         }
     }

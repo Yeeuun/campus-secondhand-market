@@ -31,6 +31,9 @@ public class ItemRelatedService {
 
     private final ItemRepository itemRepository;
     private final ObjectProvider<BlockService> blockService;
+    /** M13 未装配只在首次调用时告警。 */
+    private final java.util.concurrent.atomic.AtomicBoolean blockAbsentWarned =
+            new java.util.concurrent.atomic.AtomicBoolean();
 
     public ItemRelatedService(ItemRepository itemRepository, ObjectProvider<BlockService> blockService) {
         this.itemRepository = itemRepository;
@@ -66,10 +69,13 @@ public class ItemRelatedService {
                 .toList();
     }
 
-    /** 返回拉黑卖家集合；M13 不可用时为空集合；M13 查询失败返回 null 表示整体降级。 */
+    /** 返回拉黑卖家集合；M13 未装配时为空集合（该部署没有拉黑数据）；查询失败或返回 null 时返回 null 表示整体降级。 */
     private Set<Long> blockedSellers(Long viewerId, List<RelatedCandidate> candidates) {
         BlockService service = blockService.getIfAvailable();
         if (service == null || viewerId == null) {
+            if (service == null && blockAbsentWarned.compareAndSet(false, true)) {
+                log.warn("M13 拉黑服务未装配：相关推荐不做拉黑过滤（该部署不含 M13）");
+            }
             return Set.of();
         }
         Set<Long> sellerIds = new HashSet<>();
@@ -78,7 +84,11 @@ public class ItemRelatedService {
         }
         try {
             Set<Long> blocked = service.blockedRelations(viewerId, sellerIds);
-            return blocked == null ? Set.of() : blocked;
+            if (blocked == null) {
+                log.warn("M13 拉黑关系返回 null，无法确认过滤范围，相关推荐降级为空");
+                return null;
+            }
+            return blocked;
         } catch (RuntimeException failure) {
             log.warn("M13 拉黑关系查询失败，相关推荐降级为空: {}", failure.getClass().getSimpleName());
             return null;

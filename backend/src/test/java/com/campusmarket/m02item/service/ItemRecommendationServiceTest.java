@@ -119,4 +119,37 @@ class ItemRecommendationServiceTest {
                 provider(null), provider(null));
         assertTrue(repoDown.recommend(1L, 8, null, null, null).isEmpty());
     }
+
+    @Test
+    @DisplayName("拉黑查询返回 null 视为关系未知：fail-closed 返回空推荐，不放未过滤商品")
+    void nullBlockResultFailsClosed() {
+        when(repository.findOnSaleMatchCandidates(anyInt())).thenReturn(List.of(
+                item(401L, 2L, 1L, "台灯"),
+                item(402L, 3L, 1L, "耳机")));
+        BlockService unknown = mock(BlockService.class);
+        when(unknown.blockedRelations(eq(1L), any())).thenReturn(null);
+
+        ItemRecommendationService service = new ItemRecommendationService(repository,
+                provider(null), provider(unknown));
+
+        assertTrue(service.recommend(1L, 8, null, null, null).isEmpty());
+    }
+
+    @Test
+    @DisplayName("M13 未装配（main、integration/ab 等不含 M13 的分支）时仍给推荐，不清空首页")
+    void missingBlockServiceStillRecommends() {
+        LocalDateTime now = LocalDateTime.now();
+        MatchCandidate newer = new MatchCandidate(403L, 2L, 1L, "台灯", "描述",
+                new BigDecimal("20.00"), 2, now.minusDays(1), null);
+        MatchCandidate older = new MatchCandidate(404L, 3L, 1L, "耳机", "描述",
+                new BigDecimal("20.00"), 2, now.minusDays(2), null);
+        when(repository.findOnSaleMatchCandidates(anyInt())).thenReturn(List.of(older, newer));
+
+        ItemRecommendationService service = new ItemRecommendationService(repository,
+                provider(null), provider(null));
+        List<Long> ranked = service.recommend(1L, 8, null, null, null).stream()
+                .map(ItemCardVO::id).toList();
+
+        assertEquals(List.of(403L, 404L), ranked);
+    }
 }
