@@ -56,24 +56,35 @@ public class ItemAssistService {
             JSON 字段：titleSuggestion（字符串，不超过 40 字，不含联系方式）、
             descriptionSuggestion（字符串，不超过 1000 字）、tips（字符串数组，最多 4 条）。
             规则：只依据用户提供的信息整理，不得编造品牌、型号、购入时间、价格或瑕疵；
+            若附带商品图片，只描述图片中确实可见的外观、配件与磨损情况，看不清的信息一律用【待补充】占位；
             不确定的信息用【待补充】占位；不得输出微信、QQ、手机号、邮箱或外部链接。""";
 
     private final ObjectProvider<AiGateway> gateway;
     private final ObjectProvider<CategoryQueryPort> categories;
     private final ObjectProvider<ItemRepository> itemRepository;
+    private final ObjectProvider<AssistImageReader> imageReader;
 
     @Autowired
     public ItemAssistService(ObjectProvider<AiGateway> gateway,
                              ObjectProvider<CategoryQueryPort> categories,
-                             ObjectProvider<ItemRepository> itemRepository) {
+                             ObjectProvider<ItemRepository> itemRepository,
+                             ObjectProvider<AssistImageReader> imageReader) {
         this.gateway = gateway;
         this.categories = categories;
         this.itemRepository = itemRepository;
+        this.imageReader = imageReader;
+    }
+
+    /** 兼容既有装配：没有图片读取器时按纯文本处理。 */
+    public ItemAssistService(ObjectProvider<AiGateway> gateway,
+                             ObjectProvider<CategoryQueryPort> categories,
+                             ObjectProvider<ItemRepository> itemRepository) {
+        this(gateway, categories, itemRepository, null);
     }
 
     /** 兼容既有单测：不注入历史成交查询时参考价回退品类默认区间。 */
     public ItemAssistService(ObjectProvider<AiGateway> gateway, ObjectProvider<CategoryQueryPort> categories) {
-        this(gateway, categories, null);
+        this(gateway, categories, null, null);
     }
 
     public ItemAssistResponse assist(ItemAssistRequest request) {
@@ -197,9 +208,17 @@ public class ItemAssistService {
         if (!categoryName.isEmpty()) {
             userText.append("\n分类：").append(categoryName);
         }
+        List<AiRequest.Part> parts = new ArrayList<>();
+        parts.add(new AiRequest.Text(userText.toString()));
+        // FR-P2-12-01：把用户已上传的商品图一起送进模型；读取失败的图片静默跳过
+        List<AiRequest.Part> images = readImages(request.imageUrls());
+        if (!images.isEmpty()) {
+            parts.add(new AiRequest.Text("以下是用户已上传的商品图片，请据此补充可见信息："));
+            parts.addAll(images);
+        }
         AiResponse response = ai.complete(CAPABILITY, new AiRequest(List.of(
                 AiRequest.Message.text(AiRequest.Role.SYSTEM, AI_SYSTEM_PROMPT),
-                AiRequest.Message.text(AiRequest.Role.USER, userText.toString()))));
+                new AiRequest.Message(AiRequest.Role.USER, parts))));
         if (response == null || response.text() == null || response.text().isBlank()) {
             return null;
         }
@@ -221,6 +240,24 @@ public class ItemAssistService {
                 limit(withCondition(title, term), TITLE_MAX),
                 limit(description, DESCRIPTION_MAX),
                 tips);
+    }
+
+    /** 读取用户已上传图片，最多 3 张；读取器缺失或图片不可用时返回空列表。 */
+    private List<AiRequest.Part> readImages(List<String> imageUrls) {
+        if (imageUrls == null || imageUrls.isEmpty()) {
+            return List.of();
+        }
+        AssistImageReader reader = imageReader == null ? null : imageReader.getIfAvailable();
+        if (reader == null) {
+            return List.of();
+        }
+        try {
+            List<AiRequest.Part> parts = reader.read(imageUrls);
+            return parts == null ? List.of() : parts;
+        } catch (RuntimeException failure) {
+            log.debug("M12 发布辅助图片读取失败，降级为纯文本: {}", failure.getClass().getSimpleName());
+            return List.of();
+        }
     }
 
     private String categoryName(Long categoryId) {

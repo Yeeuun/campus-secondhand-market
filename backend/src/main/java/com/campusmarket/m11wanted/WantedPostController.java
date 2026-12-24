@@ -2,6 +2,7 @@ package com.campusmarket.m11wanted;
 
 import com.campusmarket.common.ApiResponse;
 import com.campusmarket.m02item.dto.ItemCardVO;
+import com.campusmarket.m02item.dto.PageResult;
 import com.campusmarket.m02item.support.CurrentUser;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -33,11 +34,21 @@ public class WantedPostController {
         this.currentUser = currentUser;
     }
 
-    /** 求购广场：仅展示求购中（open）的帖子。 */
+    /** 求购广场：仅展示求购中（open）的帖子。保留原有全量列表，兼容既有调用方。 */
     @GetMapping
     public ApiResponse<List<WantedPostVO>> list(HttpSession session) {
         currentUser.requireUserId(session);
         return ApiResponse.ok(wantedPostService.listOpen());
+    }
+
+    /** 求购广场分页（SRS 6.2）：?page=1&size=20，返回 items / total / page / pageSize。 */
+    @GetMapping("/page")
+    public ApiResponse<PageResult<WantedPostVO>> page(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            HttpSession session) {
+        currentUser.requireUserId(session);
+        return ApiResponse.ok(wantedPostService.listOpenPage(page, size));
     }
 
     /** 我的求购：本人全部状态（open / closed / off_shelf）。 */

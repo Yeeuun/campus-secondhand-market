@@ -1,6 +1,8 @@
 package com.campusmarket.m11wanted;
 
+import com.campusmarket.common.ContentRiskPolicy;
 import com.campusmarket.m02item.dto.ItemCardVO;
+import com.campusmarket.m02item.dto.PageResult;
 import com.campusmarket.m02item.service.CategoryQueryPort;
 import com.campusmarket.m02item.support.BizException;
 import com.campusmarket.m02item.support.ErrorCode;
@@ -24,6 +26,8 @@ public class WantedPostService {
 
     public static final int MAX_TITLE_LENGTH = 40;
     public static final int MAX_DESCRIPTION_LENGTH = 2000;
+    public static final int DEFAULT_PAGE_SIZE = 20;
+    public static final int MAX_PAGE_SIZE = 50;
     private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
     private static final int MATCH_LIMIT = 5;
 
@@ -32,28 +36,51 @@ public class WantedPostService {
     private final ObjectProvider<WantedItemMatchPort> itemMatches;
     private final ObjectProvider<WantedConversationPort> conversations;
     private final ObjectProvider<BlockService> blocks;
+    private final ObjectProvider<ContentRiskPolicy> riskPolicy;
 
     @Autowired
     public WantedPostService(WantedPostRepository repository,
                              ObjectProvider<CategoryQueryPort> categories,
                              ObjectProvider<WantedItemMatchPort> itemMatches,
                              ObjectProvider<WantedConversationPort> conversations,
-                             ObjectProvider<BlockService> blocks) {
+                             ObjectProvider<BlockService> blocks,
+                             ObjectProvider<ContentRiskPolicy> riskPolicy) {
         this.repository = repository;
         this.categories = categories;
         this.itemMatches = itemMatches;
         this.conversations = conversations;
         this.blocks = blocks;
+        this.riskPolicy = riskPolicy;
+    }
+
+    /** 兼容既有单测与旧装配。 */
+    public WantedPostService(WantedPostRepository repository,
+                             ObjectProvider<CategoryQueryPort> categories,
+                             ObjectProvider<WantedItemMatchPort> itemMatches,
+                             ObjectProvider<WantedConversationPort> conversations,
+                             ObjectProvider<BlockService> blocks) {
+        this(repository, categories, itemMatches, conversations, blocks, null);
     }
 
     /** 兼容既有单测。 */
     public WantedPostService(WantedPostRepository repository, ObjectProvider<CategoryQueryPort> categories) {
-        this(repository, categories, null, null, null);
+        this(repository, categories, null, null, null, null);
     }
 
     @Transactional(readOnly = true)
     public List<WantedPostVO> listOpen() {
         return repository.listOpen().stream().map(this::toVO).toList();
+    }
+
+    /** 求购广场分页（SRS 6.2）：页码从 1 开始，页大小 1~50，越界自动收敛。 */
+    @Transactional(readOnly = true)
+    public PageResult<WantedPostVO> listOpenPage(int page, int size) {
+        int safePage = Math.max(page, 1);
+        int safeSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
+        long total = repository.countOpen();
+        int offset = Math.toIntExact(Math.min((long) (safePage - 1) * safeSize, Integer.MAX_VALUE));
+        List<WantedPostVO> items = repository.listOpen(safeSize, offset).stream().map(this::toVO).toList();
+        return PageResult.of(items, total, safePage, safeSize);
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +96,7 @@ public class WantedPostService {
     @Transactional
     public WantedPostVO create(Long userId, WantedPostRequest request) {
         Normalized normalized = validate(request);
+        ensureContentAllowed(normalized.title(), normalized.description());
         ensureCategoryExists(normalized.categoryId());
         long id = repository.insert(userId, normalized.categoryId(), normalized.conditionExpectation(),
                 normalized.title(), normalized.maxPrice(), normalized.description());
@@ -82,6 +110,7 @@ public class WantedPostService {
             throw new BizException(ErrorCode.WANTED_POST_STATE_CONFLICT, "求购帖已被管理员下架，不能编辑");
         }
         Normalized normalized = validate(request);
+        ensureContentAllowed(normalized.title(), normalized.description());
         ensureCategoryExists(normalized.categoryId());
         int updated = repository.updateContent(id, userId, normalized.categoryId(),
                 normalized.conditionExpectation(), normalized.title(), normalized.maxPrice(), normalized.description());
@@ -238,6 +267,24 @@ public class WantedPostService {
     private ItemCardVO toCard(WantedItemMatchPort.ItemMatch item) {
         return new ItemCardVO(item.id(), item.title(), item.price(), item.condition(),
                 item.coverUrl(), "on_sale", item.createdAt());
+    }
+
+    /** BR-P2-11-01：求购与商品同口径，先做本地硬拦截（站外联系方式、违禁词），不阻塞主链路。 */
+    private void ensureContentAllowed(String title, String description) {
+        ContentRiskPolicy policy = riskPolicy == null ? null : riskPolicy.getIfAvailable();
+        if (policy == null) {
+            return;
+        }
+        ContentRiskPolicy.Result result;
+        try {
+            result = policy.assess(title + "\n" + description);
+        } catch (RuntimeException failure) {
+            return;
+        }
+        if (result != null && result.hardBlocked()) {
+            throw new BizException(ErrorCode.INVALID_INPUT,
+                    "求购信息含站外联系方式或违规内容，请修改后再发布");
+        }
     }
 
     private WantedPost lockOwned(Long userId, Long id) {

@@ -77,6 +77,35 @@ class ItemRecommendationServiceTest {
     }
 
     @Test
+    @DisplayName("无偏好回退先按收藏热度（热门），热度缺失或异常时退回最新在售")
+    void fallbackPrefersPopularThenLatest() {
+        LocalDateTime now = LocalDateTime.now();
+        MatchCandidate popular = new MatchCandidate(503L, 5L, 1L, "热门台灯", "描述",
+                new BigDecimal("20.00"), 2, now.minusDays(6), null);
+        MatchCandidate second = new MatchCandidate(504L, 6L, 1L, "次热门台灯", "描述",
+                new BigDecimal("20.00"), 2, now.minusDays(9), null);
+        MatchCandidate cold = new MatchCandidate(505L, 7L, 1L, "冷门台灯", "描述",
+                new BigDecimal("20.00"), 2, now.minusDays(1), null);
+        when(repository.findOnSaleMatchCandidates(anyInt())).thenReturn(List.of(cold, popular, second));
+        when(favorites.findPopularItemIds(anyInt())).thenReturn(List.of(503L, 504L));
+        when(blocks.blockedRelations(eq(1L), any())).thenReturn(Set.of());
+
+        ItemRecommendationService service = new ItemRecommendationService(repository,
+                provider(favorites), provider(blocks));
+        List<Long> ranked = service.recommend(1L, 3, null, null, null).stream()
+                .map(ItemCardVO::id).toList();
+        assertEquals(List.of(503L, 504L, 505L), ranked);
+
+        // 收藏服务异常：热度不可用，退回按发布时间倒序（最新优先）
+        when(favorites.findPopularItemIds(anyInt())).thenThrow(new IllegalStateException("favorite down"));
+        ItemRecommendationService degraded = new ItemRecommendationService(repository,
+                provider(favorites), provider(blocks));
+        List<Long> byTime = degraded.recommend(1L, 3, null, null, null).stream()
+                .map(ItemCardVO::id).toList();
+        assertEquals(List.of(505L, 503L, 504L), byTime);
+    }
+
+    @Test
     @DisplayName("拉黑服务异常或候选查询异常时安全返回空列表")
     void degradesSafely() {
         when(repository.findOnSaleMatchCandidates(anyInt())).thenReturn(List.of(item(302L, 2L, 1L, "台灯")));

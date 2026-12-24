@@ -216,4 +216,67 @@ class ItemAssistServiceTest {
         assertEquals("明显使用痕迹", response.conditionTerm());
         verify(gateway, never()).complete(any(), any());
     }
+
+    @Test
+    @DisplayName("FR-P2-12-01：已上传图片被读成 JPEG data URI 一起送进模型")
+    void aiRequestCarriesUploadedImages() throws Exception {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("assist-upload");
+        java.nio.file.Path monthDir = java.nio.file.Files.createDirectories(root.resolve("202612"));
+        String hex = "0123456789abcdef0123456789abcdef";
+        var image = new java.awt.image.BufferedImage(40, 30, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        javax.imageio.ImageIO.write(image, "png", monthDir.resolve(hex + ".png").toFile());
+
+        AssistImageReader reader = new AssistImageReader(new com.campusmarket.common.UploadRoot(root.toString()));
+        ObjectProvider<AssistImageReader> imageReaderProvider = mock(ObjectProvider.class);
+        when(imageReaderProvider.getIfAvailable()).thenReturn(reader);
+
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
+        when(gateway.complete(eq("m12"), any(AiRequest.class))).thenReturn(new AiResponse("mock-model",
+                "{\"titleSuggestion\":\"高数教材 轻微使用痕迹\",\"descriptionSuggestion\":\"可见封面有折角\"}"));
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null),
+                itemRepoProvider(mock(ItemRepository.class)), imageReaderProvider);
+        ItemAssistResponse response = service.assist(new ItemAssistRequest("高数教材", "有折角", 3, null,
+                java.util.List.of("/uploads/202612/" + hex + ".png", "/uploads/../../etc/passwd",
+                        "/uploads/202612/ffffffffffffffffffffffffffffffff.jpg")));
+
+        assertEquals("ai", response.source());
+        ArgumentCaptor<AiRequest> captor = ArgumentCaptor.forClass(AiRequest.class);
+        verify(gateway).complete(eq("m12"), captor.capture());
+        var images = captor.getValue().messages().stream()
+                .flatMap(message -> message.parts().stream())
+                .filter(part -> part instanceof AiRequest.Image)
+                .map(part -> ((AiRequest.Image) part).url())
+                .toList();
+        // 只发送路径合法且真实存在的图片，越权路径与不存在的文件被静默跳过
+        assertEquals(1, images.size());
+        assertTrue(images.get(0).startsWith("data:image/jpeg;base64,"));
+    }
+
+    @Test
+    @DisplayName("图片全部不可用时降级为纯文本调用，不影响建议生成")
+    void invalidImagesDegradeToTextOnly() {
+        AssistImageReader reader = new AssistImageReader(
+                new com.campusmarket.common.UploadRoot("target/not-exist-upload"));
+        ObjectProvider<AssistImageReader> imageReaderProvider = mock(ObjectProvider.class);
+        when(imageReaderProvider.getIfAvailable()).thenReturn(reader);
+
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
+        when(gateway.complete(eq("m12"), any(AiRequest.class))).thenReturn(new AiResponse("mock-model",
+                "{\"titleSuggestion\":\"耳机 几乎全新\",\"descriptionSuggestion\":\"功能正常\"}"));
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null),
+                itemRepoProvider(mock(ItemRepository.class)), imageReaderProvider);
+        ItemAssistResponse response = service.assist(new ItemAssistRequest("耳机", "正常", 2, null,
+                java.util.List.of("/uploads/202612/0123456789abcdef0123456789abcdef.png")));
+
+        assertEquals("ai", response.source());
+        ArgumentCaptor<AiRequest> captor = ArgumentCaptor.forClass(AiRequest.class);
+        verify(gateway).complete(eq("m12"), captor.capture());
+        assertTrue(captor.getValue().messages().stream()
+                .flatMap(message -> message.parts().stream())
+                .noneMatch(part -> part instanceof AiRequest.Image));
+    }
 }
