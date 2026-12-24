@@ -44,7 +44,7 @@ class CBarrierMySqlTest {
     static class Config {
         @Bean DriverManagerDataSource dataSource() {
             String url=System.getenv("C_BARRIER_MYSQL_URL");
-            if(url==null || !url.matches("jdbc:mysql://127[.]0[.]0[.]1:3306/campus_market_c_barrier_test(?:\\?.*)?"))
+            if(url==null || !url.matches("jdbc:mysql://127[.]0[.]0[.]1:3306/campus_market_c_barrier_repro2_test(?:\\?.*)?"))
                 throw new IllegalStateException("Dedicated C test database required");
             return new DriverManagerDataSource(url,System.getenv("C_BARRIER_MYSQL_USER"),System.getenv("C_BARRIER_MYSQL_PASSWORD"));
         }
@@ -52,6 +52,19 @@ class CBarrierMySqlTest {
         @Bean PlatformTransactionManager transactionManager(DriverManagerDataSource ds) {
             return new DataSourceTransactionManager(ds);
         }
+        // Subscription publication is outside these order barrier tests.
+        @Bean com.campusmarket.m02item.service.SubscriptionMatchPort subscriptionMatchPort() {
+            return new com.campusmarket.m02item.service.SubscriptionMatchPort() {
+                public List<String> semanticKeywordsOutsideTransaction(String title,String description) { return List.of(); }
+                public List<Long> matchRecipientIds(long seller,Long category,java.math.BigDecimal price,String title,String description,List<String> keywords) { return List.of(); }
+                public List<Long> excludeBlockedRecipients(long seller,List<Long> ids) { return List.of(); }
+            };
+        }
+        @Bean com.campusmarket.m02item.service.SubscriptionNotificationPort subscriptionNotificationPort() {
+            return (seller,item,title,ids) -> { if (!ids.isEmpty()) throw new IllegalStateException("Unexpected subscription recipients"); return 0; };
+        }
+        // These barrier cases do not create blocks; real block concurrency is tested separately.
+        @Bean OrderBlockPort orderBlockPort() { return (first,second) -> false; }
         @Bean Clock clock() { return Clock.systemUTC(); }
         @Bean MessageRepository messages(JdbcTemplate jdbc) { return new FaultMessages(jdbc); }
         @Bean TradeOrderRepository orders(JdbcTemplate jdbc) { return new TracedOrders(jdbc); }
@@ -97,7 +110,7 @@ class CBarrierMySqlTest {
     @BeforeEach void seed() {
         try(var c=Objects.requireNonNull(jdbc.getDataSource()).getConnection()) {
             assertEquals("MySQL",c.getMetaData().getDatabaseProductName());
-            assertEquals("campus_market_c_barrier_test",c.getCatalog());
+            assertEquals("campus_market_c_barrier_repro2_test",c.getCatalog());
         } catch(Exception e) { throw new RuntimeException(e); }
         for(String table:List.of("message","conversation","trade_order","item_image","item","`user`"))
             assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM "+table,Integer.class));
@@ -149,9 +162,9 @@ class CBarrierMySqlTest {
     void awaitDatabaseWait() throws Exception {
         long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
         while(System.nanoTime()<until) {
-            int n=jdbc.queryForObject("SELECT COUNT(*) FROM performance_schema.data_lock_waits w JOIN performance_schema.data_locks l ON l.ENGINE=w.ENGINE AND l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID WHERE l.OBJECT_SCHEMA='campus_market_c_barrier_test'",Integer.class);
+            int n=jdbc.queryForObject("SELECT COUNT(*) FROM performance_schema.data_lock_waits w JOIN performance_schema.data_locks l ON l.ENGINE=w.ENGINE AND l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID WHERE l.OBJECT_SCHEMA='campus_market_c_barrier_repro2_test'",Integer.class);
             if(n>0) {
-                var rows=jdbc.queryForList("SELECT l.OBJECT_NAME,l.INDEX_NAME,l.LOCK_TYPE,l.LOCK_MODE,l.LOCK_STATUS,l.LOCK_DATA,b.LOCK_MODE AS blocking_mode FROM performance_schema.data_lock_waits w JOIN performance_schema.data_locks l ON l.ENGINE=w.ENGINE AND l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID JOIN performance_schema.data_locks b ON b.ENGINE=w.ENGINE AND b.ENGINE_LOCK_ID=w.BLOCKING_ENGINE_LOCK_ID WHERE l.OBJECT_SCHEMA='campus_market_c_barrier_test'");
+                var rows=jdbc.queryForList("SELECT l.OBJECT_NAME,l.INDEX_NAME,l.LOCK_TYPE,l.LOCK_MODE,l.LOCK_STATUS,l.LOCK_DATA,b.LOCK_MODE AS blocking_mode FROM performance_schema.data_lock_waits w JOIN performance_schema.data_locks l ON l.ENGINE=w.ENGINE AND l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID JOIN performance_schema.data_locks b ON b.ENGINE=w.ENGINE AND b.ENGINE_LOCK_ID=w.BLOCKING_ENGINE_LOCK_ID WHERE l.OBJECT_SCHEMA='campus_market_c_barrier_repro2_test'");
                 try { java.nio.file.Files.writeString(java.nio.file.Path.of("target/c-barrier-lock-waits.txt"),rows.toString()+"\n",java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND); }
                 catch(java.io.IOException e) { throw new RuntimeException(e); }
                 return;
