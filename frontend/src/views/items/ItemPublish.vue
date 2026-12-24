@@ -56,12 +56,13 @@
           <label class="b-label">价格（元）*</label>
           <input
             v-model="form.price"
-            type="number"
-            min="0"
-            max="99999.99"
-            step="0.01"
+            type="text"
+            inputmode="decimal"
+            maxlength="9"
             placeholder="0.00"
             class="b-input"
+            @blur="normalizePrice"
+            @keyup.enter="normalizePrice"
           />
         </div>
         <div class="b-group">
@@ -174,7 +175,7 @@ import ImageUploader from '../../components/items/ImageUploader.vue'
 import BaseSelect from '../../components/items/BaseSelect.vue'
 import { getItem, publishItem, updateItem, listCategories, assistItemPublish } from '../../api/m02/index.js'
 import { contactWantedBuyer, getWantedRecommendations } from '../../api/wanted.js'
-import { CONDITION_OPTIONS } from '../../utils/items.js'
+import { CONDITION_OPTIONS, normalizePriceInput } from '../../utils/items.js'
 import { wantedConditionLabel } from '../../utils/wanted.js'
 
 const route = useRoute()
@@ -220,6 +221,10 @@ const form = reactive({
   description: '',
   imageUrls: []
 })
+
+function normalizePrice() {
+  form.price = normalizePriceInput(form.price)
+}
 
 function validate() {
   const title = form.title.trim()
