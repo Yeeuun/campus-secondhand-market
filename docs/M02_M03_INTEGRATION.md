@@ -184,7 +184,7 @@ B 侧的执行情况：
 
 ## 数据库与配置
 
-- 迁移：`database/migrations/drafts/V006__m02_m03_item.sql`。B 已从 V003 草案改为 V006，正式编号仍待团队确认。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，跨模块 ID 暂为逻辑引用。删除表仅限可丢弃的隔离库，不得用于已有业务库。
+- 迁移（2026-12-24 已按团队号段迁入正式目录）：`database/migrations/V015__m02_m03_item.sql`（`item`、`item_image`、`favorite`）、`V016__m03_keyword_subscription.sql`（`keyword_subscription`）、`V017__m11_wanted_condition_expectation.sql`（给 `V014` 的 `wanted_post` 补 `condition_expectation`）。只建上述表，不建 `user`/`category`，跨模块 ID 仍为逻辑引用、不建物理外键。空库执行顺序与存量环境口径见 `docs/DATABASE_ACCESS.md`；已用本机 MySQL 8 空库按 `V001→V017` 实跑验证，三张表及补列均生成，重复执行幂等。删除表仅限可丢弃的隔离库，不得用于已有业务库。
 - 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
 - 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
 - 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。

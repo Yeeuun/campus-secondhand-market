@@ -360,3 +360,18 @@ A 合入后，B 按原规则 `git merge origin/integration/abc` 同步。
 | 卖家封禁时下架「待交易中的已售」商品 | C | V1.3 FR-P1-08-04；需 C 提供待交易商品查询，B 不擅自按 `sold` 全量下架以免误伤已完成商品 |
 | 已售商品对买家可见 | C | 依赖 `OrderQueryPort.hasRelatedOrder` |
 | Tailwind 采纳与路由挂载 | A | 见 `M02_M03_INTEGRATION.md` 申请单 |
+
+## 2026-12-24 迁移迁入正式号段（V015 / V016 / V017）
+
+PO 于 2026-12-24 批准 B 的三份草案迁入 `database/migrations/`，按「建表 → 建表 → 补列」排序：
+
+| 正式编号 | 内容 | 原草案 | 变更 |
+|---|---|---|---|
+| `V015__m02_m03_item.sql` | `item`、`item_image`、`favorite` | `drafts/V006__m02_m03_item.sql` | 仅改头部注释与号段；保留 `CREATE TABLE IF NOT EXISTS` |
+| `V016__m03_keyword_subscription.sql` | `keyword_subscription` | `drafts/V012__m03_keyword_subscription.sql` | 同上 |
+| `V017__m11_wanted_condition_expectation.sql` | 补 `wanted_post.condition_expectation TINYINT NULL AFTER category_id` | `drafts/M11__wanted_condition_expectation_pending.sql` | 改为 `information_schema` 判断后再 `ALTER`，空库与旧 drafts 环境均可重复执行 |
+
+- 依赖确认：`V010`～`V014` 中唯一外键是 `V010` 的 `fk_audit_log_detail_log (audit_id) → audit_log(id)`，没有指向 `item`/`favorite` 的强外键，因此 B 的表可延后到 V015/V016 建。
+- 不改 `V014`，`wanted_post.condition_expectation` 只能由 V017 新增。
+- 空库验证（本机 MySQL 8.0，临时库 `campus_market_migration_check`）：按 `V001→V010→V011→V013→V014→V015→V016→V017` 顺序执行 8/8 成功；`item`、`item_image`、`favorite`、`keyword_subscription` 均生成，`wanted_post` 第 4 列即 `condition_expectation tinyint NULL`；V015～V017 重跑一次仍全部成功（幂等）；验证后已删库。
+- 三份草案已从 `drafts/` 删除，历史记录仍保留在本文件与 `docs/Sprint2-AB-integration.md` 中；执行顺序与存量环境口径统一写在 `docs/DATABASE_ACCESS.md`。
