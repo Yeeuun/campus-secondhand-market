@@ -1,6 +1,9 @@
 package com.campusmarket.m11wanted;
 
 import com.campusmarket.m01auth.service.CurrentUserService;
+import com.campusmarket.m02item.support.BizException;
+import com.campusmarket.m02item.support.ErrorCode;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -15,6 +18,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -47,6 +52,8 @@ class WantedPostAcceptanceTest {
     JdbcTemplate jdbc;
     @Autowired
     MockMvc mvc;
+    @Autowired
+    WantedPostModerationService moderation;
 
     @BeforeEach
     void setup() throws Exception {
@@ -182,6 +189,91 @@ class WantedPostAcceptanceTest {
                 "SELECT COUNT(*) FROM conversation WHERE item_id = ? AND buyer_id = 83",
                 Integer.class, -id));
         assertEquals(true, first.contains("\"conversationId\":" + conversationId));
+    }
+
+    @Test
+    @DisplayName("求购广场分页返回 items/total/page/pageSize；求购内容含站外联系方式时硬拦截且不落库")
+    void wantedPageAndContentRiskHardBlock() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/api/v1/wanted-posts").with(actor(82)).with(csrf())
+                            .contentType("application/json").content(VALID_BODY))
+                    .andExpect(status().isOk());
+        }
+
+        mvc.perform(get("/api/v1/wanted-posts/page").param("page", "1").param("size", "2").with(actor(83)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.page").value(1))
+                .andExpect(jsonPath("$.data.pageSize").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(2));
+        mvc.perform(get("/api/v1/wanted-posts/page").param("page", "2").param("size", "2").with(actor(83)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.page").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+        // 页大小上限 50，越界自动收敛，不报错
+        mvc.perform(get("/api/v1/wanted-posts/page").param("page", "1").param("size", "999").with(actor(83)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pageSize").value(50));
+
+        String risky = """
+                {"title":"求购蓝牙耳机","categoryId":1,"conditionExpectation":2,"maxPrice":50.00,"description":"加微信 abc12345 私聊"}
+                """;
+        mvc.perform(post("/api/v1/wanted-posts").with(actor(82)).with(csrf())
+                        .contentType("application/json").content(risky))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM wanted_post", Integer.class));
+
+        long id = jdbc.queryForObject(
+                "SELECT id FROM wanted_post WHERE buyer_id = 82 ORDER BY id DESC LIMIT 1", Long.class);
+        String riskyUpdate = """
+                {"title":"求购蓝牙耳机","categoryId":1,"conditionExpectation":2,"maxPrice":50.00,"description":"详情见 https://shop.example.com/item"}
+                """;
+        mvc.perform(put("/api/v1/wanted-posts/" + id).with(actor(82)).with(csrf())
+                        .contentType("application/json").content(riskyUpdate))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        assertEquals("求购高数教材", jdbc.queryForObject(
+                "SELECT title FROM wanted_post WHERE id = ?", String.class, id));
+    }
+
+    @Test
+    @DisplayName("管理端分页浏览求购帖：按状态过滤、倒序、总数一致，非法状态返回 400")
+    void adminCanBrowseWantedPostsForManualReview() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/api/v1/wanted-posts").with(actor(82)).with(csrf())
+                            .contentType("application/json").content(VALID_BODY))
+                    .andExpect(status().isOk());
+        }
+        long newest = jdbc.queryForObject("SELECT MAX(id) FROM wanted_post", Long.class);
+        jdbc.update("UPDATE wanted_post SET status = 'off_shelf' WHERE id = ?", newest);
+
+        var all = moderation.list(null, 1, 2);
+        assertEquals(3, all.total());
+        assertEquals(2, all.items().size());
+        assertEquals(newest, all.items().get(0).id());
+
+        var open = moderation.list("open", 1, 20);
+        assertEquals(2, open.total());
+        assertEquals(2, moderation.count("OPEN"));
+
+        var offShelf = moderation.list("off_shelf", 1, 20);
+        assertEquals(1, offShelf.total());
+        assertEquals("off_shelf", offShelf.items().get(0).status());
+        assertEquals(82L, offShelf.items().get(0).buyerId());
+        assertEquals("求购高数教材", offShelf.items().get(0).title());
+        assertEquals(0, offShelf.items().get(0).maxPrice().compareTo(new BigDecimal("30.00")));
+        assertEquals(1L, offShelf.items().get(0).categoryId());
+        // 空白状态按“全部”处理，与前端下拉未选一致
+        assertEquals(3, moderation.list("  ", 1, 20).total());
+
+        BizException invalid = assertThrows(BizException.class, () -> moderation.list("deleted", 1, 20));
+        assertEquals(ErrorCode.INVALID_INPUT, invalid.getErrorCode());
+
+        // 页大小越界收敛到上限，页码越界返回空列表而不是报错
+        assertEquals(50, moderation.list(null, 1, 999).pageSize());
+        assertTrue(moderation.list(null, 9, 20).items().isEmpty());
     }
 
     private static org.springframework.test.web.servlet.request.RequestPostProcessor actor(long id) {

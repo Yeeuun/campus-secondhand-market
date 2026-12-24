@@ -92,6 +92,22 @@ public class WantedPostRepository {
                 MAPPER, WantedPost.STATUS_OPEN);
     }
 
+    /** 求购广场分页（SRS 6.2 分页浏览）：同一排序口径，只取当页数据。 */
+    public List<WantedPost> listOpen(int limit, int offset) {
+        return jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM wanted_post WHERE status = ?"
+                        + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                MAPPER, WantedPost.STATUS_OPEN, limit, offset);
+    }
+
+    /** 求购广场 open 帖子总数，供分页返回 total。 */
+    public long countOpen() {
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM wanted_post WHERE status = ?",
+                Long.class, WantedPost.STATUS_OPEN);
+        return total == null ? 0L : total;
+    }
+
     public List<WantedPost> listByBuyer(Long buyerId) {
         return jdbcTemplate.query(
                 "SELECT " + COLUMNS + " FROM wanted_post WHERE buyer_id = ?"

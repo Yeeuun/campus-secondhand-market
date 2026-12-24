@@ -5,6 +5,11 @@ export function listWantedPosts() {
   return http.get('/wanted-posts').then(r => r.data.data)
 }
 
+/** 求购广场分页（SRS 6.2）：返回 { items, total, page, pageSize }。 */
+export function listWantedPostsPage(page = 1, pageSize = 20) {
+  return http.get('/wanted-posts/page', { params: { page, size: pageSize } }).then(r => r.data.data)
+}
+
 export function listMyWantedPosts() {
   return http.get('/wanted-posts/mine').then(r => r.data.data)
 }

@@ -107,6 +107,12 @@
         </div>
       </article>
     </div>
+
+    <nav v-if="!isMine && !loading && !error && total > PAGE_SIZE" class="wanted-pager" aria-label="求购列表分页">
+      <button type="button" class="wanted-secondary" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+      <span class="wanted-pager-info">第 {{ page }} / {{ totalPages }} 页 · 共 {{ total }} 条</span>
+      <button type="button" class="wanted-secondary" :disabled="page >= totalPages" @click="goPage(page + 1)">下一页</button>
+    </nav>
   </div>
 </template>
 
@@ -117,7 +123,7 @@ import BaseSelect from '../../components/items/BaseSelect.vue'
 import { listCategories } from '../../api/m02/index.js'
 import {
   closeWantedPost, contactWantedBuyer, createWantedPost, getWantedMatches, listMyWantedPosts,
-  listWantedPosts, reopenWantedPost, updateWantedPost,
+  listWantedPostsPage, reopenWantedPost, updateWantedPost,
 } from '../../api/wanted.js'
 import { session } from '../../state/session.js'
 import {
@@ -130,6 +136,10 @@ const router = useRouter()
 const isMine = computed(() => route.name === 'my-wanted')
 
 const posts = ref([])
+const page = ref(1)
+const total = ref(0)
+const PAGE_SIZE = 20
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const categories = ref([])
 const loading = ref(false)
 const error = ref('')
@@ -185,14 +195,34 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const loaded = isMine.value ? await listMyWantedPosts() : await listWantedPosts()
-    posts.value = loaded
-    await loadMatches(loaded)
+    if (isMine.value) {
+      const loaded = await listMyWantedPosts()
+      total.value = loaded.length
+      posts.value = loaded
+    } else {
+      const result = await listWantedPostsPage(page.value, PAGE_SIZE)
+      const items = Array.isArray(result?.items) ? result.items : []
+      // 空页（例如处置后数量减少）自动回退一页，避免停留在空白页
+      if (!items.length && page.value > 1) {
+        page.value -= 1
+        return load()
+      }
+      total.value = Number(result?.total || 0)
+      posts.value = items
+    }
+    await loadMatches(posts.value)
   } catch (failure) {
     error.value = failure.message || '加载求购帖失败，请稍后重试'
   } finally {
     loading.value = false
   }
+}
+
+function goPage(next) {
+  const target = Math.min(Math.max(1, next), totalPages.value)
+  if (target === page.value) return
+  page.value = target
+  load()
 }
 
 async function loadMatches(loadedPosts) {
@@ -347,6 +377,8 @@ watch(() => route.name, async () => {
 .wanted-state strong { display: block; margin-bottom: 8px; color: #334155; font-size: 15px; }
 .wanted-state p { margin: 0; font-size: 13px; }
 .wanted-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.wanted-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 20px 0 4px; }
+.wanted-pager-info { color: #64748b; font-size: 13px; }
 .wanted-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid #e3e8f1; border-radius: 18px; background: white; padding: 20px; box-shadow: 0 3px 12px #253b6408; }
 .wanted-card.is-off-shelf { background: #f8fafc; border-color: #e2e8f0; }
 .wanted-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

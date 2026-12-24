@@ -90,7 +90,7 @@ public class ItemRecommendationService {
             return List.of();
         }
         if (!hasPreference) {
-            return filtered.stream().limit(size).map(this::toCard).toList();
+            return fallback(filtered, size);
         }
         List<Scored> scored = new ArrayList<>();
         for (MatchCandidate item : filtered) {
@@ -112,8 +112,8 @@ public class ItemRecommendationService {
             }
         }
         if (scored.isEmpty()) {
-            // 偏好与在售池无交集时回退最新在售商品，避免首页推荐区空白
-            return filtered.stream().limit(size).map(this::toCard).toList();
+            // 偏好与在售池无交集时回退热门/最新在售商品，避免首页推荐区空白
+            return fallback(filtered, size);
         }
         return scored.stream()
                 .sorted(Comparator.comparingInt(Scored::score).reversed()
@@ -123,6 +123,46 @@ public class ItemRecommendationService {
                 .limit(size)
                 .map(scoredItem -> toCard(scoredItem.item()))
                 .toList();
+    }
+
+    /**
+     * 无个性化结果时的回退：先按全站收藏热度（热门），热度相同或热度不可用时按发布时间倒序。
+     * 已在 filtered 阶段过滤本人商品与双向拉黑卖家，回退不会再引入未过滤数据。
+     */
+    private List<ItemCardVO> fallback(List<MatchCandidate> filtered, int size) {
+        Map<Long, Integer> ranks = popularityRanks();
+        return filtered.stream()
+                .sorted(Comparator.comparingInt((MatchCandidate item) ->
+                                ranks.getOrDefault(item.id(), Integer.MAX_VALUE))
+                        .thenComparing(MatchCandidate::createdAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(MatchCandidate::id, Comparator.reverseOrder()))
+                .limit(size)
+                .map(this::toCard)
+                .toList();
+    }
+
+    /** 商品 ID -> 热度名次（0 最热）；收藏服务缺失或异常时返回空表，回退为纯时间序。 */
+    private Map<Long, Integer> popularityRanks() {
+        FavoriteQueryPort port = favorites == null ? null : favorites.getIfAvailable();
+        if (port == null) {
+            return Map.of();
+        }
+        List<Long> popularIds;
+        try {
+            popularIds = port.findPopularItemIds(POOL_LIMIT);
+        } catch (RuntimeException failure) {
+            return Map.of();
+        }
+        if (popularIds == null || popularIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Integer> ranks = new HashMap<>();
+        for (Long id : popularIds) {
+            if (id != null && !ranks.containsKey(id)) {
+                ranks.put(id, ranks.size());
+            }
+        }
+        return ranks;
     }
 
     private List<Long> preferenceItemIds(Long viewerId, List<Long> recentItemIds) {

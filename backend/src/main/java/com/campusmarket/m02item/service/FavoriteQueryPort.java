@@ -12,4 +12,9 @@ public interface FavoriteQueryPort {
     default java.util.List<Long> findFavoriteItemIds(Long userId) {
         return java.util.List.of();
     }
+
+    /** 全站热门商品 ID（按收藏数），供猜你喜欢无偏好时回退；默认空列表保证旧实现兼容。 */
+    default java.util.List<Long> findPopularItemIds(int limit) {
+        return java.util.List.of();
+    }
 }

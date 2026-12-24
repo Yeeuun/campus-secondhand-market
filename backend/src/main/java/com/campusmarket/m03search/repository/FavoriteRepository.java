@@ -59,6 +59,14 @@ public class FavoriteRepository {
                 Long.class, userId, limit);
     }
 
+    /** 全站收藏热度最高的商品 ID，供首页“热门”回退使用。 */
+    public List<Long> findPopularItemIds(int limit) {
+        return jdbcTemplate.queryForList(
+                "SELECT item_id FROM favorite GROUP BY item_id"
+                        + " ORDER BY COUNT(*) DESC, MAX(created_at) DESC LIMIT ?",
+                Long.class, limit);
+    }
+
     public List<Favorite> findPage(Long userId, int offset, int pageSize) {
         return jdbcTemplate.query(
                 "SELECT id, user_id, item_id, created_at FROM favorite WHERE user_id = ?"

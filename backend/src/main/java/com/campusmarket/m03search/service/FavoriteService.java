@@ -80,4 +80,12 @@ public class FavoriteService implements FavoriteQueryPort {
     public List<Long> findFavoriteItemIds(Long userId) {
         return userId == null ? List.of() : favoriteRepository.findItemIdsByUser(userId, 20);
     }
+
+    @Override
+    public List<Long> findPopularItemIds(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        return favoriteRepository.findPopularItemIds(limit);
+    }
 }
