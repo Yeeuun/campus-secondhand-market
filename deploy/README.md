@@ -16,7 +16,7 @@
                                                                           db:3306（仅内网）
 ```
 
-- **对外只开 80/443**，8080/8081/8082/3306 一律不发布到公网。
+- **域名模式下对外只开 80/443**，8080/8081/8082/3306 一律不发布到公网；**没有域名时**（2.2）临时对外开 8081/8082，功能相同但没有 HTTPS。
 - 前后端必须同源（`frontend/src/http.js` 用 `/api/v1` + `withCredentials`），所以由 caddy → nginx 两层反代。
 - 管理端必须独立域名（静态资源是绝对 `/assets/`，挂子路径会 404）。
 - **只能单实例**：Session 与限流是内存状态，不能开多副本。
@@ -29,35 +29,83 @@
 | 地区 | 香港节点（免备案）／境内节点（需 ICP 备案 7–20 个工作日） | 只演示一周就别走备案 |
 | 计费 | 轻量应用服务器**包月**最划算；按量付费只有 CVM/ECS 才有 | 按量一周通常比包月还贵，且**释放实例会连系统盘一起删** |
 | 镜像 | Ubuntu 22.04 LTS | |
-| 防火墙 | 放行 22（限自己 IP）、80、443 | |
+| 防火墙 | 走 IP 模式放行 22、8081、8082；走域名模式放行 22、80、443 | 22 建议限自己 IP |
 
-## 2. 域名（DuckDNS 免费方案）
+## 2. 域名
 
-1. 打开 https://www.duckdns.org ，用 GitHub/Google 登录；
-2. 建两个子域名：`yourname` 和 `yourname-admin`（免费，一个账号可建多个）；
-3. 两个都填服务器公网 IP，点 `update ip`；
-4. 等 1–2 分钟，`ping yourname.duckdns.org` 能解析到你的 IP 即可。
+### 2.1 先看清楚：DuckDNS 在国内不可用
 
-> 说明：Caddy 会给这两个域名自动申请 Let's Encrypt 证书并自动续期，不需要你手动申请证书。
-> 前提是 80 端口可达（首次签发要用 80 做 HTTP-01 校验），所以防火墙别只开 443。
+2026-12-24 实测（本机，国内网络）：`duckdns.org` DNS 能解析、TCP 443 能连通，但 **TLS 握手被打断**（`ERR_CONNECTION_CLOSED` / `SSL connection could not be established`）。这是网络层面的阻断，换浏览器或换网络都没用。
+
+所以只有两条现实路线：
+
+| 路线 | 成本 | 适用 |
+|---|---|---|
+| **A. 先不买域名，用公网 IP + HTTP** | 0 元 | 现在就上线演示，见 2.2 |
+| **B. 买一个便宜域名** | 首年约 10–40 元（`.top`/`.xyz` 常有活动价） | 想要 HTTPS 和正常网址，见 2.3 |
+
+香港节点买域名**不需要 ICP 备案**，解析完 5 分钟就能用。
+
+### 2.2 没有域名：用 IP 直接跑（推荐先用这个）
+
+```bash
+docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-compose.http.yml \
+  --env-file deploy/docker/.env up -d --build
+```
+
+- 用户端：`http://<公网IP>:8081`
+- 管理端：`http://<公网IP>:8082`
+- 防火墙要放行 **8081 和 8082**；80/443 可以先不开。
+- 这个模式下 `SESSION_COOKIE_SECURE` 自动为 `false`，否则浏览器不回传 Cookie、登录会失败。
+- 浏览器会标「不安全」，属正常现象，功能不受影响。
+
+### 2.3 买了域名：切 HTTPS
+
+1. 域名解析：加两条 A 记录，都指向服务器公网 IP
+   - `@` 或 `app` → 用户端（如 `shop.example.com`）
+   - `admin` → 管理端（如 `admin.example.com`）
+2. 把两个域名填进 `deploy/docker/.env` 的 `USER_DOMAIN` / `ADMIN_DOMAIN`，`ACME_EMAIL` 填你的邮箱；
+3. 去掉 `-f docker-compose.http.yml` 重新 up：
+
+```bash
+docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env up -d --build
+```
+
+Caddy 会自动申请并续期 Let's Encrypt 证书，不用你手动申请。前提是 **80 端口可达**（首次签发要用 80 做校验），防火墙别只开 443。
 
 ## 3. 首次部署
+
+登录服务器（Windows 直接用 PowerShell，不用装工具）：
+
+```powershell
+ssh root@<公网IP>
+```
+
+然后在服务器上依次执行：
 
 ```bash
 # 1) 装 Docker
 curl -fsSL https://get.docker.com | sh
 
-# 2) 拉代码
+# 2) 拉代码（部署分支是 deploy/docker-cloud）
 git clone https://github.com/Yeeuun/campus-secondhand-market.git
 cd campus-secondhand-market
-git checkout ljy   # 或最终用于演示的分支
+git checkout deploy/docker-cloud
 
-# 3) 填配置
+# 3) 填配置（只有 4 组必填）
 cp deploy/docker/.env.example deploy/docker/.env
-nano deploy/docker/.env      # DB 密码、M01_VERIFICATION_SECRET、两个域名、QQ 邮箱授权码
+nano deploy/docker/.env
+#   DB_PASSWORD / MYSQL_ROOT_PASSWORD
+#   M01_VERIFICATION_SECRET  ← 生成：openssl rand -base64 48
+#   USER_DOMAIN / ADMIN_DOMAIN / ACME_EMAIL（没域名就先留占位）
+#   QQ 邮箱四项（M01_SMTP_ENABLED 等）
 
-# 4) 起全栈（首次会构建后端与前端镜像，约 5–10 分钟）
-docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env up -d --build
+# 4) 起全栈（首次会构建镜像，约 5–10 分钟）
+#    没有域名（IP 模式）：
+docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-compose.http.yml \
+  --env-file deploy/docker/.env up -d --build
+#    有域名（HTTPS 模式）：
+# docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env up -d --build
 
 # 5) 看状态
 docker compose -f deploy/docker/docker-compose.yml ps
@@ -65,6 +113,8 @@ docker compose -f deploy/docker/docker-compose.yml logs -f backend
 ```
 
 首次启动时 `db` 容器会自动执行 `initdb/01_schema.sql` 和 `02_config_seed.sql`，建出 22 张表 + 分类字典 + 管理员账号。
+
+> 镜像构建要连外网拉 Maven 依赖和 npm 包，香港节点一般没问题；如果卡在 `dependency:go-offline`，多半是网络，重试或换源。
 
 ## 4. 要不要演示数据
 

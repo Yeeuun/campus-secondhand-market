@@ -1,0 +1,27 @@
+# 没有域名时的降级方案：直接公网 IP + HTTP，不启用 caddy / HTTPS
+#
+#   docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-compose.http.yml \
+#                  --env-file deploy/docker/.env up -d --build
+#
+#   用户端： http://<公网IP>:8081
+#   管理端： http://<公网IP>:8082
+#
+# 注意：
+#   1. HTTP 下浏览器地址栏会标「不安全」，这是正常现象，功能不受影响。
+#   2. SESSION_COOKIE_SECURE 必须是 false，否则浏览器不回传 Cookie，登录会失败。
+#   3. 买好域名后：去掉 -f docker-compose.http.yml、填好 USER_DOMAIN/ADMIN_DOMAIN，
+#      再 up 一次就自动切成 HTTPS，代码不用改。
+
+services:
+  web:
+    ports:
+      - "8081:8081"
+      - "8082:8082"
+
+  backend:
+    environment:
+      SESSION_COOKIE_SECURE: "false"
+
+  # 归到 https profile，默认不启动；需要时加 --profile https
+  caddy:
+    profiles: ["https"]
