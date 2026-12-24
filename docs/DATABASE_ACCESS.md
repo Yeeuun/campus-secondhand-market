@@ -51,7 +51,7 @@ mvn spring-boot:run
 
 ## 迁移执行顺序（空库与存量环境）
 
-正式目录当前的有效编号（2026-12-24 团队确认，V015～V017 由 PO 批准后迁入）：
+正式目录当前的有效编号（2026-12-24 团队确认；V015/V016 由 C、D 的 M09 迁移占用，B 顺延到 V017～V019）：
 
 | 顺序 | 脚本 | 内容 | 归属 |
 |---|---|---|---|
@@ -60,13 +60,16 @@ mvn spring-boot:run
 | 3 | `V011__m10_ai_audit_record.sql` | `ai_audit_record` | E · M10 |
 | 4 | `V013__m10_conversation_risk_delivery.sql` | 会话风险投递 | A/E |
 | 5 | `V014__m11_wanted_post.sql` | `wanted_post`（已执行，不得改写） | B · M11 |
-| 6 | `V015__m02_m03_item.sql` | `item`、`item_image`、`favorite` | B · M02/M03 |
-| 7 | `V016__m03_keyword_subscription.sql` | `keyword_subscription`（依赖 V015 之后的库状态，仅建自身表） | B · M03 |
-| 8 | `V017__m11_wanted_condition_expectation.sql` | `wanted_post.condition_expectation` 补列 | B · M11 |
+| 6 | `V015__m09_credit_rules_v27.sql` | 信誉原因码 CHECK 迁移（来自 C 的分支） | C · M09 |
+| 7 | `V016__m09_credit_maintenance.sql` | 信誉回填维护（来自 D 的分支） | D · M09 |
+| 8 | `V017__m02_m03_item.sql` | `item`、`item_image`、`favorite` | B · M02/M03 |
+| 9 | `V018__m03_keyword_subscription.sql` | `keyword_subscription`（应在 V017 之后执行） | B · M03 |
+| 10 | `V019__m11_wanted_condition_expectation.sql` | `wanted_post.condition_expectation` 补列 | B · M11 |
 
-- 空库按上表 1→8 顺序执行；`V010`～`V014` 内没有任何指向 `item`/`favorite` 的外键，B 的表可以延后建。
-- 存量环境（此前手动跑过 `drafts/` 脚本的库）以**空库重建**为准：`V015`、`V016` 用 `IF NOT EXISTS`，`V017` 用 `information_schema` 判断后再 `ALTER`，重复执行不会报错，但不会帮你清理旧结构与历史数据。
-- `database/migrations/drafts/` 只放尚未拿到正式编号的草案。B 的 `V006__m02_m03_item.sql`、`V012__m03_keyword_subscription.sql`、`M11__wanted_condition_expectation_pending.sql` 已迁入 V015～V017 并从 `drafts/` 删除；其余草案仍待各自负责人领号（A 的 `drafts/V001__m01_auth.sql` 需改为 `V002`，其余从 `V018` 起顺延）。
+- 空库按上表 1→10 顺序执行；`V010`～`V014` 内没有任何指向 `item`/`favorite` 的外键，B 的表可以延后建。
+- **注意**：`V015`／`V016` 都作用在 `credit_score_log` 上，而该表目前只存在于 `drafts/V010__m09_credit.sql`，尚无正式建表迁移。空库必须先有 `credit_score_log` 才能应用这两条，否则会在 `ALTER TABLE` 处失败——这条待 C/D 补正式建表迁移。
+- 存量环境（此前手动跑过 `drafts/` 脚本的库）以**空库重建**为准：`V017`、`V018` 用 `IF NOT EXISTS`，`V019` 用 `information_schema` 判断后再 `ALTER`，重复执行不会报错，但不会帮你清理旧结构与历史数据。
+- `database/migrations/drafts/` 只放尚未拿到正式编号的草案。B 的 `V006__m02_m03_item.sql`、`V012__m03_keyword_subscription.sql`、`M11__wanted_condition_expectation_pending.sql` 已迁入 V017～V019 并从 `drafts/` 删除；其余草案仍待各自负责人领号（A 的 `drafts/V001__m01_auth.sql` 需改为 `V002`，其余从 `V020` 起顺延）。
 - 迁移编号属工程约定，不因此升 SRS 版本；本表随每次新增迁移同步更新。
 
 ## 安全与配置

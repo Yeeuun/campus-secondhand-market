@@ -110,9 +110,9 @@ UPDATE message SET updated_at=created_at WHERE updated_at IS NULL;
 ALTER TABLE message MODIFY updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6);
 
 -- ------------------------------------------------------------
--- [6/10] B · M02/M03 商品与收藏  <- V015__m02_m03_item.sql
+-- [6/10] B · M02/M03 商品与收藏  <- V017__m02_m03_item.sql
 -- ------------------------------------------------------------
--- 版本：V015（团队统一号段，2026-12-24 由 PO 批准；本文件只是本机一次性建库汇总，正式迁移以 database/migrations/V015 为准）
+-- 版本：V017（团队统一号段，2026-12-24 由 PO 批准顺延；本文件只是本机一次性建库汇总，正式迁移以 database/migrations/V017 为准）
 -- 所属模块：M02 商品（B）、M03 检索与收藏（B）
 -- 用途：创建 item、item_image、favorite 三张表，仅供 M02/M03 使用。
 -- 边界：category 由 M08（E）维护、user 由 M01（A）维护，本脚本不建表、不建物理外键，

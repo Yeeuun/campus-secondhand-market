@@ -1,4 +1,5 @@
--- 版本：V017（团队统一号段，2026-12-24 由 PO 批准；原 drafts/M11__wanted_condition_expectation_pending.sql）
+-- 版本：V019（团队统一号段，2026-12-24 由 PO 批准顺延；原 drafts/M11__wanted_condition_expectation_pending.sql；
+--       V015/V016 已被 C、D 的 M09 迁移占用）
 -- 所属模块：M11 求购（B）
 -- 用途：SRS V2.6 AC-11-1 求购信息支持填写成色期望；历史数据保持 NULL（不限成色）。
 -- 边界：不修改已执行的 V014，只在 wanted_post 上补列；wanted_post 由 V014 创建。
