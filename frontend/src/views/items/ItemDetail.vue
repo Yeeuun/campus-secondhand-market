@@ -67,25 +67,30 @@
           </div>
 
           <div v-if="!item.restricted" class="b-actions">
-            <button class="b-btn b-btn--ghost" @click="toggleFavorite">
-              {{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}
-            </button>
+            <!-- 买家视角：本人是自己的商品时，收藏、咨询、下单、举报都不出现 -->
+            <template v-if="!isOwner">
+              <button class="b-btn b-btn--ghost" @click="toggleFavorite">
+                {{ item.favorited ? '★ 已收藏' : '☆ 收藏' }}
+              </button>
 
-            <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
-            <button v-if="aiVisible" class="b-btn b-btn--consult" @click="aiOpen = true">AI 智能客服</button>
+              <button class="b-btn b-btn--consult" :disabled="item.status !== 'on_sale'" @click="consult">站内咨询</button>
+              <button v-if="aiVisible" class="b-btn b-btn--consult" @click="aiOpen = true">AI 智能客服</button>
 
-            <template v-if="item.status === 'on_sale'">
-              <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
-              <span v-if="needConsult" class="b-hint">请先点击「站内咨询」与卖家沟通，约定时间地点后再下单</span>
-              <span v-else-if="!eligibility" class="b-hint">下单资格暂不可用，请稍后刷新</span>
+              <template v-if="item.status === 'on_sale'">
+                <button class="b-btn b-btn--primary" :disabled="!canOrder" @click="order">确认下单</button>
+                <span v-if="needConsult" class="b-hint">请先点击「站内咨询」与卖家沟通，约定时间地点后再下单</span>
+                <span v-else-if="!eligibility" class="b-hint">下单资格暂不可用，请稍后刷新</span>
+              </template>
+              <span v-else class="b-hint">当前状态不可下单</span>
+
+              <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
             </template>
-            <span v-else class="b-hint">当前状态不可下单</span>
 
-            <button class="b-btn b-btn--plain-danger" @click="report">举报</button>
-
-            <template v-if="isOwner">
+            <!-- 卖家视角：只保留有效的卖家操作 -->
+            <template v-else>
               <button v-if="item.status !== 'sold'" class="b-btn b-btn--ghost" @click="edit">编辑</button>
               <button v-if="item.status === 'on_sale'" class="b-btn b-btn--danger" @click="offShelf">下架</button>
+              <span v-if="item.status === 'sold'" class="b-hint">该商品已售出</span>
             </template>
           </div>
           <p v-if="actionError" class="b-error">{{ actionError }}</p>

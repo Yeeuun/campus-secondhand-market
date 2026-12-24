@@ -343,7 +343,8 @@ watch(() => route.name, async () => {
 </script>
 
 <style scoped>
-.wanted-page { max-width: 1040px; margin: 26px auto 60px; padding: 0 24px; color: #1e293b; }
+/* 与「逛商品」页一致：同一内容宽度（1180 / 28）与左右留白 */
+.wanted-page { width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px 28px 48px; color: #1e293b; }
 .wanted-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 30px 32px; border-radius: 24px; color: white; background: linear-gradient(125deg, #4f46e5, #2563eb 62%, #0ea5c6); box-shadow: 0 12px 28px #4f46e526; }
 .wanted-tag { display: inline-block; padding: 4px 11px; margin-bottom: 12px; border: 1px solid #ffffff55; border-radius: 999px; background: #ffffff1c; font-size: 12px; }
 .wanted-hero h1 { margin: 0 0 9px; font-size: 25px; line-height: 1.35; }
@@ -400,8 +401,10 @@ watch(() => route.name, async () => {
 .wanted-match-price { flex: 0 0 auto; color: #4f46e5; font-weight: 600; }
 .wanted-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }
 @media (max-width: 760px) {
-  .wanted-page { padding: 0 16px; margin-top: 18px; }
   .wanted-hero { align-items: flex-start; flex-direction: column; padding: 24px 22px; }
   .wanted-grid, .wanted-list { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .wanted-page { padding: 18px 16px 36px; }
 }
 </style>
