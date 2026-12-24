@@ -10,7 +10,7 @@
 
 迁移前确认 `keyword_subscription`、`wanted_post` 均不存在。已有 `user_notification`、`conversation`、`user_block`，商品 72 条、个人通知 56 条。使用 `campus-test` login-path 备份独立库，备份文件保存在已忽略的 `database/backups/campus_market_cross_test_before_AB_20261223_193019.sql`，大小 108338 字节。
 
-仅对该独立库按顺序执行 `database/migrations/drafts/V012__m03_keyword_subscription.sql`、`database/migrations/V014__m11_wanted_post.sql`、`database/migrations/drafts/M11__wanted_condition_expectation_pending.sql`。执行后两表及 `wanted_post.condition_expectation` 均存在。仓库没有 Flyway 历史表，正式编号和统一迁移记录仍待团队确认。测试未清空原有数据。
+仅对该独立库按顺序执行 `database/migrations/V017__m02_m03_item.sql`、`V018__m03_keyword_subscription.sql`、`V014__m11_wanted_post.sql`、`V019__m11_wanted_condition_expectation.sql`（本篇记录当时用的是 `drafts/` 下的同内容草案，2026-12-24 已按团队号段迁入正式目录并删除草案）。执行后两表及 `wanted_post.condition_expectation` 均存在。仓库没有 Flyway 历史表，正式编号见 `docs/DATABASE_ACCESS.md`。测试未清空原有数据。
 
 ## 验收结果
 
