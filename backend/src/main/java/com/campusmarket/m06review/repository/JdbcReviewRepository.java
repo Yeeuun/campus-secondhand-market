@@ -28,13 +28,22 @@ public class JdbcReviewRepository {
     public Review find(long order,long author) {
         return jdbc.query("SELECT * FROM review WHERE order_id=? AND from_user_id=?",mapper(),order,author).stream().findFirst().orElse(null);
     }
+    public Review findById(long id) {
+        return jdbc.query("SELECT * FROM review WHERE id=?",mapper(),id).stream().findFirst().orElse(null);
+    }
+    public List<Review> history(long after,int limit) {
+        return jdbc.query("SELECT * FROM review WHERE id>? AND is_hidden=FALSE ORDER BY id LIMIT ?",mapper(),after,limit);
+    }
+    public boolean hide(long id,LocalDateTime now) {
+        return jdbc.update("UPDATE review SET is_hidden=TRUE,updated_at=? WHERE id=? AND is_hidden=FALSE",now,id)==1;
+    }
     public Review insert(long orderId,long itemId,long author,long recipient,String level,String content,List<String> images,boolean auto,LocalDateTime now) {
-        jdbc.update("INSERT INTO review(order_id,item_id,from_user_id,to_user_id,level,content,images,is_auto_good,created_at) VALUES(?,?,?,?,?,?,?,?,?)",orderId,itemId,author,recipient,level,content,encode(images),auto,now);
+        jdbc.update("INSERT INTO review(order_id,item_id,from_user_id,to_user_id,level,content,images,is_auto_good,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",orderId,itemId,author,recipient,level,content,encode(images),auto,now,now);
         return find(orderId,author);
     }
     public Page<Review> list(Long itemId,Long userId,int size,int offset) {
         long id=itemId!=null?itemId:userId;
-        String where=itemId!=null?"item_id=?":"to_user_id=?";
+        String where=(itemId!=null?"item_id=?":"to_user_id=?")+" AND is_hidden=FALSE";
         return new Page<>(jdbc.query("SELECT * FROM review WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",mapper(),id,size,offset),jdbc.queryForObject("SELECT COUNT(*) FROM review WHERE "+where,Long.class,id));
     }
 }

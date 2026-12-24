@@ -29,7 +29,7 @@
 - **A 身份与账号**：集成分支的 B `CurrentUser` 委托 A `CurrentUserService`，身份来自认证 Session，角色及状态实时从账号表查询。详情页卖家资料通过 `UserQueryPort.findSeller` 获取；商品下架后 A/M05 普通消息发送通过实时商品状态限制，原消息保留。
 - **C 订单**：见下一节。
 - **D 评价**：实现 `ReviewQueryPort.listByItem(itemId,limit)`，返回已买评价；未实现时详情 `reviewsAvailable=false`，前端提示“评价服务暂不可用”，不影响商品主体展示。
-- **E 管理员与分类**：审核与强制下架入口按 SRS 归 E，B **不暴露** `/items/{id}/audit`、`/force-off-shelf` 等管理员 REST 接口。E 在同一事务中调用 `ItemAuditPort.approve/reject`、`ItemGovernancePort.forceOffShelf/forceOffShelfBySeller` 并自行写 `audit_log`。分类通过 `CategoryQueryPort.exists/findName` 提供；未实现时跳过分类存在性校验，`categoryName` 为空，前端显示“未分类”。
+- **E 管理员与分类**：审核与强制下架入口按 SRS 归 E，B **不暴露** `/items/{id}/audit`、`/force-off-shelf` 等管理员 REST 接口。E 在同一事务中调用 `ItemAuditPort.approve/reject`、`ItemGovernancePort.forceOffShelf/forceOffShelfBySeller` 并自行写 `audit_log`。分类通过 `CategoryQueryPort.exists/findName` 提供；未实现时跳过分类存在性校验，`categoryName` 为空，前端显示“未分类”。M08 分类服务已接入后（`integration/m08/M08CategoryQueryAdapter`）的判定口径：分类表为空（M08 未初始化）或查询抛异常时**放行**并记录 WARN，理由是分类属于弱一致性参考数据，不能让配置缺失或 M08 抖动堵死全站发布与求购；分类表有数据时按“自身启用且父分类启用”严格校验，停用分类与停用父类下的子分类一律返回不存在（`CATEGORY_NOT_FOUND`）。该放行仅适用于“查不到分类数据”，不适用于“查到了但该分类停用”。
 
 以上对 A/C/D/E 的依赖全部用 `ObjectProvider` 可选注入：未提供实现时 B 可独立启动，只降级对应展示与联动，不会启动失败。
 
@@ -188,6 +188,17 @@ B 侧的执行情况：
 - 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
 - 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
 - 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。
+
+## M13 拉黑依赖与“未装配”行为（实测口径）
+
+B 侧四处调用（推荐 `ItemRecommendationService`、相关推荐 `ItemRelatedService`、订阅匹配 `KeywordSubscriptionMatchService`、求购撮合 `WantedPostService`）都用 `ObjectProvider<BlockService>` 可选注入：
+
+- `BlockService` 未装配：按“该部署没有拉黑能力”处理，放行候选并打一条 WARN（只告警一次）；
+- `blockedRelations` 返回 `null`：视为关系未知，fail-closed——推荐与相关推荐返回空、求购撮合返回空、订阅通知不发送。
+
+但**完整应用**缺少 M13 时启动会直接失败，不是静默放行：M04 `M13OrderBlockAdapter`、M05 `MessageService`、M11 `NotificationService` 对 `BlockService` 是构造器硬依赖。实测见 `M13AbsentBeanStartupTest`（移除 `blockService` Bean 定义后启动完整应用）：抛 `UnsatisfiedDependencyException`，根因 `NoSuchBeanDefinitionException: No qualifying bean of type 'com.campusmarket.m13block.service.BlockService'`，链路为 `notificationService` 构造参数 3。
+
+所以正式集成环境缺 M13 = 启动报错，等价于 fail-closed；B 的“未装配放行”分支只在 B 独立运行（模块单测、`m02-standalone`）时可达。若团队要显式化，可加 `campus.market.block.absent-policy=fail-closed|allow`（默认 fail-closed，standalone profile 配 allow），B 侧只需改四处判断分支。
 - `m02.dev-auth=true` 时 B 原型可启用 `DevAuthFilter`，用 `X-Debug-User-Id`/`X-Debug-Role` 模拟身份。集成分支 `application.yml` 明确关闭，前端也不注入这些请求头；正式环境绝不能开启。
 
 ## 前端接入

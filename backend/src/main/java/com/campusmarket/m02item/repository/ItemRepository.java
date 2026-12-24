@@ -82,7 +82,7 @@ public class ItemRepository {
             PreparedStatement ps = connection.prepareStatement(
                     "INSERT INTO item (seller_id, category_id, title, price, `condition`, description,"
                             + " status, audit_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    Statement.RETURN_GENERATED_KEYS);
+                    new String[]{"id"});
             ps.setLong(1, sellerId);
             ps.setLong(2, categoryId);
             ps.setString(3, title);
@@ -176,10 +176,131 @@ public class ItemRepository {
         return cards.stream().collect(Collectors.toMap(ItemCardVO::id, Function.identity(), (a, b) -> a));
     }
 
+    /**
+     * M11 相关推荐候选：同分类在售商品，优先成色相同，其次按发布时间倒序。
+     * 带出卖家 ID 供服务层按 M13 拉黑关系过滤；自身与排除商品不在候选内。
+     */
+    public record RelatedCandidate(Long sellerId, ItemCardVO card) {
+    }
+
+    private static final String RELATED_SELECT = "SELECT it.seller_id, it.id, it.title, it.price, it.`condition`, it.status,"
+            + " it.created_at,"
+            + " (SELECT i.url FROM item_image i WHERE i.item_id = it.id"
+            + "   ORDER BY i.is_cover DESC, i.sort_no ASC, i.id ASC LIMIT 1) AS cover_url"
+            + " FROM item it";
+
+    private static final RowMapper<RelatedCandidate> RELATED_MAPPER = (ResultSet rs, int rowNum) -> new RelatedCandidate(
+            rs.getLong("seller_id"),
+            new ItemCardVO(
+                    rs.getLong("id"),
+                    rs.getString("title"),
+                    rs.getBigDecimal("price"),
+                    rs.getInt("condition"),
+                    rs.getString("cover_url"),
+                    rs.getString("status"),
+                    toLocalDateTime(rs.getTimestamp("created_at"))));
+
+    public List<RelatedCandidate> findRelatedCandidates(Long categoryId,
+                                                        Long excludeItemId,
+                                                        Integer condition,
+                                                        int limit) {
+        int preferredCondition = condition == null ? -1 : condition;
+        return jdbcTemplate.query(
+                RELATED_SELECT
+                        + " WHERE it.status = 'on_sale' AND it.category_id = ? AND it.id <> ?"
+                        + " ORDER BY CASE WHEN it.`condition` = ? THEN 0 ELSE 1 END, it.created_at DESC, it.id DESC"
+                        + " LIMIT ?",
+                RELATED_MAPPER,
+                categoryId, excludeItemId, preferredCondition, limit);
+    }
+
     public boolean existsById(Long id) {
         Long count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM item WHERE id = ?", Long.class, id);
         return count != null && count > 0;
+    }
+
+    /** 求购撮合 / 个性化推荐候选：在售商品按最新发布优先截断，封面取首图。 */
+    public List<MatchCandidate> findOnSaleMatchCandidates(int limit) {
+        return jdbcTemplate.query(
+                "SELECT it.id, it.seller_id, it.category_id, it.title, it.description, it.price,"
+                        + " it.`condition`, it.created_at,"
+                        + " (SELECT ii.url FROM item_image ii WHERE ii.item_id = it.id"
+                        + "   ORDER BY ii.is_cover DESC, ii.sort_no ASC, ii.id ASC LIMIT 1) AS cover_url"
+                        + " FROM item it WHERE it.status = 'on_sale'"
+                        + " ORDER BY it.created_at DESC, it.id DESC LIMIT ?",
+                (rs, rowNum) -> new MatchCandidate(
+                        rs.getLong("id"),
+                        rs.getLong("seller_id"),
+                        rs.getLong("category_id"),
+                        rs.getString("title"),
+                        rs.getString("description"),
+                        rs.getBigDecimal("price"),
+                        rs.getObject("condition") == null ? null : rs.getInt("condition"),
+                        toLocalDateTime(rs.getTimestamp("created_at")),
+                        rs.getString("cover_url")),
+                limit);
+    }
+
+    /** 按 ID 批量读取商品，供推荐服务分析近期浏览/收藏偏好；不存在的 ID 自动忽略。 */
+    public List<MatchCandidate> findMatchCandidatesByIds(java.util.Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Long> clean = ids.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (clean.isEmpty()) {
+            return List.of();
+        }
+        String marks = String.join(",", java.util.Collections.nCopies(clean.size(), "?"));
+        return jdbcTemplate.query(
+                "SELECT it.id, it.seller_id, it.category_id, it.title, it.description, it.price,"
+                        + " it.`condition`, it.created_at,"
+                        + " (SELECT ii.url FROM item_image ii WHERE ii.item_id = it.id"
+                        + "   ORDER BY ii.is_cover DESC, ii.sort_no ASC, ii.id ASC LIMIT 1) AS cover_url"
+                        + " FROM item it WHERE it.id IN (" + marks + ")",
+                (rs, rowNum) -> new MatchCandidate(
+                        rs.getLong("id"),
+                        rs.getLong("seller_id"),
+                        rs.getLong("category_id"),
+                        rs.getString("title"),
+                        rs.getString("description"),
+                        rs.getBigDecimal("price"),
+                        rs.getObject("condition") == null ? null : rs.getInt("condition"),
+                        toLocalDateTime(rs.getTimestamp("created_at")),
+                        rs.getString("cover_url")),
+                clean.toArray());
+    }
+
+    /** 同分类已售商品价格均值；condition 非空时先查同成色，供 M12 校内行情参考估价。 */
+    public PriceStats findSoldPriceStats(Long categoryId, Integer condition) {
+        if (categoryId == null) {
+            return new PriceStats(0L, null);
+        }
+        String sql = "SELECT COUNT(*) AS cnt, AVG(price) AS avg_price FROM item"
+                + " WHERE status = 'sold' AND category_id = ?"
+                + (condition == null ? "" : " AND `condition` = ?");
+        Object[] args = condition == null
+                ? new Object[]{categoryId}
+                : new Object[]{categoryId, condition};
+        return jdbcTemplate.queryForObject(sql, (rs, rowNum) -> {
+            long count = rs.getLong("cnt");
+            return new PriceStats(count, count > 0 ? rs.getBigDecimal("avg_price") : null);
+        }, args);
+    }
+
+    public record MatchCandidate(
+            Long id,
+            Long sellerId,
+            Long categoryId,
+            String title,
+            String description,
+            BigDecimal price,
+            Integer condition,
+            LocalDateTime createdAt,
+            String coverUrl) {
+    }
+
+    public record PriceStats(long count, BigDecimal averagePrice) {
     }
 
     public List<Long> findOnSaleIdsBySeller(Long sellerId) {

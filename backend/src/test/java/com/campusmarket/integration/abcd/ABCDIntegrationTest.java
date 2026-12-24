@@ -61,7 +61,15 @@ class ABCDIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviewsAvailable").value(true))
                 .andExpect(jsonPath("$.data.reviews[0].reviewerNickname").value("同学1"));
         mvc.perform(get("/api/v1/users/2/profile").with(actor(1)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews.status").value("AVAILABLE"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.data.reviews.items[0].images[0]").value(url))
+                .andExpect(jsonPath("$.data.reviews.items[0].email").doesNotExist());
+        long reviewId=jdbc.queryForObject("SELECT id FROM review WHERE order_id=100 AND from_user_id=1",Long.class);
+        context.getBean(com.campusmarket.m06review.service.ReviewModerationService.class).hide(reviewId,LocalDateTime.now());
+        mvc.perform(get("/api/v1/users/2/profile").with(actor(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews.items").isEmpty());
+        mvc.perform(get("/api/v1/reviews").with(actor(1)).param("itemId","10"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
     @Test void repeatedReportReturnsTheSameRecordWithDuplicateFlag() throws Exception {
         String body="{\"targetType\":\"item\",\"targetId\":10,\"reason\":\"other\"}";
@@ -108,6 +116,54 @@ class ABCDIntegrationTest {
         mvc.perform(get("/api/v1/reviews").param("itemId","10")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/reviews").with(actor(1)).contentType("application/json").content("{\"orderId\":100,\"level\":\"good\"}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+    }
+    @Test void creditUsesRealSessionAndAccountAdapter() throws Exception {
+        mvc.perform(post("/api/v1/reviews").with(actor(1)).with(csrf()).contentType("application/json")
+                .content("{\"orderId\":100,\"level\":\"good\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/users/2/credit").with(actor(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.score").value(102));
+        mvc.perform(get("/api/v1/users/me/credit-logs").with(actor(2)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        mvc.perform(get("/api/v1/users/me/credit-logs").with(actor(1)).param("userId","2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/api/v1/users/me/credit-logs")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/reviews").with(actor(1)).with(csrf()).contentType("application/json")
+                .content("{\"orderId\":100,\"level\":\"good\"}"))
+                .andExpect(status().isConflict());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM credit_score_log",Integer.class));
+        assertEquals(102,jdbc.queryForObject("SELECT credit_score FROM `user` WHERE id=2",Integer.class));
+    }
+    @Test void creditWarningBoundaryAndAuthentication() throws Exception {
+        mvc.perform(get("/api/v1/users/2/credit")).andExpect(status().isUnauthorized());
+        for(int score:List.of(59,60)) {
+            jdbc.update("UPDATE `user` SET credit_score=? WHERE id=2",score);
+            mvc.perform(get("/api/v1/users/2/credit").with(actor(1))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.score").value(score))
+                    .andExpect(jsonPath("$.data.lowCredit").value(score<60));
+        }
+    }
+    @Test void blockingPreservesCreditProfileHistoryAndReadOnlyState() throws Exception {
+        var created=mvc.perform(post("/api/v1/conversations").with(actor(1)).with(csrf())
+                .contentType("application/json").content("{\"itemId\":10}"))
+                .andExpect(status().isOk()).andReturn();
+        long thread=json.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
+        assertTrue(thread>0);
+        mvc.perform(post("/api/v1/blocks").with(actor(1)).with(csrf()).contentType("application/json")
+                .content("{\"blockedId\":2}")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/users/2/credit").with(actor(1))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/users/2/profile").with(actor(1))).andExpect(status().isOk());
+        for(long id:List.of(1L,2L)) {
+            mvc.perform(get("/api/v1/conversations/"+thread+"/messages").with(actor(id)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.conversation.readOnlyReason").value("USER_BLOCKED"));
+            mvc.perform(post("/api/v1/conversations/"+thread+"/messages").with(actor(id)).with(csrf())
+                    .contentType("application/json").content("{\"content\":\"你好\"}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("USER_BLOCKED"));
+        }
+        mvc.perform(delete("/api/v1/blocks/2").with(actor(1)).with(csrf())).andExpect(status().isOk());
+        jdbc.update("UPDATE item SET status='off_shelf' WHERE id=10");
+        mvc.perform(get("/api/v1/conversations/"+thread+"/messages").with(actor(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.conversation.readOnlyReason").value("ITEM_OFF_SHELF"));
     }
     @Autowired org.springframework.context.ApplicationContext context;
     @Test void usesOnlyTheExistingCAdapters() {

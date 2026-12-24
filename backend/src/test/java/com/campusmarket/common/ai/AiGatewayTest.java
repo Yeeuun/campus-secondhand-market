@@ -104,6 +104,14 @@ class AiGatewayTest {
         assertTrue(received.get().path("thinking").isMissingNode());
     }
 
+    @Test void jsonOutputIsOptIn() {
+        var gateway = gateway(model(3000, 60, 3, 1000), model(3000, 60, 3, 1000));
+        gateway.complete("m10", new AiRequest(request().messages(), true));
+        assertEquals("json_object", received.get().path("response_format").path("type").asText());
+        gateway.complete("m14", request());
+        assertTrue(received.get().path("response_format").isMissingNode());
+    }
+
     @Test void unconfiguredAndInvalidInputsDoNotReachProvider() {
         var empty = new DefaultAiGateway(new AiProperties(null, null), json);
         assertEquals(AiGateway.Availability.UNCONFIGURED, empty.availability("m14"));

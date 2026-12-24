@@ -8,6 +8,7 @@ import com.campusmarket.m02item.dto.ItemSaveRequest;
 import com.campusmarket.m02item.dto.ItemSaveResult;
 import com.campusmarket.m02item.dto.ItemStatusRequest;
 import com.campusmarket.m02item.dto.PageResult;
+import com.campusmarket.m02item.service.ItemPublishFacade;
 import com.campusmarket.m02item.service.ItemService;
 import com.campusmarket.m02item.support.CurrentUser;
 import jakarta.servlet.http.HttpSession;
@@ -31,10 +32,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class ItemController {
 
     private final ItemService itemService;
+    private final ItemPublishFacade itemPublishFacade;
     private final CurrentUser currentUser;
 
-    public ItemController(ItemService itemService, CurrentUser currentUser) {
+    public ItemController(ItemService itemService, ItemPublishFacade itemPublishFacade, CurrentUser currentUser) {
         this.itemService = itemService;
+        this.itemPublishFacade = itemPublishFacade;
         this.currentUser = currentUser;
     }
 
@@ -43,7 +46,7 @@ public class ItemController {
     public ApiResponse<ItemSaveResult> publish(@Valid @RequestBody ItemSaveRequest request,
                                                HttpSession session) {
         Long userId = currentUser.requireUserId(session);
-        return ApiResponse.ok(itemService.publish(request, userId));
+        return ApiResponse.ok(itemPublishFacade.publish(request, userId));
     }
 
     /** BR-P1-02-01：仅在售或卖家自主下架的商品可编辑。 */

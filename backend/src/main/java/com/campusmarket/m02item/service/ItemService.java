@@ -13,6 +13,7 @@ import com.campusmarket.m02item.repository.ItemImageRepository;
 import com.campusmarket.m02item.repository.ItemRepository;
 import com.campusmarket.m02item.support.BizException;
 import com.campusmarket.m02item.support.ErrorCode;
+import com.campusmarket.m10audit.AiAuditIntake;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -56,6 +57,12 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final ObjectProvider<AccountStatusPort> accountStatus;
     private final ObjectProvider<AccountLockPort> accountLock;
     private final ObjectProvider<PendingTradeQueryPort> pendingTradeQuery;
+    /** M10 统一 AI 审核入口；未接入 M10 时不影响商品发布与编辑。 */
+    private final ObjectProvider<AiAuditIntake> aiAudit;
+    /** M03 关键词订阅匹配；发布事务内按已锁定用户结果过滤收件人。 */
+    private final SubscriptionMatchPort subscriptionMatch;
+    /** M11 独立个人系统通知批量入口；正式集成环境必须存在，缺失时发布失败而非静默跳过。 */
+    private final SubscriptionNotificationPort subscriptionNotification;
     /** 独立测试模式：没有 M01 账号服务，允许账号状态查询降级为「有效」。 */
     private final boolean standaloneMode;
 
@@ -72,6 +79,9 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<AccountStatusPort> accountStatus,
                        ObjectProvider<AccountLockPort> accountLock,
                        ObjectProvider<PendingTradeQueryPort> pendingTradeQuery,
+                       ObjectProvider<AiAuditIntake> aiAudit,
+                       SubscriptionMatchPort subscriptionMatch,
+                       SubscriptionNotificationPort subscriptionNotification,
                        org.springframework.core.env.Environment environment) {
         this.itemRepository = itemRepository;
         this.itemImageRepository = itemImageRepository;
@@ -86,6 +96,9 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.accountStatus = accountStatus;
         this.accountLock = accountLock;
         this.pendingTradeQuery = pendingTradeQuery;
+        this.aiAudit = aiAudit;
+        this.subscriptionMatch = subscriptionMatch;
+        this.subscriptionNotification = subscriptionNotification;
         this.standaloneMode = java.util.Arrays.asList(environment.getActiveProfiles())
                 .contains("m02-standalone");
     }
@@ -95,14 +108,105 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     /** FR-P1-02-01/02：发布即在售，同时进入审核队列（先发后审）。 */
     @Transactional
     public ItemSaveResult publish(ItemSaveRequest request, Long sellerId) {
+        return doPublish(request, sellerId, Collections.emptyList());
+    }
+
+    /**
+     * 供 {@link ItemPublishFacade} 在事务外完成 AI 语义扩展后调用：
+     * 整个发布流程仍处于同一个发布事务内，本地关键词匹配、账号预锁、商品写入与通知写入
+     * 要么一起提交，要么一起回滚。
+     */
+    @Transactional
+    public ItemSaveResult publishWithKeywords(ItemSaveRequest request, Long sellerId,
+                                              List<String> expandedKeywords) {
+        return doPublish(request, sellerId, expandedKeywords);
+    }
+
+    private ItemSaveResult doPublish(ItemSaveRequest request, Long sellerId, List<String> expandedKeywords) {
         validateContent(request);
-        // 封禁提交屏障：锁账号行并校验可用，避免并发封禁在「校验→插入」窗口内生效
-        requireAccountActive(sellerId);
-        long itemId = itemRepository.insert(sellerId, request.categoryId(), request.title().trim(),
+        String title = request.title().trim();
+        // 事务内本地匹配候选收件人（不等待任何外部模型），随后与卖家合并统一按用户 ID 升序预锁
+        List<Long> candidates = subscriptionMatch.matchRecipientIds(sellerId, request.categoryId(),
+                request.price(), title, request.description(),
+                expandedKeywords == null ? Collections.emptyList() : expandedKeywords);
+        Set<Long> participants = new TreeSet<>();
+        participants.add(sellerId);
+        if (candidates != null) {
+            for (Long candidate : candidates) {
+                if (candidate != null && candidate > 0 && !candidate.equals(sellerId)) {
+                    participants.add(candidate);
+                }
+            }
+        }
+        // 封禁提交屏障 + 全局锁顺序：在写库前按用户 ID 升序一次性锁定卖家与候选收件人
+        Set<Long> activeUsers = lockActiveUsers(participants);
+        if (!activeUsers.contains(sellerId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "账号已被封禁，不能发布或重新上架商品");
+        }
+        Set<Long> activeRecipients = new TreeSet<>();
+        if (candidates != null) {
+            for (Long candidate : candidates) {
+                if (candidate != null && candidate > 0 && !candidate.equals(sellerId)
+                        && activeUsers.contains(candidate)) {
+                    activeRecipients.add(candidate);
+                }
+            }
+        }
+        // 已持有相关用户行锁后再做 M13 双向拉黑过滤，结果保持升序去重
+        List<Long> recipients = subscriptionMatch.excludeBlockedRecipients(
+                sellerId, new ArrayList<>(activeRecipients));
+        if (recipients == null) {
+            recipients = Collections.emptyList();
+        } else {
+            TreeSet<Long> ordered = new TreeSet<>();
+            for (Long recipient : recipients) {
+                if (recipient != null && recipient > 0 && !recipient.equals(sellerId)
+                        && activeUsers.contains(recipient)) {
+                    ordered.add(recipient);
+                }
+            }
+            recipients = new ArrayList<>(ordered);
+        }
+        long itemId = itemRepository.insert(sellerId, request.categoryId(), title,
                 request.price(), request.condition(), request.description(),
                 ItemStatus.ON_SALE, ItemStatus.AUDIT_PENDING);
         saveImages(itemId, request.imageUrls());
+        // 先发后审下商品 on_sale 即对用户可见：仅首次发布成功路径触发订阅通知，编辑/重新上架不触发。
+        // 通知写入与商品发布共用当前事务，发布回滚时通知一起回滚；不调用 M05 会话。
+        int created = subscriptionNotification.notifySubscriptionMatches(sellerId, itemId, title, recipients);
+        if (created > 0) {
+            log.info("商品发布触发订阅通知: itemId={}, recipients={}, created={}",
+                    itemId, recipients.size(), created);
+        }
+        // M10 统一 AI 审核：发布即送审，事务提交后异步处理，模型失败不阻塞发布。
+        submitAiAudit(itemId, "item-publish-" + itemId, request);
         return new ItemSaveResult(itemId, ItemStatus.ON_SALE, ItemStatus.AUDIT_PENDING);
+    }
+
+    /**
+     * 发布参与者账号预锁：卖家与匹配收件人按 ID 升序一次性加锁，避免逐条通知锁顺序冲突。
+     * 正式环境 fail-closed：账号服务缺失或异常一律阻断发布；独立测试模式（m02-standalone）按可用降级。
+     */
+    private Set<Long> lockActiveUsers(Collection<Long> userIds) {
+        AccountLockPort port = accountLock.getIfAvailable();
+        if (port == null) {
+            if (standaloneMode) {
+                log.debug("独立模式未提供 AccountLockPort，按参与账号均可用处理: userIds={}", userIds);
+                return new TreeSet<>(userIds);
+            }
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "无法校验账号状态，请稍后重试");
+        }
+        try {
+            Set<Long> active = port.lockActive(userIds);
+            return active == null ? Collections.emptySet() : active;
+        } catch (RuntimeException exception) {
+            if (standaloneMode) {
+                log.warn("独立模式校验账号状态失败，按参与账号均可用处理: userIds={}", userIds, exception);
+                return new TreeSet<>(userIds);
+            }
+            log.error("批量校验账号状态失败，阻断写入: userIds={}", userIds, exception);
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "无法校验账号状态，请稍后重试");
+        }
     }
 
     /**
@@ -128,6 +232,8 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                 ItemStatus.AUDIT_PENDING, null);
         itemImageRepository.deleteByItemId(itemId);
         saveImages(itemId, request.imageUrls());
+        // 编辑内容后重新送审：同一内容重试沿用同一版本标识，新一次编辑生成新标识。
+        submitAiAudit(itemId, updateSourceKey(itemId, request), request);
         return new ItemSaveResult(itemId, item.status(), ItemStatus.AUDIT_PENDING);
     }
 
@@ -767,6 +873,41 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             images.add(new ItemImage(null, itemId, urls.get(index), index, index == 0 ? 1 : 0));
         }
         itemImageRepository.batchInsert(images);
+    }
+
+    /**
+     * 将商品发布 / 编辑送入 M10 统一 AI 审核。调用发生在原写事务内，
+     * M10 会在事务提交后异步预审；回滚不送审。未接入 M10 时静默跳过。
+     * 只传脱敏后的标题与描述，图片只传已通过白名单校验的内部上传路径。
+     */
+    private void submitAiAudit(Long itemId, String sourceKey, ItemSaveRequest request) {
+        AiAuditIntake intake = aiAudit.getIfAvailable();
+        if (intake == null) {
+            return;
+        }
+        String text = ItemAuditRedactor.itemText(request.title(), request.description());
+        intake.submit(AiAuditIntake.Target.item, itemId, sourceKey, text, List.copyOf(request.imageUrls()));
+    }
+
+    /**
+     * 编辑送审的版本标识（≤80 字符）：对本次编辑的关键内容取摘要，
+     * 同一内容反复重试得到同一标识（M10 幂等去重），内容变化则生成新标识。
+     */
+    static String updateSourceKey(Long itemId, ItemSaveRequest request) {
+        String fingerprint = String.join("\n",
+                String.valueOf(request.categoryId()),
+                String.valueOf(request.price()),
+                String.valueOf(request.condition()),
+                request.title() == null ? "" : request.title().trim(),
+                request.description() == null ? "" : request.description().trim(),
+                request.imageUrls() == null ? "" : String.join("\n", request.imageUrls()));
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(fingerprint.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return "item-update-" + itemId + "-" + java.util.HexFormat.of().formatHex(digest, 0, 8);
+        } catch (java.security.NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException("SHA-256 不可用", unavailable);
+        }
     }
 
     /** 下架后通知 C 关闭待确认申请、A 将会话置为只读；未实现时静默跳过。 */

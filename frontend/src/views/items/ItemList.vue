@@ -51,6 +51,17 @@
       <p v-if="categoriesError" class="b-tip">{{ categoriesError }}</p>
     </div>
 
+    <!-- 猜你喜欢：结合近浏览 / 收藏 / 检索偏好，无行为时回退最新在售 -->
+    <section v-if="recommended.length" class="b-panel b-recommend" aria-labelledby="recommend-title">
+      <div class="b-recommend-head">
+        <h2 id="recommend-title" class="b-result-title">猜你喜欢</h2>
+        <span class="b-result-hint">根据你的近期浏览、收藏与检索偏好推荐</span>
+      </div>
+      <div class="b-grid">
+        <ItemCard v-for="it in recommended" :key="`rec-${it.id}`" :item="it" @open="open" />
+      </div>
+    </section>
+
     <!-- 结果头 -->
     <div class="b-result-head">
       <h2 class="b-result-title">精选在售（{{ total }}）</h2>
@@ -86,8 +97,9 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ItemCard from '../../components/items/ItemCard.vue'
 import BaseSelect from '../../components/items/BaseSelect.vue'
-import { listItems, listCategories } from '../../api/m02/index.js'
+import { listItems, listCategories, listRecommendedItems } from '../../api/m02/index.js'
 import { CONDITION_OPTIONS } from '../../utils/items.js'
+import { recommendationPrefs, rememberSearch, rememberViewedItem } from '../../utils/recommendationPrefs.js'
 import AiCustomerDialog from '../../components/m14/AiCustomerDialog.vue'
 import { useAiAvailability } from '../../composables/useAiAvailability.js'
 
@@ -108,6 +120,7 @@ function focusSearch() {
   })
 }
 const items = ref([])
+const recommended = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = 12
@@ -153,10 +166,25 @@ async function load() {
   }
 }
 
+async function loadRecommended(override = null) {
+  try {
+    const params = { limit: 8, ...recommendationPrefs(), ...(override || {}) }
+    if (!params.keyword) delete params.keyword
+    if (params.categoryId == null) delete params.categoryId
+    const data = await listRecommendedItems(params)
+    recommended.value = Array.isArray(data) ? data : []
+  } catch {
+    // 推荐为非核心模块，失败时隐藏推荐区，不影响筛选检索主流程
+    recommended.value = []
+  }
+}
+
 function search(p) {
   if (p < 1) return
   page.value = p
+  rememberSearch({ keyword: q.keyword, categoryId: q.categoryId })
   load()
+  loadRecommended()
 }
 
 function reset() {
@@ -169,11 +197,13 @@ function reset() {
 }
 
 function open(id) {
+  rememberViewedItem(id)
   router.push(`/items/${id}`)
 }
 
 onMounted(async () => {
   load()
+  loadRecommended()
   try {
     const data = await listCategories()
     categories.value = Array.isArray(data) ? data : (data.items || [])
@@ -270,6 +300,24 @@ onMounted(async () => {
   border: 1px solid rgba(226, 232, 240, 0.8);
   border-radius: 18px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.b-recommend {
+  padding: 20px 18px 18px;
+  background: linear-gradient(180deg, #f8faff, #fff 55%);
+  border-color: #e0e7ff;
+}
+
+.b-recommend-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.b-recommend-head .b-result-title {
+  margin: 0;
 }
 
 .b-filters {

@@ -11,3 +11,16 @@ CREATE TABLE IF NOT EXISTS message (
  FOREIGN KEY(conversation_id) REFERENCES conversation(id)
 );
 CREATE INDEX IF NOT EXISTS idx_m05_test_message ON message(conversation_id,id);
+CREATE TABLE IF NOT EXISTS m05_risk_event (
+ source_key VARCHAR(80) PRIMARY KEY, conversation_id BIGINT NOT NULL REFERENCES conversation(id),
+ message_id BIGINT NOT NULL UNIQUE REFERENCES message(id), created_at TIMESTAMP(6) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_m05_risk_cooldown ON m05_risk_event(conversation_id,created_at);
+CREATE TABLE IF NOT EXISTS user_block (
+ blocker_id BIGINT NOT NULL,blocked_id BIGINT NOT NULL,
+ created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ PRIMARY KEY(blocker_id,blocked_id),CHECK(blocker_id<>blocked_id),
+ FOREIGN KEY(blocker_id) REFERENCES `user`(id),FOREIGN KEY(blocked_id) REFERENCES `user`(id)
+);
+CREATE INDEX IF NOT EXISTS idx_m13_test_reverse ON user_block(blocked_id,blocker_id);
