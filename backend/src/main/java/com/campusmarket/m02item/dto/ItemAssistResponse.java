@@ -14,12 +14,22 @@ public record ItemAssistResponse(
         BigDecimal referencePriceMin,
         BigDecimal referencePriceMax,
         Integer priceSampleCount,
-        String priceBasis) {
+        String priceBasis,
+        String notice) {
 
-    /** 兼容旧调用：不携带参考价。 */
+    /** 兼容旧调用：不携带提示语。 */
+    public ItemAssistResponse(String source, boolean aiAvailable, String conditionTerm,
+                              String titleSuggestion, String descriptionSuggestion, List<String> tips,
+                              BigDecimal referencePriceMin, BigDecimal referencePriceMax,
+                              Integer priceSampleCount, String priceBasis) {
+        this(source, aiAvailable, conditionTerm, titleSuggestion, descriptionSuggestion, tips,
+                referencePriceMin, referencePriceMax, priceSampleCount, priceBasis, null);
+    }
+
+    /** 兼容旧调用：不携带参考价与提示语。 */
     public ItemAssistResponse(String source, boolean aiAvailable, String conditionTerm,
                               String titleSuggestion, String descriptionSuggestion, List<String> tips) {
         this(source, aiAvailable, conditionTerm, titleSuggestion, descriptionSuggestion, tips,
-                null, null, null, null);
+                null, null, null, null, null);
     }
 }

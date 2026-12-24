@@ -16,6 +16,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -99,7 +100,7 @@ class ItemAssistServiceTest {
         assertTrue(response.descriptionSuggestion().contains("【交易方式】"));
         assertFalse(response.descriptionSuggestion().contains("zhangsan88"));
         assertFalse(response.descriptionSuggestion().contains("13800138000"));
-        assertTrue(response.descriptionSuggestion().length() <= 1000);
+        assertTrue(response.descriptionSuggestion().length() <= 100);
         assertFalse(response.tips().isEmpty());
         assertTrue(response.tips().size() <= 4);
     }
@@ -117,6 +118,7 @@ class ItemAssistServiceTest {
         assertEquals("", blank.titleSuggestion());
         assertEquals("", blank.conditionTerm());
         assertTrue(blank.descriptionSuggestion().contains("【待补充"));
+        assertTrue(blank.descriptionSuggestion().length() <= 100);
         assertTrue(blank.tips().stream().anyMatch(t -> t.contains("先填写物品名称")));
         assertTrue(blank.tips().stream().anyMatch(t -> t.contains("选择成色")));
     }
@@ -183,6 +185,7 @@ class ItemAssistServiceTest {
 
         assertEquals("local", response.source());
         assertTrue(response.aiAvailable());
+        assertEquals(ItemAssistService.BUSY_NOTICE, response.notice());
         assertEquals("台灯 几乎全新", response.titleSuggestion());
         assertTrue(response.descriptionSuggestion().contains("几乎全新"));
     }
@@ -198,8 +201,13 @@ class ItemAssistServiceTest {
 
         ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null));
 
-        assertEquals("local", service.assist(new ItemAssistRequest("耳机", "", 1, null)).source());
-        assertEquals("local", service.assist(new ItemAssistRequest("耳机", "", 1, null)).source());
+        ItemAssistResponse plainText = service.assist(new ItemAssistRequest("耳机", "", 1, null));
+        ItemAssistResponse emptyFields = service.assist(new ItemAssistRequest("耳机", "", 1, null));
+
+        assertEquals("local", plainText.source());
+        assertEquals(ItemAssistService.BUSY_NOTICE, plainText.notice());
+        assertEquals("local", emptyFields.source());
+        assertEquals(ItemAssistService.BUSY_NOTICE, emptyFields.notice());
     }
 
     @Test
@@ -255,7 +263,7 @@ class ItemAssistServiceTest {
     }
 
     @Test
-    @DisplayName("图片全部不可用时降级为纯文本调用，不影响建议生成")
+    @DisplayName("图片全部不可用：不调用模型，回退本地规则并提示“AI 助手暂忙，请手动填写”")
     void invalidImagesDegradeToTextOnly() {
         AssistImageReader reader = new AssistImageReader(
                 new com.campusmarket.common.UploadRoot("target/not-exist-upload"));
@@ -264,19 +272,38 @@ class ItemAssistServiceTest {
 
         AiGateway gateway = mock(AiGateway.class);
         when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
-        when(gateway.complete(eq("m12"), any(AiRequest.class))).thenReturn(new AiResponse("mock-model",
-                "{\"titleSuggestion\":\"耳机 几乎全新\",\"descriptionSuggestion\":\"功能正常\"}"));
 
         ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null),
                 itemRepoProvider(mock(ItemRepository.class)), imageReaderProvider);
         ItemAssistResponse response = service.assist(new ItemAssistRequest("耳机", "正常", 2, null,
                 java.util.List.of("/uploads/202612/0123456789abcdef0123456789abcdef.png")));
 
+        assertEquals("local", response.source());
+        assertEquals(ItemAssistService.BUSY_NOTICE, response.notice());
+        // 图片识别失败时不能用纯文本结果冒充看图结果，也不该再发一次模型请求
+        verify(gateway, never()).complete(any(), any());
+        assertTrue(response.descriptionSuggestion().length() <= 100);
+    }
+
+    @Test
+    @DisplayName("模型返回超长文案：标题截到 40 字、描述草稿截到 100 字")
+    void overlongModelOutputIsTruncated() {
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
+        String longTitle = "高数下册教材".repeat(10);
+        String longDescription = "教材九成新无缺页可面交验货".repeat(30);
+        String payload = "{\"titleSuggestion\":\"" + longTitle + "\",\"descriptionSuggestion\":\""
+                + longDescription + "\",\"tips\":[\"当面验货\"]}";
+        when(gateway.complete(eq("m12"), any(AiRequest.class))).thenReturn(new AiResponse("mock-model", payload));
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null));
+        ItemAssistResponse response = service.assist(new ItemAssistRequest("高数下册", "九成新", 3, null));
+
         assertEquals("ai", response.source());
-        ArgumentCaptor<AiRequest> captor = ArgumentCaptor.forClass(AiRequest.class);
-        verify(gateway).complete(eq("m12"), captor.capture());
-        assertTrue(captor.getValue().messages().stream()
-                .flatMap(message -> message.parts().stream())
-                .noneMatch(part -> part instanceof AiRequest.Image));
+        assertTrue(response.titleSuggestion().length() <= 40);
+        assertTrue(response.descriptionSuggestion().length() <= 100);
+        // 模型正常返回、仅文案超长时属于可用的 AI 结果，不提示“暂忙”
+        assertNull(response.notice());
+        assertEquals("ai", response.source());
     }
 }

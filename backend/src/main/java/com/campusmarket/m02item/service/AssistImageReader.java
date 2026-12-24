@@ -30,7 +30,8 @@ class AssistImageReader {
 
     private static final Logger log = LoggerFactory.getLogger(AssistImageReader.class);
     private static final Pattern PATH = Pattern.compile("/uploads/[0-9]{6}/[a-f0-9]{32}\\.(?:jpg|jpeg|png)");
-    private static final int MAX_IMAGES = 3;
+    /** V2.10 FR-P2-12-01：卖家上传 1~9 张实拍图，全部可读时一并送模型。 */
+    private static final int MAX_IMAGES = 9;
     private static final long MAX_FILE_BYTES = 5L * 1024 * 1024;
     private static final long MAX_PIXELS = 25_000_000L;
     private static final int MAX_EDGE = 1280;

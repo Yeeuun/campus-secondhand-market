@@ -195,6 +195,8 @@ const assistError = ref('')
 const assistNotice = computed(() => {
   const result = assist.value
   if (!result) return ''
+  // 后端判定图片识别失败或模型超时：优先展示统一提示语
+  if (result.notice) return result.notice
   if (result.source === 'ai') return '由 AI 生成，请核对后使用'
   if (result.aiAvailable) return 'AI 暂不可用，已切换为本地规则建议'
   return '未配置 AI 模型，以下为本地规则建议'
@@ -311,7 +313,9 @@ async function requestAssist() {
     })
     assist.value = result || null
   } catch (e) {
-    assistError.value = e.message || '生成建议失败，请稍后重试'
+    // V2.10 BR-P2-12-01：图片识别失败/超时统一提示手动填写，不阻断发布
+    console.warn('M12 发布辅助调用失败', e)
+    assistError.value = 'AI 助手暂忙，请手动填写'
   } finally {
     assisting.value = false
   }
