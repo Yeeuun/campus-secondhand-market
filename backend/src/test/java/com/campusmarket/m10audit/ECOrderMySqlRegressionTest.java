@@ -27,17 +27,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {"spring.sql.init.mode=never", "m04.order.enabled=true",
         "m04.order.auto-complete.initial-delay-ms=3600000", "d.scheduler.enabled=false",
-        "m10.local-model.mode=success"})
+        "m10.model.provider=local", "m10.local-model.mode=success"})
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
-@EnabledIfEnvironmentVariable(named = "EC_MYSQL_TEST_URL", matches = "jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/sprint2_ec_repro_test([?].*)?")
+@EnabledIfEnvironmentVariable(named = "EC_MYSQL_TEST_URL", matches = "jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/sprint2_ec_repro_test(_[a-z0-9]{1,20})?([?].*)?")
 class ECOrderMySqlRegressionTest {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         String url=System.getenv("EC_MYSQL_TEST_URL");
         String user=System.getenv("EC_MYSQL_TEST_USER");
         String password=System.getenv("EC_MYSQL_TEST_PASSWORD");
-        if(url==null || !url.matches("jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/sprint2_ec_repro_test([?].*)?")
+        if(url==null || !url.matches("jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/sprint2_ec_repro_test(_[a-z0-9]{1,20})?([?].*)?")
                 || user==null || user.isBlank() || password==null || password.isBlank())
             throw new IllegalStateException("Dedicated EC MySQL test credentials required");
         registry.add("spring.datasource.url", () -> url);
@@ -55,7 +55,7 @@ class ECOrderMySqlRegressionTest {
 
     @Test
     void ordersBlockOnlyNewActionsAndAdminCancellationRestoresItem() throws Exception {
-        assertEquals("sprint2_ec_repro_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertTrue(jdbc.queryForObject("SELECT DATABASE()", String.class).matches("sprint2_ec_repro_test(_[a-z0-9]{1,20})?"));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM `user`", Integer.class));
         for (long id : List.of(101L, 102L, 103L)) {
             jdbc.update("INSERT INTO `user`(id,email,nickname,role,registered_at,updated_at) VALUES (?,?,?,?,NOW(6),NOW(6))",
@@ -89,13 +89,13 @@ class ECOrderMySqlRegressionTest {
         long conversation = jdbc.queryForObject("SELECT id FROM conversation WHERE item_id=14", Long.class);
         String high = "m05:" + conversation + ":201";
         audits.submit(AiAuditIntake.Target.conversation, conversation, high, "synthetic", List.of());
-        await("notice delivery", () -> count("SELECT COUNT(*) FROM message WHERE event_key LIKE ?", "m05-risk:" + high + ":%") == 2);
+        await("notice delivery", high, () -> count("SELECT COUNT(*) FROM message WHERE event_key LIKE ?", "m05-risk:" + high + ":%") == 2);
         assertEquals("pending_trade", orderStatus(protectedOrder));
         String timeoutKey = "m05:" + conversation + ":202";
         var timeout = new AsyncAiAuditIntake(new LocalAuditModel("timeout"), records, events);
         try {
             timeout.submit(AiAuditIntake.Target.conversation, conversation, timeoutKey, "synthetic", List.of());
-            await("manual review", () -> count("SELECT COUNT(*) FROM ai_audit_record WHERE source_key=? AND status='degraded' AND summary LIKE '%超时%'", timeoutKey) == 1);
+            await("manual review", timeoutKey, () -> count("SELECT COUNT(*) FROM ai_audit_record WHERE source_key=? AND status='degraded' AND summary LIKE '%超时%'", timeoutKey) == 1);
             assertEquals("pending_trade", orderStatus(protectedOrder));
             assertEquals(0, count("SELECT COUNT(*) FROM message WHERE event_key LIKE ?", "m05-risk:" + timeoutKey + ":%"));
         } finally { timeout.stop(); }
@@ -137,9 +137,12 @@ class ECOrderMySqlRegressionTest {
     private static RequestPostProcessor actor(long id) {
         return authentication(UsernamePasswordAuthenticationToken.authenticated(new CurrentUserService.Principal(id), null, List.of()));
     }
-    private static void await(String label, java.util.function.BooleanSupplier condition) throws InterruptedException {
+    private void await(String label, String sourceKey, java.util.function.BooleanSupplier condition) throws InterruptedException {
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (!condition.getAsBoolean() && System.nanoTime() < until) Thread.sleep(100);
-        assertTrue(condition.getAsBoolean(), label);
+        assertTrue(condition.getAsBoolean(), () -> label + "; audit=" + jdbc.queryForList(
+                "SELECT status,risk_level,summary FROM ai_audit_record WHERE source_key=?", sourceKey)
+                + "; noticeCount=" + count("SELECT COUNT(*) FROM message WHERE event_key LIKE ?", "m05-risk:" + sourceKey + ":%")
+                + "; inspect M10 result storage and delivery errors in test logs");
     }
 }
