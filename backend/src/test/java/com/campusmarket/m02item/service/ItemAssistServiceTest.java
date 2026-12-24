@@ -226,6 +226,76 @@ class ItemAssistServiceTest {
     }
 
     @Test
+    @DisplayName("FR-P2-12-01：上传 9 张图时 9 张全部送入模型（不再限制 3 张）")
+    void allNineUploadedImagesAreSent() throws Exception {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("assist-upload-nine");
+        java.nio.file.Path monthDir = java.nio.file.Files.createDirectories(root.resolve("202612"));
+        var image = new java.awt.image.BufferedImage(32, 24, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.util.List<String> refs = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            String hex = String.format("%032x", i + 1);
+            javax.imageio.ImageIO.write(image, "png", monthDir.resolve(hex + ".png").toFile());
+            refs.add("/uploads/202612/" + hex + ".png");
+        }
+
+        AssistImageReader reader = new AssistImageReader(new com.campusmarket.common.UploadRoot(root.toString()));
+        ObjectProvider<AssistImageReader> imageReaderProvider = mock(ObjectProvider.class);
+        when(imageReaderProvider.getIfAvailable()).thenReturn(reader);
+
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
+        when(gateway.complete(eq("m12"), any(AiRequest.class))).thenReturn(new AiResponse("mock-model",
+                "{\"titleSuggestion\":\"显示器 几乎全新\",\"descriptionSuggestion\":\"可见边框无划痕\"}"));
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null),
+                itemRepoProvider(mock(ItemRepository.class)), imageReaderProvider);
+        ItemAssistResponse response = service.assist(new ItemAssistRequest("显示器", "几乎全新", 2, null, refs));
+
+        assertEquals("ai", response.source());
+        ArgumentCaptor<AiRequest> captor = ArgumentCaptor.forClass(AiRequest.class);
+        verify(gateway).complete(eq("m12"), captor.capture());
+        long sent = captor.getValue().messages().stream()
+                .flatMap(message -> message.parts().stream())
+                .filter(part -> part instanceof AiRequest.Image)
+                .count();
+        assertEquals(9, sent);
+    }
+
+    @Test
+    @DisplayName("上传超过 9 张时只取前 9 张，避免绕过发布页的图片上限")
+    void imagesBeyondNineAreCapped() throws Exception {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("assist-upload-ten");
+        java.nio.file.Path monthDir = java.nio.file.Files.createDirectories(root.resolve("202612"));
+        var image = new java.awt.image.BufferedImage(32, 24, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.util.List<String> refs = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            String hex = String.format("%032x", i + 1);
+            javax.imageio.ImageIO.write(image, "png", monthDir.resolve(hex + ".png").toFile());
+            refs.add("/uploads/202612/" + hex + ".png");
+        }
+
+        AssistImageReader reader = new AssistImageReader(new com.campusmarket.common.UploadRoot(root.toString()));
+        assertEquals(9, reader.read(refs).size());
+    }
+
+    @Test
+    @DisplayName("BR-P2-12-01：模型超时回退本地规则并提示“AI 助手暂忙，请手动填写”，不抛出异常")
+    void modelTimeoutFallsBackWithBusyNotice() {
+        AiGateway gateway = mock(AiGateway.class);
+        when(gateway.availability("m12")).thenReturn(AiGateway.Availability.AVAILABLE);
+        when(gateway.complete(eq("m12"), any(AiRequest.class)))
+                .thenThrow(new AiException(AiException.Code.TIMEOUT));
+
+        ItemAssistService service = new ItemAssistService(gatewayProvider(gateway), categoryProvider(null));
+        ItemAssistResponse response = service.assist(new ItemAssistRequest("耳机", "功能正常", 2, null));
+
+        assertEquals("local", response.source());
+        assertEquals(ItemAssistService.BUSY_NOTICE, response.notice());
+        assertTrue(response.descriptionSuggestion().length() <= 100);
+        assertNotNull(response.referencePriceMin());
+    }
+
+    @Test
     @DisplayName("FR-P2-12-01：已上传图片被读成 JPEG data URI 一起送进模型")
     void aiRequestCarriesUploadedImages() throws Exception {
         java.nio.file.Path root = java.nio.file.Files.createTempDirectory("assist-upload");

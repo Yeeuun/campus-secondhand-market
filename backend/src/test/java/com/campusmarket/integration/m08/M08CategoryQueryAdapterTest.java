@@ -51,7 +51,10 @@ class M08CategoryQueryAdapterTest {
 
         CategoryService broken = mock(CategoryService.class);
         when(broken.listCategories()).thenThrow(new IllegalStateException("db down"));
-        assertTrue(new M08CategoryQueryAdapter(broken).exists(42L));
+        M08CategoryQueryAdapter degraded = new M08CategoryQueryAdapter(broken);
+        // 放行仅针对“查不到分类数据”：校验跳过，名称降级为空（前端显示未分类）
+        assertTrue(degraded.exists(42L));
+        assertNull(degraded.findName(42L));
     }
 
     @Test

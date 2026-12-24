@@ -29,7 +29,7 @@
 - **A 身份与账号**：集成分支的 B `CurrentUser` 委托 A `CurrentUserService`，身份来自认证 Session，角色及状态实时从账号表查询。详情页卖家资料通过 `UserQueryPort.findSeller` 获取；商品下架后 A/M05 普通消息发送通过实时商品状态限制，原消息保留。
 - **C 订单**：见下一节。
 - **D 评价**：实现 `ReviewQueryPort.listByItem(itemId,limit)`，返回已买评价；未实现时详情 `reviewsAvailable=false`，前端提示“评价服务暂不可用”，不影响商品主体展示。
-- **E 管理员与分类**：审核与强制下架入口按 SRS 归 E，B **不暴露** `/items/{id}/audit`、`/force-off-shelf` 等管理员 REST 接口。E 在同一事务中调用 `ItemAuditPort.approve/reject`、`ItemGovernancePort.forceOffShelf/forceOffShelfBySeller` 并自行写 `audit_log`。分类通过 `CategoryQueryPort.exists/findName` 提供；未实现时跳过分类存在性校验，`categoryName` 为空，前端显示“未分类”。
+- **E 管理员与分类**：审核与强制下架入口按 SRS 归 E，B **不暴露** `/items/{id}/audit`、`/force-off-shelf` 等管理员 REST 接口。E 在同一事务中调用 `ItemAuditPort.approve/reject`、`ItemGovernancePort.forceOffShelf/forceOffShelfBySeller` 并自行写 `audit_log`。分类通过 `CategoryQueryPort.exists/findName` 提供；未实现时跳过分类存在性校验，`categoryName` 为空，前端显示“未分类”。M08 分类服务已接入后（`integration/m08/M08CategoryQueryAdapter`）的判定口径：分类表为空（M08 未初始化）或查询抛异常时**放行**并记录 WARN，理由是分类属于弱一致性参考数据，不能让配置缺失或 M08 抖动堵死全站发布与求购；分类表有数据时按“自身启用且父分类启用”严格校验，停用分类与停用父类下的子分类一律返回不存在（`CATEGORY_NOT_FOUND`）。该放行仅适用于“查不到分类数据”，不适用于“查到了但该分类停用”。
 
 以上对 A/C/D/E 的依赖全部用 `ObjectProvider` 可选注入：未提供实现时 B 可独立启动，只降级对应展示与联动，不会启动失败。
 
