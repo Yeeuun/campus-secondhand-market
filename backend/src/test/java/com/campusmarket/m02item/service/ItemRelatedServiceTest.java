@@ -117,6 +117,20 @@ class ItemRelatedServiceTest {
     }
 
     @Test
+    @DisplayName("M13 查询返回 null 视为关系未知：相关推荐降级为空，不返回未过滤候选")
+    void degradesWhenBlockQueryReturnsNull() {
+        ItemRepository items = mock(ItemRepository.class);
+        BlockService blocks = mock(BlockService.class);
+        when(items.findById(ITEM_ID)).thenReturn(item(ITEM_ID, 999L, 5L, 2));
+        when(items.findRelatedCandidates(eq(5L), eq(ITEM_ID), eq(2), anyInt()))
+                .thenReturn(List.of(candidate(21L, 200L), candidate(22L, 300L)));
+        when(blocks.blockedRelations(anyLong(), any())).thenReturn(null);
+
+        ItemRelatedService service = new ItemRelatedService(items, blockProvider(blocks));
+        assertTrue(service.related(ITEM_ID, VIEWER_ID, 4).isEmpty());
+    }
+
+    @Test
     @DisplayName("商品不存在时抛 ITEM_NOT_FOUND，不查询候选与拉黑关系")
     void missingItemThrows() {
         ItemRepository items = mock(ItemRepository.class);

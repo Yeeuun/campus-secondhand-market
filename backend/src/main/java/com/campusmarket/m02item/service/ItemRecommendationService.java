@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
@@ -30,9 +33,13 @@ public class ItemRecommendationService {
     private static final Set<String> STOP = Set.of(
             "求购", "二手", "闲置", "成色", "面交", "全新", "几乎", "轻微", "使用", "痕迹", "明显");
 
+    private static final Logger log = LoggerFactory.getLogger(ItemRecommendationService.class);
+
     private final ItemRepository itemRepository;
     private final ObjectProvider<FavoriteQueryPort> favorites;
     private final ObjectProvider<BlockService> blocks;
+    /** M13 未装配只在首次调用时告警，避免首页轮询刷日志。 */
+    private final AtomicBoolean blockAbsentWarned = new AtomicBoolean();
 
     public ItemRecommendationService(ItemRepository itemRepository,
                                      ObjectProvider<FavoriteQueryPort> favorites,
@@ -204,19 +211,35 @@ public class ItemRecommendationService {
         }
     }
 
+    /**
+     * 返回拉黑卖家集合。
+     *
+     * <p>三种不可确认的情况分开处理：M13 未装配时平台不存在拉黑数据，按“无拉黑关系”处理并告警一次
+     * （main、integration/ab、integration/abc 等分支不含 M13，否则首页推荐会被整块清空）；
+     * 查询抛异常或返回 null 属于关系未知，按 fail-closed 返回 null，由调用方给出空推荐，
+     * 不把未经拉黑过滤的商品推给用户。</p>
+     */
     private Set<Long> blockedSellers(Long viewerId, List<Long> sellerIds) {
         if (viewerId == null) {
             return Set.of();
         }
         BlockService blockService = blocks == null ? null : blocks.getIfAvailable();
         if (blockService == null) {
+            if (blockAbsentWarned.compareAndSet(false, true)) {
+                log.warn("M13 拉黑服务未装配：本次推荐不做拉黑过滤（该部署不含 M13）");
+            }
             return Set.of();
         }
         try {
             Set<Long> related = blockService.blockedRelations(viewerId, sellerIds);
-            return related == null ? Set.of() : related;
+            if (related == null) {
+                log.warn("M13 拉黑关系返回 null，无法确认过滤范围，推荐降级为空列表");
+                return null;
+            }
+            return related;
         } catch (RuntimeException failure) {
             // 拉黑关系无法确认时 fail-closed，不返回未经过滤的推荐
+            log.warn("M13 拉黑关系查询失败，推荐降级为空列表: {}", failure.getClass().getSimpleName());
             return null;
         }
     }

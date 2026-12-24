@@ -86,6 +86,9 @@ public class KeywordSubscriptionMatchService implements SubscriptionMatchPort {
     private final KeywordSubscriptionRepository repository;
     private final ObjectProvider<AiGateway> aiGateway;
     private final ObjectProvider<BlockService> blockService;
+    /** M13 未装配只在首次调用时告警。 */
+    private final java.util.concurrent.atomic.AtomicBoolean blockAbsentWarned =
+            new java.util.concurrent.atomic.AtomicBoolean();
 
     public KeywordSubscriptionMatchService(KeywordSubscriptionRepository repository,
                                            ObjectProvider<AiGateway> aiGateway,
@@ -264,11 +267,18 @@ public class KeywordSubscriptionMatchService implements SubscriptionMatchPort {
         }
         BlockService blocks = blockService.getIfAvailable();
         if (blocks == null) {
+            if (blockAbsentWarned.compareAndSet(false, true)) {
+                log.warn("M13 拉黑服务未装配：本次订阅通知不做拉黑过滤（该部署不含 M13）");
+            }
             return new ArrayList<>(ordered);
         }
         try {
             Set<Long> blocked = blocks.blockedRelations(sellerId, ordered);
-            if (blocked == null || blocked.isEmpty()) {
+            if (blocked == null) {
+                log.warn("M13 拉黑关系返回 null，无法确认过滤范围，本次订阅通知降级为不发送");
+                return List.of();
+            }
+            if (blocked.isEmpty()) {
                 return new ArrayList<>(ordered);
             }
             List<Long> allowed = new ArrayList<>();

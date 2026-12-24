@@ -169,4 +169,12 @@ class KeywordSubscriptionMatchServiceTest {
         when(blocks.blockedRelations(anyLong(), any())).thenThrow(new IllegalStateException("user_block 不可用"));
         assertTrue(service(null, blocks).excludeBlockedRecipients(7L, List.of(2L)).isEmpty());
     }
+
+    @Test
+    @DisplayName("拉黑查询返回 null 视为关系未知：本次不发送通知，不放未过滤用户")
+    void nullBlockResultSendsNothing() {
+        when(blocks.blockedRelations(anyLong(), any())).thenReturn(null);
+
+        assertTrue(service(null, blocks).excludeBlockedRecipients(7L, List.of(2L, 3L)).isEmpty());
+    }
 }

@@ -80,6 +80,16 @@ class WantedPostMatchServiceTest {
     }
 
     @Test
+    @DisplayName("拉黑关系返回 null 视为关系未知：撮合 fail-closed，不返回未过滤结果")
+    void matchesFailClosedWhenBlockQueryReturnsNull() {
+        when(repository.findById(9L)).thenReturn(post(9L, 82L, 1L, WantedPost.STATUS_OPEN));
+        when(itemPort.findOnSaleItems(300)).thenReturn(List.of(item(2L, 90L, 1L, "高数教材", "22.00", 2)));
+        when(blocks.blockedRelations(eq(82L), anyList())).thenReturn(null);
+
+        assertTrue(service.matches(9L, 83L).isEmpty());
+    }
+
+    @Test
     @DisplayName("卖家发布商品推荐匹配求购：过滤本人求购帖与拉黑买家")
     void recommendForItemFiltersSelfAndBlockedBuyers() {
         WantedPost mine = post(11L, 82L, 1L, WantedPost.STATUS_OPEN);
