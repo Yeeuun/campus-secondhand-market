@@ -111,6 +111,11 @@
               <span class="b-review-time">{{ r.createdAt }}</span>
             </div>
             <p class="b-review-body">{{ r.content || '（无文字评价）' }}</p>
+            <div v-if="reviewImages(r.images).length" class="b-review-images">
+              <a v-for="(url, index) in reviewImages(r.images)" :key="url" :href="url" target="_blank" rel="noopener noreferrer">
+                <img :src="url" :alt="`${r.reviewerNickname || '买家'}的评价返图 ${index + 1}`" loading="lazy" />
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -151,6 +156,7 @@ import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
 import AiCustomerDialog from '../../components/m14/AiCustomerDialog.vue'
 import { useAiAvailability } from '../../composables/useAiAvailability.js'
+import { reviewImages } from '../../utils/publicProfile.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -307,6 +313,12 @@ watch(() => route.params.id, (id, previous) => {
   }
 })
 </script>
+
+<style scoped>
+.b-review-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.b-review-images img { display: block; width: 80px; height: 80px; border-radius: 8px; object-fit: cover; }
+.b-review-images a:focus-visible { outline: 2px solid #475569; outline-offset: 3px; border-radius: 8px; }
+</style>
 
 <style scoped>
 .b-page {

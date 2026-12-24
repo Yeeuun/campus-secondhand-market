@@ -19,4 +19,7 @@ public class CreditAccountService implements CreditAccountPort {
     public int score(long id) { return read(id,false); }
     public int lockScore(long id) { return read(id,true); }
     public void saveScore(long id,int score) { jdbc.update("UPDATE `user` SET credit_score=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",score,id); }
+    public java.util.List<Long> userIds(long afterId,int limit) {
+        return jdbc.queryForList("SELECT id FROM `user` WHERE id>? ORDER BY id LIMIT ?",Long.class,afterId,limit);
+    }
 }

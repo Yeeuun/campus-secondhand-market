@@ -20,7 +20,7 @@ public class DAdapters {
     @Bean ReviewQueryPort itemReviews(JdbcReviewRepository reviews, UserDirectoryService users) {
         return (item,limit)->reviews.list(item,null,Math.max(0,Math.min(limit,50)),0).items().stream().map(r->{
             var user=users.find(r.fromUserId());
-            return new ReviewQueryPort.ReviewView(user==null?"":user.nickname(),r.level(),r.content(),r.createdAt(),r.isAutoGood());
+            return new ReviewQueryPort.ReviewView(user==null?"":user.nickname(),r.level(),r.content(),r.createdAt(),r.isAutoGood(),r.images());
         }).toList();
     }
     @Bean ProfileQueries.Reviews profileReviews(JdbcReviewRepository reviews, UserDirectoryService users) {
