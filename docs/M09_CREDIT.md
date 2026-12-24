@@ -1,6 +1,6 @@
 # M09 信誉分模块接入说明
 
-需求：Sprint 2 SRS V2.3，FR-P2-09-01～05。独立开发基线为 lzy b7f519a；提交到 Yeeuun/lzy 时已合入 cded7f7 的 ABCD 正式工程，以下为当前接入说明。
+需求：Sprint 2 SRS V2.7，FR-P2-09-01～05、BR-P2-09-01～04。
 
 ## 已实现
 
@@ -8,9 +8,11 @@
 - 用户行锁与 `(source_type,ref_id)` 唯一约束保证重复评价/举报仅计分一次；同举报更改已计分裁决返回 PENALTY_CONFLICT。
 - 中评和达到上下限时实际变化为 0 的事件也记录流水。delta 为实际变化，requested_delta 为规则权重，balance 为当时余额。
 - 评价事件同步加入原评价事务，默认好评同样计分。信用更新失败时评价整体回滚。
-- 管理员隐藏恶意评价保留原评价、原信用流水和审计记录，剔除其计分权重，从 100 分按流水 id 顺序逐次截断重放，追加 hidden_recalculation 流水。审计失败回滚隐藏和分数。
+- 管理员隐藏恶意评价保留原评价、原信用流水和审计记录，剔除其计分权重，从 100 分按流水 id 顺序逐次截断重放，追加 review_hidden_recalc 流水。审计失败回滚隐藏和分数。
 - 隐藏后商品/用户评价列表与计数均过滤该评价，已隐藏评价仍占用原订单评价名额。
-- 需求未指定等级分段，当前采用 100～120 信用极好、80～99 信用良好、0～79 信用待观察；低于 60 提示“该用户近期信用偏低，请核实后再面交”。
+- 等级为 100～120 信用极好、60～99 信用良好、0～59 信用待观察；低于 60 在商品详情及聊天头部提示“该用户近期信用偏低，请核实后再面交”。
+- 举报成立时按保存的举报类型固定扣分：no_show 恶意爽约 -10（no_show_penalty）；offsite_fraud 站外引流 / 诈骗风险 -20（violation_penalty）；false_information 虚假信息、prohibited_item 违禁物品、harassment 辱骂骚扰、trade_dispute 交易纠纷和 other 其他确认违规 -10（violation_penalty）。不接收客户端自定义分值。
+- 评价统一使用 reason_type=review，requested_delta=1 区分超 7 天系统默认好评。新流水仅使用 review、no_show_penalty、violation_penalty、review_hidden_recalc 四种原因码；前端兼容历史原因码。
 - 时间统一 Asia/Shanghai，旧流水的原始 delta/balance 保留，不随重算改写。
 
 ## 正式工程接入
@@ -35,15 +37,15 @@ CreditBadge 和 CreditPanel 的输入保持 `client,userId,refreshKey`；refresh
 
 举报入口兼容 `/reports/new?itemId=123` 和 `?targetType=item&targetId=123`，明确 targetId 优先；拒绝负数、小数、重复数组参数和非法类型，页面与返回目标仍使用原有安全路由规则。
 
-## 管理员模块尚待对接的边界
+## 管理员裁决接入
 
-M08 在该远程基线仍是骨架。本次保留 CreditGovernancePort，默认适配使用 M01 的真实 requireAdmin 判权；审计和处罚裁决未接入时明确返回 503 CREDIT_GOVERNANCE_REQUIRED，隐藏事务回滚，不假装审计成功。
+M08 的 AdminCreditGovernance 使用真实管理员身份、M07 的锁内举报事实及 M02/M04 的对象事实确定扣分对象与固定分值；隐藏评价的审计加入原事务。
 
-M08 应实现 auditReviewHidden（使用自己的 audit_log 结构，共享当前事务）和 lockConfirmedPenalty(reportId)（锁定生效裁决，通过归属模块 Service 确定真实被举报人）。仅恶意爽约 no_show、虚假信息/站外引流 violation 可提供 10～20 分的权威扣分裁决。裁决与审计同一事务内调用 CreditService.applyReportPenalty(reportId)。没有提供浏览器任意指定 userId/扣分值的 API。
+ReportDecisionService 在举报更新为 processed 后、写裁决审计前，同事务调用 CreditService.applyReportPenalty(reportId)。商品举报扣卖家，用户举报扣目标用户，订单举报扣举报人的另一交易方。驳回不扣分且不写信誉流水。扣分失败时举报状态、商品/订单/封禁处置及审计一起回滚。重复裁决返回状态冲突，内部重试由唯一来源键保证只扣一次。24 小时合并举报沿用已有主单 ID。
 
 ## 迁移与历史回填
 
-新增迁移是 `database/migrations/drafts/V010__m09_credit.sql`，沿用远程 V001～V009 编号及 drafts 管理方式，扩展 user.credit_score、review.is_hidden/updated_at 并创建 credit_score_log。不修改历史迁移，也不自动运行生产 SQL。
+基础迁移是 `database/migrations/drafts/V010__m09_credit.sql`，扩展 user.credit_score、review.is_hidden/updated_at 并创建 credit_score_log。升级 V2.7 时，在此基础上执行 `database/migrations/V015__m09_credit_rules_v27.sql`，迁移历史原因码及 CHECK 约束，保留所有历史分值、delta 和 balance。不修改历史迁移，也不自动运行业务库 SQL。已有库若缺少命名的 CHECK 约束，按 migrations/README.md 核对后执行。旧举报不自动补扣或重罚。
 
 上线前核对物理结构并备份，暂停评价、自动好评、处罚和隐藏操作，按团队流程执行 V010 并绑定 M08 适配。旧评价使用 CreditBackfillService.page(afterId) 从 0 开始、按返回游标循环，返回值不再增加即结束；每页 100 条，每条独立事务，可重试且不重复计分。回填期间持续暂停计分写入，完成后核对余额与流水再恢复。历史举报处罚须由 M08 确认权威裁决后补记。
 
@@ -56,5 +58,7 @@ V010 的当前技术实现和回填顺序已有测试支持，文件仍保留在
 ## 测试
 
 M09 的 24 项隔离服务/HTTP 用例使用测试目录中的 M09TestConfiguration 和 m09-schema.sql，测试夹具不会进入生产构件；CreditMySqlTest 以 M09_MYSQL_TEST_SERVER 显式启用，限制本机地址，在随机 m09_credit_test_<UUID> 库执行真实 V008/V010，结束只删除随机测试库。默认测试跳过 MySQL 专项不等于通过。
+
+V2.7 的本地 V015 迁移、后端启动、真实 HTTP 裁决扣分及 24 项 MySQL 专项均已完成，具体环境、举报 ID、分数和流水见 [M09 V2.7 验收记录](M09_V27_MYSQL_ACCEPTANCE.md)。MySQL 专项现同时执行 V015。
 
 ABCDIntegrationTest 已增加正式 Session、M01 账号适配、评价即时计分与个人流水隔离的接入测试。后端在 backend 执行 `mvn verify`，前端执行 `npm test`、`npm run test:m09` 和 `npm run build`。测试结果与独立版本的历史验收记录见 M09_TEST_RESULTS.md。

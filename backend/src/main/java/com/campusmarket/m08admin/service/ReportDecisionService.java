@@ -5,6 +5,7 @@ import com.campusmarket.m07report.entity.Report;
 import com.campusmarket.m07report.service.ReportQueue;
 import com.campusmarket.m08admin.dto.AdminReportView;
 import com.campusmarket.m08admin.repository.AuditLogRepository;
+import com.campusmarket.m09credit.service.CreditService;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -22,10 +23,12 @@ public class ReportDecisionService {
     private final AuditLogRepository audit;
     private final AdminDashboardService dashboard;
     private final TransactionTemplate transaction;
+    private final CreditService credit;
 
     public ReportDecisionService(AdminActorResolver actors, ReportQueue reports, ItemGovernancePort items,
                                  OrderAdminService orders, UserBanService bans, AuditLogRepository audit,
-                                 AdminDashboardService dashboard, PlatformTransactionManager manager) {
+                                 AdminDashboardService dashboard, PlatformTransactionManager manager,
+                                 CreditService credit) {
         this.actors = actors;
         this.reports = reports;
         this.items = items;
@@ -33,6 +36,7 @@ public class ReportDecisionService {
         this.bans = bans;
         this.audit = audit;
         this.dashboard = dashboard;
+        this.credit = credit;
         this.transaction = new TransactionTemplate(manager);
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -71,6 +75,7 @@ public class ReportDecisionService {
 
     private Report finish(Report report, long actorId, String status, String resolution, String reason) {
         Report result = reports.resolve(report.id(), status, resolution);
+        if ("processed".equals(status)) credit.applyReportPenalty(result.id());
         audit.append(actorId, "report", report.id(), "processed".equals(status) ? "REPORT_UPHELD" : "REPORT_REJECTED", reason);
         return result;
     }

@@ -19,7 +19,7 @@
 
 以上 ID 属于最初的内存数据库验收。后续已完成下面的独立本地 MySQL HTTP 验收；MySQL 中的 ID 虽然相同，但属于另一数据库。
 
-举报成立后的扣分流程待业务明确：适用裁决、被扣用户以及各裁决分值。此次不新增自动扣分规则。
+本节记录原 M07 送审验收，当时尚未接入举报成立扣分。后续已按 SRS V2.7 完成固定扣分、事务回滚与真实 MySQL／HTTP 验收，见 [M09 V2.7 验收记录](../../docs/M09_V27_MYSQL_ACCEPTANCE.md)。
 
 详细本机测试输出在 `backend/target/m07-acceptance-run.log` 及 `backend/target/surefire-reports/`（构建产物，不提交）。
 
