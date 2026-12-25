@@ -8,6 +8,7 @@ import OrderDetailDialog from '../../components/orders/OrderDetailDialog.vue'
 import { listOrders, getOrder, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../../api/orders.js'
 import { ACTION_LABEL, appointmentExpired } from '../../utils/orderPresentation.js'
 import { orderErrorMessage } from '../../utils/orderErrors.js'
+import { canGoBack } from '../../utils/backNavigation.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,6 +34,18 @@ const detailLoading = ref(false)
 const detailError = ref(null)
 let detailSequence = 0
 let sequence = 0
+
+function goBack() {
+  if (canGoBack(window.history.state?.back)) router.back()
+  else router.push('/items')
+}
+
+const actionDescriptions = {
+  accept: '确认后订单将进入待交易，请按申请中的预约时间和地点进行校内交易。',
+  reject: '拒绝后该购买申请将结束，请确认是否继续。',
+  cancel: '取消后订单将结束，请确认是否继续。',
+  complete: '请确认双方已完成交易。提交后将记录你的完成确认。',
+}
 
 const title = computed(() => role.value === 'buyer' ? '我的购买' : '我的出售')
 const subtitle = computed(() => role.value === 'buyer' ? '你发起的每一次交易，都在这里有迹可循。' : '查看收到的申请，和下一位同学约好见面。')
@@ -116,8 +129,10 @@ async function handleAction({ order, action }) {
   }
   pendingOrderId.value = order.orderId
   try {
-    await ElMessageBox.confirm(`确定要${ACTION_LABEL[action]}吗？`, '请确认订单操作', {
-      type: action === 'cancel' || action === 'reject' ? 'warning' : 'info',
+    await ElMessageBox.confirm(actionDescriptions[action], ACTION_LABEL[action], {
+      customClass: 'm04-operation-confirm',
+      confirmButtonClass: action === 'cancel' || action === 'reject' ? 'm04-danger-confirm' : 'm04-theme-confirm',
+      showClose: true,
       confirmButtonText: ACTION_LABEL[action], cancelButtonText: '返回',
     })
     if (mode.value === 'demo') {
@@ -144,6 +159,7 @@ onMounted(loadOrders)
 <template>
   <div class="orders-page m04-scope">
     <section class="page-intro">
+      <button type="button" class="back-link" @click="goBack">← 返回上一页</button>
       <div class="intro-copy"><h1>我的订单</h1><p>查看购买申请和出售订单，跟进每一笔交易。</p></div>
     </section>
 
@@ -183,7 +199,10 @@ onMounted(loadOrders)
   flex: 1;
   min-width: 0;
 }
-.page-intro { height: auto; padding: 0; border-radius: 0; background: transparent; color: #0f172a; }
+.page-intro { display: block; height: auto; padding: 0; border-radius: 0; background: transparent; color: #0f172a; }
+.back-link { display: inline-block; margin: 0 0 18px; padding: 4px 0; border: 0; background: transparent; color: #526789; font-size: 12px; cursor: pointer; }
+.back-link:hover { color: #4338ca; }
+.back-link:focus-visible { outline: 2px solid #6366f1; outline-offset: 3px; border-radius: 3px; }
 .page-intro h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; line-height: 1.4; letter-spacing: .025em; color: #1e293b; }
 .page-intro p { margin: 0; color: #64748b; font-size: 12px; line-height: 1.6; letter-spacing: 0; }
 .orders-panel { margin-top: 24px; border-radius: 23px; }
@@ -243,4 +262,20 @@ onMounted(loadOrders)
   :deep(.order-actions) { max-width: 100%; }
   .pagination-row { padding: 14px 16px; }
 }
+</style>
+
+<style scoped>
+:global(.m04-operation-confirm.el-message-box) { width: min(420px, calc(100vw - 32px)); padding: 24px; border: 1px solid #e3e8f1; border-radius: 20px; box-shadow: 0 16px 48px #253b6426; }
+:global(.m04-operation-confirm .el-message-box__header) { padding: 0 28px 14px 0; }
+:global(.m04-operation-confirm .el-message-box__title) { font-size: 18px; font-weight: 600; color: #1e293b; }
+:global(.m04-operation-confirm .el-message-box__headerbtn) { top: 0; right: 0; }
+:global(.m04-operation-confirm .el-message-box__content) { padding: 0; color: #475569; font-size: 14px; line-height: 1.7; }
+:global(.m04-operation-confirm .el-message-box__btns) { display: flex; justify-content: flex-end; gap: 10px; padding: 22px 0 0; }
+:global(.m04-operation-confirm .el-button) { min-height: 38px; margin: 0; padding: 0 16px; border-radius: 10px; font-size: 13px; }
+:global(.m04-operation-confirm .el-button:not(.m04-danger-confirm):not(.m04-theme-confirm)) { color: #475569; background: #fff; border-color: #dce2ec; }
+:global(.m04-operation-confirm .el-button:not(.m04-danger-confirm):not(.m04-theme-confirm):hover) { color: #4338ca; background: #f1f5ff; border-color: #bec9ef; }
+:global(.m04-operation-confirm .m04-theme-confirm) { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+:global(.m04-operation-confirm .m04-theme-confirm:hover) { background: #4338ca; border-color: #4338ca; }
+:global(.m04-operation-confirm .m04-danger-confirm) { background: #b42336; border-color: #b42336; color: #fff; }
+:global(.m04-operation-confirm .m04-danger-confirm:hover) { background: #951c2e; border-color: #951c2e; }
 </style>

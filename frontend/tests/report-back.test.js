@@ -21,6 +21,9 @@ test('history back is only allowed when the previous entry is a real page', () =
   assert.equal(canGoBack('/reports/new?returnTo=%2Fprofiles%2F43'), false)
   assert.equal(canGoBack(''), false)
   assert.equal(canGoBack(null), false)
+  assert.equal(canGoBack('//example.com'), false)
+  assert.equal(canGoBack('/\\example.com'), false)
+  assert.equal(canGoBack('/reports#new'), false)
 })
 
 test('profile report link carries the source profile path back to the report page', () => {
