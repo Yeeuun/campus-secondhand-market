@@ -12,6 +12,7 @@ import AppIcon from '../components/AppIcon.vue'
 import { mergeMessages, canSendThread, textLength, readOnlyText, startPolling, canOpenOrder, peerProfileRoute, showRiskBanner, nearBottom, showSystemTime, shouldSendOnEnter } from '../utils/messages.js'
 import MessageBubble from '../components/MessageBubble.vue'
 import CreateOrderDialog from '../components/orders/CreateOrderDialog.vue'
+import ConversationOrderPanel from '../components/orders/ConversationOrderPanel.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { assessMessage, sexualRisk, softRiskTerms } from '../utils/moderation.js'
 import { listNotifications, readNotification, readAllNotifications } from '../api/notifications.js'
@@ -19,6 +20,7 @@ import { notificationItemRoute, mergeNotificationPages } from '../utils/notifica
 import AiCustomerDialog from '../components/m14/AiCustomerDialog.vue'
 import AiSummaryPanel from '../components/m14/AiSummaryPanel.vue'
 import { useAiAvailability } from '../composables/useAiAvailability.js'
+import { createComposerFocusGuard } from '../utils/composerFocus.js'
 
 const route = useRoute(), router = useRouter()
 const previewMode = import.meta.env.VITE_ISOLATED_PREVIEW === 'true'
@@ -34,6 +36,8 @@ const error = ref(''), loading = ref(true), sending = ref(false), switching = re
 const sendError = ref('')
 const before = ref(null), listBefore = ref(null), totalUnread = ref(0)
 const dismissedRisk = ref(false), orderOpen = ref(false)
+const orderPanel = ref(null)
+function onOrderCreated() { refresh(); orderPanel.value?.reload() }
 const threadsExpanded = ref(false)
 const thumbnailFailed = ref(false)
 watch(() => current.value?.itemThumbnailUrl, () => { thumbnailFailed.value = false })
@@ -111,6 +115,7 @@ function scrollToBottom() {
 function onHistoryScroll() { if (nearBottom(historyContainer.value)) hasNewMessages.value = false }
 let alive = true, generation = 0, stopPolling = () => {}, refreshing = false
 const composing = ref(false)
+const composerInput = ref(null), composerSubmit = ref(null)
 const canSend = computed(() => canSendThread(current.value, draft.value, sending.value, switching.value))
 function onComposerKeydown(event) {
   if (!shouldSendOnEnter(event, composing.value)) return
@@ -194,9 +199,13 @@ async function older() {
   } catch (failure) { if (alive) error.value = failure.message }
   finally { if (alive && selected === generation) switching.value = false }
 }
-async function send() {
+async function send(event) {
   if (!canSend.value) return
   const id = current.value.id, selected = generation, text = draft.value
+  const focusGuard = createComposerFocusGuard({
+    input: composerInput.value, submit: composerSubmit.value, submitter: event?.submitter,
+    document, window
+  })
   sending.value = true; sendError.value = ''
   try {
     const message = await api.sendMessage(id, text)
@@ -214,7 +223,13 @@ async function send() {
         if (data && alive && selected === generation) current.value = data.conversation
       }
     }
-  } finally { if (alive) sending.value = false }
+  } finally {
+    if (alive) sending.value = false
+    await nextTick()
+    focusGuard.restore(alive && selected === generation && current.value?.id === id &&
+      !current.value.readOnly && !switching.value && messageTab.value === 'trades')
+    focusGuard.dispose()
+  }
 }
 async function toggleBlock() {
   const peerId = current.value?.peer?.id, selected = generation
@@ -284,7 +299,7 @@ onUnmounted(() => {
         <header>
 <div class="chat-identity"><div v-if="current.peer" class="peer-details"><RouterLink class="peer" :to="peerProfileRoute(current)"><UserAvatar :url="current.peer.avatarUrl" :nickname="current.peer.nickname" :size="36" /><h2>{{ current.peer.nickname }}</h2></RouterLink><CreditBadge compact :client="creditClient" :user-id="Number(current.peer.id)" /></div><h2 v-else>账号不可用</h2><button v-if="current.peer" class="m13-action" :disabled="blockBusy" @click="toggleBlock"><AppIcon name="shield" :size="16" />{{ activelyBlocked ? '解除' : '拉黑' }}</button></div>
           <div class="product"><button v-if="current.itemId > 0" type="button" class="product-link" @click="router.push(`/items/${current.itemId}`)"><img v-if="!thumbnailFailed && current.itemThumbnailUrl && current.itemThumbnailUrl.startsWith('/uploads/')" :src="current.itemThumbnailUrl" alt="商品缩略图" @error="thumbnailFailed = true" /><span><strong>{{ current.itemTitle }}</strong><span class="product-meta">商品 #{{ current.itemId }} · {{ current.itemPrice == null ? '价格待商品服务提供' : `¥${current.itemPrice}` }} · {{ ({on_sale:'在售',sold:'已售',off_shelf:'已下架'})[current.itemStatus] || '状态不可用' }}</span></span></button></div>
-          <CreateOrderDialog v-if="current.itemId > 0" v-model="orderOpen" :item-id="current.itemId" @created="refresh" @conflict="refresh" />
+          <CreateOrderDialog v-if="current.itemId > 0" v-model="orderOpen" :item-id="current.itemId" @created="onOrderCreated" @conflict="onOrderCreated" />
           <div class="ai-actions">
             <button v-if="aiVisible" class="chat-action" @click="aiOpen = true">AI 智能客服</button>
             <AiSummaryPanel :key="current.id" :conversation-id="current.id" :item-id="current.itemId"
@@ -297,10 +312,26 @@ onUnmounted(() => {
             :usable="aiUsable" :limited="aiKind === 'user-limited'" :retry-after-seconds="aiRemaining"
             @consult="focusConsultation" @degraded="aiDegraded" />
         </header>
+        <ConversationOrderPanel v-if="current.itemId > 0 && current.peer" :key="current.id"
+          ref="orderPanel" :thread="current" :user-id="session.user?.userId" @changed="refresh" />
         <p v-if="current.readOnly" class="readonly" role="status">{{ readOnlyText(current.readOnlyReason) }}</p>
         <div ref="historyContainer" class="history" aria-label="聊天记录" @scroll="onHistoryScroll"><button v-if="before" class="m01-button" :disabled="switching" @click="older">查看更早消息</button><p v-if="!messages.length" class="empty">还没有消息，开始站内沟通吧。</p><MessageBubble v-for="(message, index) in messages" :key="message.id" :message="message" :mine="message.senderId === session.user?.userId" :show-time="showSystemTime(messages, index)" /></div>
         <button v-if="hasNewMessages" class="new-messages" type="button" @click="scrollToBottom">有新消息，查看最新</button>
-        <form class="composer" @submit.prevent="send"><label for="message-content">发送消息</label><div v-if="showRiskBanner(risk, dismissedRisk)" class="risk" role="status"><span>{{ riskHint }}</span><button type="button" @click="dismissedRisk = true" aria-label="关闭安全提示">×</button></div><p v-if="sendError" class="send-error" role="alert">{{ sendError }}</p><textarea id="message-content" v-model="draft" :disabled="current.readOnly || sending" rows="2" @compositionstart="composing = true" @compositionend="composing = false" @keydown="onComposerKeydown" placeholder="在站内约定价格、时间和地点，请勿发送外部联系方式。"></textarea><div><small :class="{ over: textLength(draft) > 500 }">{{ textLength(draft) }}/500 字</small><button class="m01-button primary" :disabled="!canSend">{{ sending ? '发送中…' : '发送消息' }}</button></div></form>
+        <form class="composer" @submit.prevent="send">
+          <label for="message-content" class="sr-only">发送消息</label>
+          <div v-if="showRiskBanner(risk, dismissedRisk)" class="risk" role="status"><span>{{ riskHint }}</span><button type="button" @click="dismissedRisk = true" aria-label="关闭安全提示">×</button></div>
+          <p v-if="sendError" class="send-error" role="alert">{{ sendError }}</p>
+          <div class="composer-row">
+            <textarea ref="composerInput" id="message-content" v-model="draft" :disabled="current.readOnly" :readonly="sending" rows="2"
+              :aria-invalid="textLength(draft) > 500" :aria-describedby="textLength(draft) >= 450 ? 'message-length-hint' : undefined"
+              @compositionstart="composing = true" @compositionend="composing = false" @keydown="onComposerKeydown"
+              :placeholder="current.readOnly ? '当前会话为只读，无法发送消息。' : '在站内约定价格、时间和地点，请勿发送外部联系方式。'"></textarea>
+            <button ref="composerSubmit" type="submit" class="m01-button primary" :disabled="!canSend">{{ sending ? '发送中…' : '发送' }}</button>
+          </div>
+          <p v-if="textLength(draft) >= 450" id="message-length-hint" class="length-hint" :class="{ over: textLength(draft) > 500 }" role="status">
+            {{ textLength(draft) > 500 ? '消息已超过 500 字，请删减后发送。' : '已输入 ' + textLength(draft) + ' / 500 字' }}
+          </p>
+        </form>
       </div>
       <div v-else class="choose"><h2>{{ switching ? '正在加载聊天记录' : '选择一个会话' }}</h2><p>与买家或卖家在站内安心沟通。</p></div>
     </section>
@@ -378,4 +409,14 @@ h1 span { font-size: 12px; color: #4f46e5; } h2 { font-size: 16px; margin: 0 0 1
   .messenger:has(.chat) { flex:1 1 0; }
   .messenger .chat, .keyboard-open .chat { height:auto; }
 }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+.chat > header { border-bottom:0; }
+.history { background:#fbfcff; }
+.composer .composer-row { display:flex; align-items:flex-end; gap:0; margin-top:0; border:1px solid #cbd5e1; border-radius:14px; background:#fff; padding:6px; }
+.composer .composer-row:focus-within { border-color:#6366f1; box-shadow:0 0 0 2px #6366f126; }
+.composer .composer-row textarea { flex:1 1 0; min-width:0; width:0; box-sizing:border-box; border:0; outline:0; box-shadow:none; padding:6px; height:66px; min-height:48px; max-height:160px; resize:none; background:transparent; }
+.composer-row > button { flex:none; align-self:flex-end; min-height:36px; margin-left:6px; }
+.composer-row > button:disabled { opacity:.55; cursor:not-allowed; }
+.length-hint { margin:5px 0 0; color:#64748b; font-size:12px; }
+.length-hint.over { color:#be123c; }
 </style>
