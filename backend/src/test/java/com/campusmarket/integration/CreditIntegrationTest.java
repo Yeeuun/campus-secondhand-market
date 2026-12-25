@@ -22,6 +22,8 @@ class CreditIntegrationTest extends DContractTest {
     @Autowired CreditService credit;
     @Autowired ReviewService reviews;
     @Autowired CreditBackfillService backfill;
+    @Autowired com.campusmarket.m09credit.repository.JdbcCreditMaintenance maintenance;
+    @Autowired org.springframework.transaction.PlatformTransactionManager manager;
     @SpyBean CreditAccountPort accounts;
     @SpyBean CreditGovernancePort governance;
     private long nextOrder = 1000, nextReport = 10000;
@@ -189,10 +191,98 @@ class CreditIntegrationTest extends DContractTest {
     @Test void backfillCanResumeAndDoesNotRescoreHiddenOrExistingReviews() {
         var good=review("good"); review("bad");
         jdbc.update("DELETE FROM credit_score_log"); jdbc.update("UPDATE `user` SET credit_score=100");
-        long cursor=backfill.page(0); assertTrue(cursor>good.id()); assertEquals(97,score());
-        assertEquals(cursor,backfill.page(cursor)); assertEquals(cursor,backfill.page(0)); assertEquals(2,count());
-        credit.hideReview(4,good.id(),"刷分"); backfill.page(0);
+        backfill.start(); var progress=backfill.runPage(); long cursor=progress.lastReviewId();
+        assertTrue(cursor>good.id()); assertTrue(progress.completed()); assertEquals(97,score());
+        backfill.start(); assertEquals(cursor,backfill.runPage().lastReviewId()); assertEquals(2,count());
+        credit.hideReview(4,good.id(),"刷分"); backfill.start(); backfill.runPage();
         assertEquals(95,score()); assertEquals(3,count());
+    }
+    @Test void pauseCoversReportPenaltiesDefaultReviewsAndHiddenReviewRecalculation() {
+        var bad=review("bad"); long report=penalty("violation_penalty",10);
+        backfill.start();
+        assertEquals("CREDIT_BACKFILL_IN_PROGRESS",assertThrows(BusinessException.class,()->credit.applyReportPenalty(report)).code);
+        assertEquals("CREDIT_BACKFILL_IN_PROGRESS",assertThrows(BusinessException.class,()->credit.hideReview(4,bad.id(),"恶意评价")).code);
+        jdbc.update("UPDATE trade_order SET completed_at=? WHERE id=100",LocalDateTime.now().minusDays(8));
+        assertEquals("CREDIT_BACKFILL_IN_PROGRESS",assertThrows(BusinessException.class,()->reviews.fillOverdue(100)).code);
+        assertFalse(jdbc.queryForObject("SELECT is_hidden FROM review WHERE id=?",Boolean.class,bad.id()));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM review",Integer.class));
+        assertEquals(1,count()); assertEquals(95,score());
+        assertTrue(backfill.runPage().completed());
+    }
+    @Test void backfillCursorSurvivesARepeatedStartAndResumesAcrossPages() {
+        for(int i=0;i<101;i++) review("good");
+        jdbc.update("DELETE FROM credit_score_log"); jdbc.update("UPDATE `user` SET credit_score=100");
+        backfill.start(); var first=backfill.runPage();
+        assertFalse(first.completed()); assertEquals(100,count()); assertEquals(120,score());
+        assertEquals(first.lastReviewId(),backfill.start().lastReviewId());
+        var last=backfill.runPage();
+        assertTrue(last.completed()); assertTrue(last.lastReviewId()>first.lastReviewId());
+        assertEquals(101,count()); assertEquals(120,score()); assertFalse(maintenance.state().paused());
+    }
+    @Test void failedPageRollsBackItsCursorAndAllItsScoringButKeepsThePause() {
+        review("good"); review("bad");
+        jdbc.update("DELETE FROM credit_score_log"); jdbc.update("UPDATE `user` SET credit_score=100");
+        backfill.start();
+        doThrow(new IllegalStateException("backfill write failed")).when(accounts).saveScore(2,97);
+        assertThrows(IllegalStateException.class,()->backfill.runPage());
+        assertEquals(0,count()); assertEquals(100,score());
+        assertTrue(maintenance.state().paused()); assertEquals(0,maintenance.state().lastReviewId());
+        reset(accounts);
+        assertTrue(backfill.runPage().completed()); assertEquals(97,score()); assertEquals(2,count());
+    }
+    @Test void reconciliationChecksHistoricalBalancesAndEffectiveWeightsIndependentlyOfTheSum() {
+        review("good");
+        jdbc.update("UPDATE credit_score_log SET balance=101 WHERE user_id=2");
+        backfill.start(); var invalidBalance=backfill.runPage();
+        assertFalse(invalidBalance.completed()); assertEquals(1,invalidBalance.mismatchUsers());
+        assertEquals(102,invalidBalance.mismatches().get(0).ledgerBalance());
+        jdbc.update("UPDATE credit_score_log SET balance=102,requested_delta=1 WHERE user_id=2");
+        var invalidReplay=backfill.runPage();
+        assertFalse(invalidReplay.completed()); assertEquals(101,invalidReplay.mismatches().get(0).replayedBalance());
+        assertTrue(maintenance.state().paused());
+        jdbc.update("UPDATE credit_score_log SET requested_delta=2 WHERE user_id=2");
+        assertTrue(backfill.runPage().completed()); assertEquals(1,count());
+    }
+    @Test void reconciliationAcceptsVoidedReviewsAndRecalculationAfterUpperClamping() {
+        var first=review("good"); for(int i=0;i<11;i++) review("good"); review("bad");
+        credit.hideReview(4,first.id(),"恶意刷分");
+        backfill.start(); var result=backfill.runPage();
+        assertTrue(result.completed()); assertEquals(0,result.mismatchUsers());
+        assertEquals(115,score()); assertEquals(14,count());
+    }
+    @Test void pausingDrainsAnInFlightTransactionAndOtherInstancesObserveThePause() throws Exception {
+        var entered=new CountDownLatch(1); var release=new CountDownLatch(1); var starting=new CountDownLatch(1);
+        doAnswer(call->{entered.countDown(); assertTrue(release.await(10,TimeUnit.SECONDS)); return call.callRealMethod();})
+                .when(accounts).saveScore(eq(2L),anyInt());
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var scoring=pool.submit(()->review("good")); assertTrue(entered.await(10,TimeUnit.SECONDS));
+            var pausing=pool.submit(()->{starting.countDown();return backfill.start();});
+            assertTrue(starting.await(10,TimeUnit.SECONDS));
+            assertThrows(TimeoutException.class,()->pausing.get(200,TimeUnit.MILLISECONDS));
+            release.countDown(); scoring.get(10,TimeUnit.SECONDS); assertTrue(pausing.get(10,TimeUnit.SECONDS).paused());
+            var otherInstance=new com.campusmarket.m09credit.repository.JdbcCreditMaintenance(jdbc);
+            assertEquals("CREDIT_BACKFILL_IN_PROGRESS",assertThrows(BusinessException.class,()->
+                    new org.springframework.transaction.support.TransactionTemplate(manager).execute(status->{otherInstance.requireOnline();return null;})).code);
+            assertTrue(backfill.runPage().completed()); assertEquals(102,score()); assertEquals(1,count());
+        } finally { release.countDown(); pool.shutdownNow(); }
+    }
+    @Test void aPausedRequestIsRejectedWhileAPageIsRunningRatherThanWaitingForItToReopen() throws Exception {
+        backfill.start();
+        var checking=new CountDownLatch(1); var release=new CountDownLatch(1);
+        doAnswer(call->{checking.countDown(); assertTrue(release.await(10,TimeUnit.SECONDS)); return call.callRealMethod();})
+                .when(accounts).lockScore(1L);
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var page=pool.submit(()->backfill.runPage()); assertTrue(checking.await(10,TimeUnit.SECONDS));
+            var request=pool.submit(()->{
+                try { credit.reviewCreated(new Review(99000,99000,10,1,2,"good","",List.of(),false,LocalDateTime.now())); return "SCORED"; }
+                catch(BusinessException e) { return e.code; }
+            });
+            assertEquals("CREDIT_BACKFILL_IN_PROGRESS",request.get(1,TimeUnit.SECONDS));
+            release.countDown(); assertTrue(page.get(10,TimeUnit.SECONDS).completed());
+            assertEquals(0,count()); assertEquals(100,score());
+        } finally { release.countDown(); pool.shutdownNow(); }
     }
     private <T> void concurrent(int count,Callable<T> action) throws Exception {
         var pool=Executors.newFixedThreadPool(count); var start=new CountDownLatch(1);

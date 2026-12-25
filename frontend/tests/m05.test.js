@@ -1,3 +1,4 @@
+import { shouldSendOnEnter } from '../src/utils/messages.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mergeMessages, validMessage, textLength, readOnlyText, startPolling, showSystemTime, showRiskBanner } from '../src/utils/messages.js'
@@ -44,4 +45,14 @@ test('polling is non-overlapping, skips hidden tabs and stops on leave', async (
   const count = calls
   await new Promise(resolve => setTimeout(resolve, 30))
   assert.ok(count >= 1); assert.equal(calls, count); assert.equal(max, 1)
+})
+
+test('Enter sends only outside IME composition and without modifiers', () => {
+  assert.equal(shouldSendOnEnter({ key: 'Enter' }), true)
+  for (const flag of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey', 'isComposing']) {
+    assert.equal(shouldSendOnEnter({ key: 'Enter', [flag]: true }), false)
+  }
+  assert.equal(shouldSendOnEnter({ key: 'Enter', keyCode: 229 }), false)
+  assert.equal(shouldSendOnEnter({ key: 'Enter' }, true), false)
+  assert.equal(shouldSendOnEnter({ key: 'a' }), false)
 })

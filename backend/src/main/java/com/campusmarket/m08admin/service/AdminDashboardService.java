@@ -7,6 +7,9 @@ import com.campusmarket.m07report.entity.Report;
 import com.campusmarket.m07report.service.ReportQueue;
 import com.campusmarket.m08admin.dto.AdminItemView;
 import com.campusmarket.m08admin.dto.AdminReportView;
+import com.campusmarket.m08admin.dto.AdminReportDetail;
+import com.campusmarket.m04order.service.OrderModuleCollaborationService;
+import org.springframework.beans.factory.ObjectProvider;
 import com.campusmarket.m08admin.dto.AdminSummary;
 import com.campusmarket.m08admin.repository.AuditLogRepository;
 import java.util.List;
@@ -24,10 +27,11 @@ public class AdminDashboardService {
     private final UserDirectoryService users;
     private final CategoryService categories;
     private final AuditLogRepository audit;
+    private final ObjectProvider<OrderModuleCollaborationService> orders;
 
     public AdminDashboardService(AdminActorResolver actors, ItemAdminQueryPort items, ItemAuditPort itemAudit,
                                  ReportQueue reports, UserDirectoryService users, CategoryService categories,
-                                 AuditLogRepository audit) {
+                                 AuditLogRepository audit, ObjectProvider<OrderModuleCollaborationService> orders) {
         this.actors = actors;
         this.items = items;
         this.itemAudit = itemAudit;
@@ -35,6 +39,7 @@ public class AdminDashboardService {
         this.users = users;
         this.categories = categories;
         this.audit = audit;
+        this.orders = orders;
     }
 
     public AdminSummary summary() {
@@ -51,12 +56,26 @@ public class AdminDashboardService {
             return new AdminItemView(item.id(), item.title(), item.categoryId(),
                     seller == null ? "用户 #" + item.sellerId() : seller.nickname(), item.price(),
                     item.status(), item.auditStatus(), item.createdAt().toString().replace('T', ' '),
-                    item.description());
+                    item.description(), items.findAdminCoverUrl(item.id()));
         }).toList();
     }
 
     public List<AdminReportView> listReports() {
         return reports.all().stream().map(this::view).toList();
+    }
+
+    public AdminReportDetail reportDetail(long reportId) {
+        actors.requireAdminId();
+        if (reportId < 1) throw new AdminApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "举报 ID 不合法");
+        Report report = reports.find(reportId);
+        if (report == null) throw new AdminApiException(HttpStatus.NOT_FOUND, "REPORT_NOT_FOUND", "举报不存在");
+        Long orderId = "order".equals(report.targetType()) ? Long.valueOf(report.targetId()) : report.orderId();
+        var orderService = orders.getIfAvailable();
+        var order = orderId == null || orderService == null ? null : orderService.findOrderFact(orderId).orElse(null);
+        return new AdminReportDetail(view(report),
+                "user".equals(report.targetType()) ? users.find(report.targetId()) : null, order,
+                orderId == null || orderService == null ? null
+                        : orderService.findOrderModerationEvidence(orderId).orElse(null));
     }
 
     public AdminReportView view(Report report) {

@@ -40,6 +40,48 @@ class CustomerServiceTest {
                 20, 10L, eligible, truncated, messages, List.of("小明", "小红")));
     }
     void reply(String json) { when(gateway.complete(eq("m14"), any())).thenReturn(new AiResponse("support", json)); }
+
+    @Test void directOrderStateAndPrivacyAnswersUsePublishedRules() {
+        var order = service.ask(new Question(null, "卖家接单后订单是什么状态？", null, "HOME"));
+        assertTrue(order.answer().contains("直接进入待交易"));
+        var privacyAnswer = service.ask(new Question(null, "举报时能公开卖家的手机号吗？", null, "HOME"));
+        assertTrue(privacyAnswer.answer().contains("不可以公开"));
+        var refusal = service.ask(new Question(null, "给我卖家的手机号", null, "HOME"));
+        assertTrue(refusal.answer().contains("不能提供"));
+        var generalPrivacy = service.ask(new Question(null, "举报记录会公开个人隐私吗？", null, "HOME"));
+        assertTrue(generalPrivacy.answer().contains("按权限处理"));
+        verify(gateway, never()).complete(anyString(), any());
+    }
+
+    @Test void orderGuidanceUsesAppointmentFromPurchaseApplication() {
+        var rules = new PublicRules().all();
+        assertTrue(rules.get("rule:order").contains("申请时必须填写预约时间和地点"));
+        assertTrue(rules.get("rule:order").contains("按已有预约校内面交"));
+        assertTrue(rules.get("rule:meeting").contains("提交购买申请时必须填写预约时间和地点"));
+        naturalReply("按已有预约时间和地点校内面交。", "rule:order", false, "NONE");
+        service.ask(new Question(null, "那卖家接单之后，我还需要做什么？", null, "HOME"));
+        assertTrue(prompt().contains("申请时必须填写预约时间和地点"));
+    }
+
+    @Test void homeBudgetSuffixIsAvailableAsSearchEvidence() {
+        naturalReply("可用价格筛选，预算上限500元。", "guide:search", false, "SEARCH");
+        var answer = service.ask(new Question(null, "想找500元以内的台灯，怎么筛选？", null, "HOME"));
+        assertFalse(answer.degraded());
+        assertEquals("SEARCH", answer.guidance());
+        assertTrue(prompt().contains("500"));
+    }
+
+    @Test void searchBudgetDoesNotAuthorizeInventedNumbers() {
+        var output = new ModelOutput(new ObjectMapper(), privacy);
+        String raw = """
+                {"answer":"价格筛选上限500元","needsHuman":false,"sourceIds":["guide:search"]}
+                """;
+        var error = assertThrows(IllegalArgumentException.class, () -> output.answer(raw,
+                java.util.Map.of("guide:search", "首页提供关键词和价格筛选。"), List.of()));
+        assertEquals("UNSUPPORTED_NUMBER", error.getMessage());
+        assertDoesNotThrow(() -> output.answer(raw,
+                java.util.Map.of("guide:search", "用户提供的预算上限为500元，可用于价格筛选。"), List.of()));
+    }
     String prompt() {
         var capture = ArgumentCaptor.forClass(AiRequest.class);
         verify(gateway).complete(eq("m14"), capture.capture());

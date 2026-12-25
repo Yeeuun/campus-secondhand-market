@@ -298,6 +298,11 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         return itemRepository.findAllForAdminAudit();
     }
 
+    @Override
+    public String findAdminCoverUrl(long itemId) {
+        return itemImageRepository.findCoverUrl(itemId);
+    }
+
     /** 审核通过只改变审核状态，不把卖家自行下架的商品重新上架。 */
     @Transactional
     @Override
@@ -873,7 +878,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             if (views != null) {
                 for (ReviewQueryPort.ReviewView view : views) {
                     reviews.add(new ItemDetailVO.ItemReviewVO(view.reviewerNickname(), view.level(),
-                            view.content(), view.createdAt(), view.autoDefault()));
+                            view.content(), view.createdAt(), view.autoDefault(), view.images()));
                 }
             }
             detail.setReviews(reviews);

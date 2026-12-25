@@ -1,0 +1,27 @@
+{
+  "scope": "专用测试库内随机探针表，替换迁移中的表名和约束名，结束后删除探针表",
+  "results": [
+    {
+      "case": "V015",
+      "originalConstraint": true,
+      "runs": 2,
+      "rowsPreserved": true,
+      "oldReasonRejected": true,
+      "status": "通过"
+    },
+    {
+      "case": "V015",
+      "originalConstraint": false,
+      "runs": 2,
+      "rowsPreserved": true,
+      "oldReasonRejected": true,
+      "status": "通过"
+    },
+    {
+      "case": "V016",
+      "runs": 2,
+      "pausedAndCursorPreserved": true,
+      "status": "通过"
+    }
+  ]
+}

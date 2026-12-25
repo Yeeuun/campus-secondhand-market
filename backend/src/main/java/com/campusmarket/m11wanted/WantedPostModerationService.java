@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import com.campusmarket.integration.abcd.support.Page;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -69,6 +70,23 @@ public class WantedPostModerationService {
                 : jdbc.queryForObject("SELECT COUNT(*) FROM wanted_post WHERE status = ?",
                         Long.class, normalized);
         return total == null ? 0L : total;
+    }
+
+    /**
+     * M08 管理端内容巡查入口：按状态 + 关键词（标题/描述）模糊检索，固定 offset 分页。
+     * status 传 "all" 表示全部；与 {@link #list} 并存，供管理端不同页面使用。
+     */
+    public Page<Post> listForModeration(String status, String keyword, int size, int offset) {
+        String where = " WHERE (? = 'all' OR status = ?) AND (title LIKE ? OR description LIKE ?)";
+        String pattern = "%" + keyword + "%";
+        var mapper = (org.springframework.jdbc.core.RowMapper<Post>) (rs, row) -> new Post(rs.getLong("id"),
+                rs.getString("title"), rs.getString("description"), rs.getString("status"));
+        var rows = jdbc.query("SELECT id,title,description,status FROM wanted_post" + where
+                        + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
+                mapper, status, status, pattern, pattern, size, offset);
+        long total = jdbc.queryForObject("SELECT COUNT(*) FROM wanted_post" + where, Long.class,
+                status, status, pattern, pattern);
+        return new Page<>(rows, total);
     }
 
     /** The caller joins this update to its audit transaction. */

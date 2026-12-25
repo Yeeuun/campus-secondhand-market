@@ -41,4 +41,12 @@ public class JdbcCreditRepository {
         return new Page<>(jdbc.query("SELECT * FROM credit_score_log WHERE user_id=? ORDER BY id DESC LIMIT ? OFFSET ?", mapper, user, size, offset),
             jdbc.queryForObject("SELECT COUNT(*) FROM credit_score_log WHERE user_id=?", Long.class, user));
     }
+    public record ReplayEvent(int delta,int balance,int weight,String source,boolean voided) {}
+    public List<ReplayEvent> reconciliationEvents(long user) {
+        return jdbc.query("SELECT delta,balance,requested_delta,source_type,is_void FROM credit_score_log WHERE user_id=? ORDER BY id",
+                (r,n)->new ReplayEvent(r.getInt(1),r.getInt(2),r.getInt(3),r.getString(4),r.getBoolean(5)),user);
+    }
+    public boolean hasDuplicateSources(long user) {
+        return !jdbc.queryForList("SELECT source_type,ref_id FROM credit_score_log WHERE user_id=? GROUP BY source_type,ref_id HAVING COUNT(*)>1",user).isEmpty();
+    }
 }

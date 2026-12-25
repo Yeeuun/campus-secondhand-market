@@ -8,4 +8,5 @@ public interface CreditAccountPort {
     int score(long userId);
     int lockScore(long userId);
     void saveScore(long userId, int score);
+    java.util.List<Long> userIds(long afterId, int limit);
 }

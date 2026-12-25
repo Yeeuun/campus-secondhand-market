@@ -6,6 +6,7 @@ import './styles.css'
 import './styles/m13-actions.css'
 import './styles/theme.css'
 import './styles/base.css'
+import './styles/page-layout.css'
 import { router } from './router/index.js'
 import { onSessionInvalid } from './api/m01/http.js'
 

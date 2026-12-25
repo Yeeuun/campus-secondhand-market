@@ -74,6 +74,15 @@ async function mount(query = {}) {
   await flush()
   return { root, app }
 }
+
+test('orders list has a heading and role tabs without a page back button', async () => {
+  const { root, app } = await mount()
+  try {
+    assert.match(textOf(root), /我的订单/)
+    assert.ok(find(root, node => node.type === 'button' && node.props.id === 'buyer-tab'))
+    assert.equal(find(root, node => node.type === 'button' && node.props.class === 'orders-back'), undefined)
+  } finally { app.unmount() }
+})
 async function enterAndSubmit(root) {
   const input = find(root, node => node.type === 'input' && node.props.id === 'appoint-time')
   const textarea = find(root, node => node.type === 'textarea' && node.props.id === 'appoint-place')

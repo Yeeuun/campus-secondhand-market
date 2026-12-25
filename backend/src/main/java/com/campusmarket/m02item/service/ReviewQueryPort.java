@@ -16,6 +16,8 @@ public interface ReviewQueryPort {
             String level,
             String content,
             LocalDateTime createdAt,
-            Boolean autoDefault) {
+            Boolean autoDefault,
+            List<String> images) {
+        public ReviewView { images = images == null ? List.of() : List.copyOf(images); }
     }
 }

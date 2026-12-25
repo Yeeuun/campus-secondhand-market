@@ -13,6 +13,7 @@ import java.util.List;
 
 @Repository
 public class JdbcReviewRepository {
+    public record ModerationReview(long id, long orderId, String level, String content, boolean hidden) {}
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     public JdbcReviewRepository(JdbcTemplate jdbc,ObjectMapper json) { this.jdbc=jdbc;this.json=json; }
@@ -31,8 +32,24 @@ public class JdbcReviewRepository {
     public Review findById(long id) {
         return jdbc.query("SELECT * FROM review WHERE id=?",mapper(),id).stream().findFirst().orElse(null);
     }
+    public boolean isHidden(long id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT is_hidden FROM review WHERE id=?", Boolean.class, id));
+    }
     public List<Review> history(long after,int limit) {
         return jdbc.query("SELECT * FROM review WHERE id>? AND is_hidden=FALSE ORDER BY id LIMIT ?",mapper(),after,limit);
+    }
+    public Page<ModerationReview> listForModeration(String status, String keyword, int size, int offset) {
+        String where = " WHERE (? = 'all' OR is_hidden = ?) AND content LIKE ?";
+        boolean hidden = "hidden".equals(status);
+        String pattern = "%" + keyword + "%";
+        var rows = jdbc.query("SELECT id,order_id,level,content,is_hidden FROM review" + where
+                        + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
+                (rs, n) -> new ModerationReview(rs.getLong("id"), rs.getLong("order_id"),
+                        rs.getString("level"), rs.getString("content"), rs.getBoolean("is_hidden")),
+                status, hidden, pattern, size, offset);
+        long total = jdbc.queryForObject("SELECT COUNT(*) FROM review" + where, Long.class,
+                status, hidden, pattern);
+        return new Page<>(rows, total);
     }
     public boolean hide(long id,LocalDateTime now) {
         return jdbc.update("UPDATE review SET is_hidden=TRUE,updated_at=? WHERE id=? AND is_hidden=FALSE",now,id)==1;

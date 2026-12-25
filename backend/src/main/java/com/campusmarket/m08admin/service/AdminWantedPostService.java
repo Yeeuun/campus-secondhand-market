@@ -3,6 +3,7 @@ package com.campusmarket.m08admin.service;
 import com.campusmarket.m08admin.repository.AuditLogRepository;
 import com.campusmarket.m11wanted.WantedPostModerationService;
 import com.campusmarket.m11wanted.WantedPostModerationService.Post;
+import com.campusmarket.integration.abcd.support.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -23,6 +24,11 @@ public class AdminWantedPostService {
     public Post find(long id) {
         actors.requireAdminId();
         return requirePost(id);
+    }
+
+    public Page<Post> list(String status, String keyword, int size, int offset) {
+        actors.requireAdminId();
+        return posts.listForModeration(status, keyword, size, offset);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

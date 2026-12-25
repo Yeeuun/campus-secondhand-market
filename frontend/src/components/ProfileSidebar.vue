@@ -54,5 +54,5 @@ async function logout() {
 .sidebar-bottom { padding: 0 12px 16px; }
 .logout-button { border: 0; background: white; width: 100%; text-align: left; }
 .logout-button:disabled { opacity: .6; }
-@media (max-width: 760px) { .identity { padding: 22px; } .identity h2 { display: inline; margin-left: 13px; vertical-align: middle; } .identity p { margin-top: 12px; margin-bottom: 14px; } .menu { flex-direction: row; flex-wrap: wrap; padding: 12px; } .menu a { flex: 1 1 90px; justify-content: center; padding: 12px 8px; } .menu-arrow { display: none; } .logout-button { justify-content: center; } }
+@media (max-width: 760px) { .identity { padding: 22px; } .identity h2 { display: inline; margin-left: 13px; vertical-align: middle; } .identity p { margin-top: 12px; margin-bottom: 14px; } .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 12px; } .menu a { justify-content: flex-start; padding: 10px 8px; gap: 6px; } .menu a span { white-space: nowrap; } .menu-arrow { display: none; } .logout-button { justify-content: center; } }
 </style>

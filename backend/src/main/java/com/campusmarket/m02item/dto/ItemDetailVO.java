@@ -45,7 +45,9 @@ public class ItemDetailVO {
             String level,
             String content,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
-            Boolean autoDefault) {
+            Boolean autoDefault,
+            List<String> images) {
+        public ItemReviewVO { images = images == null ? List.of() : List.copyOf(images); }
     }
 
     public Long getId() {

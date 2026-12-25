@@ -159,3 +159,7 @@ CREATE TABLE IF NOT EXISTS credit_score_log (
  is_void BOOLEAN NOT NULL DEFAULT FALSE, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
  CONSTRAINT uq_credit_source UNIQUE(source_type,ref_id)
 );
+CREATE TABLE IF NOT EXISTS credit_maintenance(id INT PRIMARY KEY,paused BOOLEAN NOT NULL,last_review_id BIGINT NOT NULL);
+INSERT INTO credit_maintenance SELECT 1,FALSE,0 WHERE NOT EXISTS(SELECT 1 FROM credit_maintenance WHERE id=1);
+CREATE TABLE IF NOT EXISTS credit_backfill_lock(id INT PRIMARY KEY);
+INSERT INTO credit_backfill_lock SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM credit_backfill_lock WHERE id=1);

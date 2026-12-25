@@ -33,7 +33,7 @@ CreditBadge 和 CreditPanel 的输入保持 `client,userId,refreshKey`；refresh
 
 信誉摘要字段为 `userId,score,label,lowCredit,warning`；本人流水为 `items,total`，items 包含 `id,userId,delta,balance,requestedDelta,reasonType,refId,voided,createdAt`。普通信誉摘要和个人明细遵循当前 M01 登录权限。
 
-公开主页 PublicReview 增加 `images`，始终为数组（无返图时 `[]`），最多 3 个本地 `/uploads/` JPEG/PNG 路径；字段白名单不放行任意数组或外部 URL。公开主页已展示返图。隐藏评价由统一 Repository 条件过滤，商品评价、主页评价以及列表计数都排除隐藏记录；不会抹去原始评价与信用流水。
+公开主页 PublicReview 和商品详情 ItemReviewVO 均提供 `images` 数组（无返图时 `[]`）。商品详情通过 ReviewQueryPort、DAdapters、ItemService 完整传递返图，前端与公开主页复用本地路径校验，仅展示最多 3 张 `/uploads/` JPEG/PNG，支持点击查看原图及键盘焦点。隐藏评价由统一 Repository 条件过滤，商品评价、主页评价以及列表计数都排除隐藏记录；不会抹去原始评价与信用流水。
 
 举报入口兼容 `/reports/new?itemId=123` 和 `?targetType=item&targetId=123`，明确 targetId 优先；拒绝负数、小数、重复数组参数和非法类型，页面与返回目标仍使用原有安全路由规则。
 
@@ -45,19 +45,25 @@ ReportDecisionService 在举报更新为 processed 后、写裁决审计前，�
 
 ## 迁移与历史回填
 
-基础迁移是 `database/migrations/drafts/V010__m09_credit.sql`，扩展 user.credit_score、review.is_hidden/updated_at 并创建 credit_score_log。升级 V2.7 时，在此基础上执行 `database/migrations/V015__m09_credit_rules_v27.sql`，迁移历史原因码及 CHECK 约束，保留所有历史分值、delta 和 balance。不修改历史迁移，也不自动运行业务库 SQL。已有库若缺少命名的 CHECK 约束，按 migrations/README.md 核对后执行。旧举报不自动补扣或重罚。
+基础迁移是 `database/migrations/drafts/V010__m09_credit.sql`，扩展 user.credit_score、review.is_hidden/updated_at 并创建 credit_score_log。V015 迁移历史原因码及 CHECK 约束，现已兼容旧约束缺失和重复执行；保留所有历史分值、delta 和 balance。已执行 V015 的库不必重跑。此次新增 V016，部署新版应用前必须执行；脚本不自动运行业务库 SQL。旧举报不自动补扣或重罚。
 
-上线前核对物理结构并备份，暂停评价、自动好评、处罚和隐藏操作，按团队流程执行 V010 并绑定 M08 适配。旧评价使用 CreditBackfillService.page(afterId) 从 0 开始、按返回游标循环，返回值不再增加即结束；每页 100 条，每条独立事务，可重试且不重复计分。回填期间持续暂停计分写入，完成后核对余额与流水再恢复。历史举报处罚须由 M08 确认权威裁决后补记。
+上线前核对物理结构并备份，按团队流程执行迁移并绑定 M08 适配。管理员使用真实 Session 和 CSRF 调用：
+
+1. `POST /api/v1/admin/credit-backfill/start`：等待在途计分事务提交，持久化 paused=true。重复调用保留当前游标。普通计分事务在 MySQL 使用共享行锁，因此正常运行期间不同账号仍可并发。
+2. `POST /api/v1/admin/credit-backfill/page`：按数据库游标回填最多 100 条未隐藏历史评价，每页计分和游标同事务提交。重复来源不再计分；失败时整页回滚，暂停状态保留。页锁与在线门闩分离，回填页运行期间新计分请求立即返回 503 `CREDIT_BACKFILL_IN_PROGRESS`，不会等回填结束后悄悄计分。
+3. 最后一页自动核对全体用户（包括没有流水的用户）：余额 0～120、`100 + SUM(delta)`、每条流水的连续 balance、来源唯一性、剔除隐藏评价后按 requested_delta 顺序逐次截断重放。全部一致时返回 completed=true 并自动恢复 online；否则返回 mismatchUsers 及最多 100 条差异明细并保持暂停。
+
+`GET /api/v1/admin/credit-backfill` 查询 paused、lastReviewId。上述接口均要求管理员；写接口还须通过 CSRF。非末页 completed=false、checkedUsers=0 表示继续调用下一页；核对失败 completed=false 且 mismatchUsers>0，须核查并修复权威数据后再次调用 page，禁止直接改门闩绕过核对。进程退出或实例切换不会自动恢复计分；数据库保存游标。最后一页已成功但响应丢失时，重试返回 `CREDIT_BACKFILL_NOT_STARTED`，可通过 GET 确认 paused=false。历史举报处罚须由 M08 确认权威裁决后补记，不从自由文本推断。
 
 未执行用户 campus_market 业务库迁移。回退应用时保留增量字段和流水以保全审计，不自动删除信用数据。
 
-V010 的当前技术实现和回填顺序已有测试支持，文件仍保留在团队 drafts 目录，不代表已经获得全组编号冻结。执行前核对字段是否已经存在，禁止重放迁移。回填结束检查每个用户的有效来源唯一性、余额范围及按 requested_delta 顺序逐次截断重放的结果；只比较 SUM(delta) 不足以验证隐藏重算。保留每批游标及失败记录，从上次成功游标继续，禁止清空旧流水后重新计算。
+V010 仍保留在团队 drafts 目录，不代表已冻结全组编号，禁止重放该基础建表迁移。V016 的游标和暂停状态保存在数据库，不依赖进程内变量；保留历史流水，不能清空后重算。自动核对只报告差异，不擅自修正分值。
 
 59／60／100 分合成数据和具体准备步骤见 `database/local-test/m09/README.md`；脚本仅允许隔离库，包含匹配的订单、评价与计分流水，不只是修改一个显示分数。
 
 ## 测试
 
-M09 的 24 项隔离服务/HTTP 用例使用测试目录中的 M09TestConfiguration 和 m09-schema.sql，测试夹具不会进入生产构件；CreditMySqlTest 以 M09_MYSQL_TEST_SERVER 显式启用，限制本机地址，在随机 m09_credit_test_<UUID> 库执行真实 V008/V010，结束只删除随机测试库。默认测试跳过 MySQL 专项不等于通过。
+M09 的隔离服务/HTTP 用例使用测试目录中的 M09TestConfiguration 和 m09-schema.sql，测试夹具不会进入生产构件。MySQL 专项以 M09_MYSQL_TEST_SERVER 显式启用，限制本机地址，在随机 m09_credit_test_<UUID> 库执行真实 V008、V010、V015、V016，结束只删除随机测试库。默认跳过 MySQL 专项不等于通过。精确时间边界：手动评价要求 now < 完成时间+7天，默认好评允许 now >= 截止时间；重复举报仅复用 created_at > now-24小时 的主单。默认好评仍须启用定时任务，由扫描产生，不保证截止瞬间生成。
 
 V2.7 的本地 V015 迁移、后端启动、真实 HTTP 裁决扣分及 24 项 MySQL 专项均已完成，具体环境、举报 ID、分数和流水见 [M09 V2.7 验收记录](M09_V27_MYSQL_ACCEPTANCE.md)。MySQL 专项现同时执行 V015。
 

@@ -184,8 +184,8 @@ onMounted(loadOrders)
   min-width: 0;
 }
 .page-intro { height: auto; padding: 0; border-radius: 0; background: transparent; color: #0f172a; }
-.page-intro h1 { margin: 0 0 6px; font-size: 20px; line-height: 1.4; letter-spacing: .025em; }
-.page-intro p { color: #64748b; font-size: 12px; line-height: 1.6; letter-spacing: 0; }
+.page-intro h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; line-height: 1.4; letter-spacing: .025em; color: #1e293b; }
+.page-intro p { margin: 0; color: #64748b; font-size: 12px; line-height: 1.6; letter-spacing: 0; }
 .orders-panel { margin-top: 24px; border-radius: 23px; }
 .panel-heading { padding: 26px 30px 20px; }
 .panel-heading h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: 0; }
@@ -227,7 +227,7 @@ onMounted(loadOrders)
   .list-area { padding: 16px; }
 }
 @media (max-width: 560px) {
-  .orders-page { padding: 20px 14px; }
+  .orders-page { padding: 20px 18px 38px; }
   .page-intro { height: auto; padding: 0; border-radius: 0; }
   .page-intro h1 { margin: 0 0 6px; font-size: 20px; }
   .page-intro p { max-width: none; font-size: 12px; }
