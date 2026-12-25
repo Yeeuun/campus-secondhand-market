@@ -1,12 +1,12 @@
--- 版本：V006（drafts 内的临时编号，非全组冻结编号；待全组统一后再定版）
--- 编号依据：drafts 中 V001/V002 已被 M01、M05 占用，A 另有 V003=m01_bio、V004=m05_system_notice、
---           V005=m01_m05_timestamps，本文件顺延取 V006
+-- 版本：V017（团队统一号段，2026-12-24 由 PO 批准顺延；原 drafts/V006__m02_m03_item.sql；
+--       因 C 占用 V015、D 占用 V016，B 从 V017 起顺延）
 -- 所属模块：M02 商品（B）、M03 检索与收藏（B）
 -- 用途：创建 item、item_image、favorite 三张表，仅供 M02/M03 使用。
 -- 边界：category 由 M08（E）维护、user 由 M01（A）维护，本脚本不建表、不建物理外键，
 --       跨模块只通过 Service 契约调用，因此 seller_id / category_id 仅作逻辑引用。
 -- 精度：时间字段统一 DATETIME(6)，与 A 的迁移保持一致。
--- 执行：连接 campus_market 后手动按版本顺序执行；已共享的迁移不得回写。
+-- 执行：空库按 V001 → V010 → V011 → V013 → V014 → V015（M09）→ V016（M09 维护）→ V017 → V018 → V019 顺序执行；
+--       已共享的迁移不得回写。建表使用 IF NOT EXISTS，兼容此前手动跑过 drafts 脚本的环境。
 -- 回滚：DROP TABLE favorite; DROP TABLE item_image; DROP TABLE item;
 -- 字段依据：SRS V1.4 §5.2（商品三态、成色 1~4、描述不超过 1000 字）；
 --           off_shelf_source / reject_reason 支撑 BR-P1-02-03「卖家可查看下架原因」
