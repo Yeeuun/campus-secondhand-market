@@ -76,7 +76,7 @@ async function send() {
             <path d="M12 7V4m-2 0h4M8 16h8" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" />
           </svg>
         </span>
-        <div class="bubble">{{ scene === 'HOME' ? '你好，我可以解答校园集市公开规则问题。' : '你好，我可以根据商品公开信息和平台规则协助解答。' }}</div>
+        <div class="bubble">{{ scene === 'HOME' ? '你好，我可以解答平台规则，也可以帮你处理简单计算和日常问题。' : '你好，我可以根据商品公开信息和平台规则协助解答，也欢迎提出日常问题。' }}</div>
       </div>
       <div v-if="!entries.length" class="quick">
         <button v-for="text in quick" :key="text" type="button" :disabled="!usable || loading" @click="question = text">{{ text }}</button>
