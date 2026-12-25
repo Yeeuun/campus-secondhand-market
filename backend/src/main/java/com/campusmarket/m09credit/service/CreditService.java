@@ -8,6 +8,7 @@ import com.campusmarket.m06review.service.ReviewModerationService;
 import com.campusmarket.m09credit.dto.CreditSummary;
 import com.campusmarket.m09credit.entity.CreditLog;
 import com.campusmarket.m09credit.repository.JdbcCreditRepository;
+import com.campusmarket.m09credit.repository.JdbcCreditMaintenance;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +23,11 @@ public class CreditService {
     private final JdbcCreditRepository logs;
     private final ReviewModerationService reviews;
     private final Clock clock;
+    private final JdbcCreditMaintenance maintenance;
     public CreditService(CreditAccountPort accounts, CreditGovernancePort governance,
-                         JdbcCreditRepository logs, ReviewModerationService reviews, Clock clock) {
+                         JdbcCreditRepository logs, ReviewModerationService reviews, Clock clock, JdbcCreditMaintenance maintenance) {
         this.accounts = accounts; this.governance = governance; this.logs = logs; this.reviews = reviews; this.clock = clock.withZone(java.time.ZoneId.of("Asia/Shanghai"));
+        this.maintenance=maintenance;
     }
     public CreditSummary summary(long user) { return CreditSummary.of(Validation.id(user), accounts.score(user)); }
     public Page<CreditLog> logs(long user, int page, int size) {
@@ -36,6 +39,18 @@ public class CreditService {
     @EventListener
     @Transactional
     public void reviewCreated(Review review) {
+        maintenance.requireOnline();
+        recordReview(review);
+    }
+
+    /** Only the explicit maintenance workflow calls this; online events never bypass the gate. */
+    @Transactional
+    public void backfillReview(Review review) {
+        maintenance.requireBackfill();
+        recordReview(review);
+    }
+
+    private void recordReview(Review review) {
         int before = accounts.lockScore(review.toUserId());
         int weight = review.isAutoGood() ? 1 : switch (review.level()) {
             case "good" -> 2; case "medium" -> 0; case "bad" -> -5;
@@ -50,6 +65,7 @@ public class CreditService {
     /** M08 calls in the same transaction as report adjudication. No public arbitrary-deduction API. */
     @Transactional
     public CreditSummary applyReportPenalty(long reportId) {
+        maintenance.requireOnline();
         Validation.id(reportId);
         var penalty = governance.lockConfirmedPenalty(reportId);
         Validation.id(penalty.userId());
@@ -70,6 +86,7 @@ public class CreditService {
 
     @Transactional
     public CreditSummary hideReview(long adminId, long reviewId, String reason) {
+        maintenance.requireOnline();
         Validation.id(adminId); Validation.id(reviewId);
         String text = Validation.text(reason, 500);
         if (text.isBlank()) throw BusinessException.invalid("请填写隐藏恶意评价的核查原因");

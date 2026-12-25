@@ -59,7 +59,8 @@ class ABCDIntegrationTest {
                 .andExpect(status().isCreated());
         mvc.perform(get("/api/v1/items/10").with(actor(1)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviewsAvailable").value(true))
-                .andExpect(jsonPath("$.data.reviews[0].reviewerNickname").value("同学1"));
+                .andExpect(jsonPath("$.data.reviews[0].reviewerNickname").value("同学1"))
+                .andExpect(jsonPath("$.data.reviews[0].images[0]").value(url));
         mvc.perform(get("/api/v1/users/2/profile").with(actor(1)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.data.reviews.items[0].images[0]").value(url))
@@ -70,6 +71,8 @@ class ABCDIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews.items").isEmpty());
         mvc.perform(get("/api/v1/reviews").with(actor(1)).param("itemId","10"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/api/v1/items/10").with(actor(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.reviews").isEmpty());
     }
     @Test void repeatedReportReturnsTheSameRecordWithDuplicateFlag() throws Exception {
         String body="{\"targetType\":\"item\",\"targetId\":10,\"reason\":\"other\"}";

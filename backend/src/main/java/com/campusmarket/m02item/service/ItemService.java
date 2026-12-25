@@ -878,7 +878,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
             if (views != null) {
                 for (ReviewQueryPort.ReviewView view : views) {
                     reviews.add(new ItemDetailVO.ItemReviewVO(view.reviewerNickname(), view.level(),
-                            view.content(), view.createdAt(), view.autoDefault()));
+                            view.content(), view.createdAt(), view.autoDefault(), view.images()));
                 }
             }
             detail.setReviews(reviews);
