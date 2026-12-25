@@ -4,9 +4,9 @@ import OrderCover from './OrderCover.vue'
 import { dClient } from '../../api/d.js'
 import { ACTION_LABEL, CANCEL_BY, ORDER_STATUS, appointmentExpired, availableActions, formatDateTime } from '../../utils/orderPresentation.js'
 import { orderErrorMessage } from '../../utils/orderErrors.js'
-const props = defineProps({ modelValue: Boolean, order: Object, role: String, loading: Boolean, error: Object, busy: Boolean })
+const props = defineProps({ modelValue: Boolean, order: Object, role: String, loading: Boolean, error: Object, busy: Boolean, viewOnly: Boolean })
 const emit = defineEmits(['update:modelValue', 'operate', 'retry'])
-const actions = computed(() => props.order ? availableActions(props.order, props.role) : [])
+const actions = computed(() => props.order && !props.viewOnly ? availableActions(props.order, props.role) : [])
 const status = computed(() => ORDER_STATUS[props.order?.status]?.label || props.order?.status)
 const eligibility = ref(null)
 const eligibilityLoading = ref(false)
