@@ -133,6 +133,7 @@ test('successful submission refreshes list; conversation 409 remains visible and
 
 test('chat uses the unchanged dialog props and event contract', () => {
   const source = readFileSync(new URL('../src/views/MessagesView.vue', import.meta.url), 'utf8')
-  assert.match(source, /<CreateOrderDialog v-if="current\.itemId > 0" v-model="orderOpen" :item-id="current\.itemId" @created="refresh" @conflict="refresh"\s*\/>/)
+  assert.match(source, /<CreateOrderDialog v-if="current\.itemId > 0" v-model="orderOpen" :item-id="current\.itemId" @created="onOrderCreated" @conflict="onOrderCreated"\s*\/>/)
+  assert.match(source, /function onOrderCreated\(\) \{ refresh\(\); orderPanel\.value\?\.reload\(\) \}/)
   assert.deepEqual(Dialog.props, { modelValue: Boolean, itemId: { type: [Number, String], required: true }, demoMode: Boolean })
 })
