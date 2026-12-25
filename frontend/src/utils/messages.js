@@ -3,7 +3,7 @@ export const validMessage = text => Boolean(text.trim()) && textLength(text) <= 
 export const canSendThread = (thread, draft, sending = false, switching = false) => Boolean(thread && !thread.readOnly && validMessage(draft) && !sending && !switching)
 export const canOpenOrder = thread => Boolean(thread?.buyer && thread.itemStatus === 'on_sale' && !thread.readOnly)
 export const peerProfileRoute = thread => thread?.peer ? `/profiles/${thread.peer.id}?fromConversation=${thread.id}` : null
-export const showRiskBanner = (risk, dismissed) => risk.soft && !dismissed
+export const showRiskBanner = (risk, dismissed) => (risk.hard || risk.soft) && !dismissed
 export const nearBottom = element => !element || element.scrollHeight - element.clientHeight - element.scrollTop <= 48
 export function showSystemTime(rows, index) {
   const current = rows[index], previous = rows[index - 1]
@@ -31,4 +31,10 @@ export function startPolling(work, visible = () => !document.hidden, delay = 500
   }
   timer = setTimeout(tick, delay)
   return () => { stopped = true; clearTimeout(timer) }
+}
+
+/** Ignore Enter used by an IME to confirm a composition. */
+export function shouldSendOnEnter(event, composing = false) {
+  return event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
+    !composing && !event.isComposing && event.keyCode !== 229
 }

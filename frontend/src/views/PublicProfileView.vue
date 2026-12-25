@@ -60,10 +60,10 @@ onUnmounted(() => generation++)
 </script>
 
 <template>
-  <main class="public-page">
-    <button class="back-link" @click="goBack">← 返回上一页</button>
-    <section class="public-card" aria-labelledby="public-title">
-      <h1 id="public-title">公开主页</h1>
+  <main class="public-page ui-page">
+    <button type="button" class="ui-page-back" @click="goBack"><span aria-hidden="true">←</span> 返回上一页</button>
+    <section class="public-card ui-card" aria-labelledby="public-title">
+      <header class="ui-heading"><h1 id="public-title">公开主页</h1><p>查看用户公开资料、商品和收到的评价。</p></header>
       <div v-if="loading" class="empty" role="status"><span class="m01-spinner"></span><p>正在加载公开资料…</p></div>
       <div v-else-if="error" class="error-block"><StatusMessage kind="error">{{ error }}</StatusMessage><button class="m01-button" @click="load">重新加载</button></div>
       <template v-else-if="profile">
@@ -114,7 +114,7 @@ onUnmounted(() => generation++)
 .back-link { display: inline-block; font-size: 12px; color: #526789; text-decoration: none; margin-bottom: 24px; border:0; background:transparent; }
 .back-link:hover { color: #4338ca; }
 .public-card { background: white; border: 1px solid #e3e8f1; border-radius: 23px; padding: 30px 34px; }
-.public-card h1 { margin: 0 0 26px; font-size: 20px; }
+.public-card .ui-heading { margin-bottom: 24px; }
 .public-identity { display: flex; align-items: center; gap: 20px; padding: 25px; border-radius: 18px; background: linear-gradient(110deg,#eef2ff,#f2fbff); }
 .public-identity h2 { font-size: 22px; overflow-wrap: anywhere; margin: 0 0 9px; }
 .public-identity > div { min-width: 0; }
@@ -135,5 +135,5 @@ onUnmounted(() => generation++)
 .empty p { font-size: 12px; margin: 13px 0 6px; color: #55647d; }
 .empty span { font-size: 10px; line-height: 1.8; color: #64748b; }
 .error-block { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; }
-@media (max-width: 760px) { .public-page { padding: 24px 18px; } .public-card { padding: 24px 20px; } .public-identity { padding: 20px 16px; gap: 14px; } .public-identity h2 { font-size: 18px; } .public-badge { display: none; } .sections { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .public-page { padding: 24px 18px; } .public-card { padding: 24px 20px; } .public-identity { padding: 20px 16px; gap: 14px; flex-wrap: wrap; } .identity-actions { flex-basis: 100%; margin-left: 0; } .public-identity h2 { font-size: 18px; } .public-badge { display: none; } .sections { grid-template-columns: 1fr; } }
 </style>

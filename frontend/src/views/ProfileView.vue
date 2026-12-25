@@ -93,12 +93,11 @@ onUnmounted(() => { fileGeneration++; revokePreview() })
 </script>
 
 <template>
-  <main v-if="session.user" class="profile-page">
-    <div class="breadcrumb">个人中心 <span>/</span> <strong>个人资料</strong></div>
-    <div class="profile-layout">
+  <main v-if="session.user" class="profile-page ui-page">
+    <div class="profile-layout ui-profile-layout">
       <ProfileSidebar />
-      <section class="profile-card" aria-labelledby="profile-title">
-        <div class="section-heading"><span class="section-icon"><AppIcon name="user" :size="21" /></span><div><h1 id="profile-title">个人资料</h1><p>完善你的校园名片，让每一次交流更亲近。</p></div></div>
+      <section class="profile-card ui-card" aria-labelledby="profile-title">
+        <div class="section-heading ui-heading"><span class="section-icon"><AppIcon name="user" :size="21" /></span><div><h1 id="profile-title">个人资料</h1><p>完善你的校园名片，让每一次交流更亲近。</p></div></div>
         <form novalidate :aria-busy="busy" @submit.prevent="save">
           <div class="messages"><StatusMessage v-if="error" kind="error">{{ error }}</StatusMessage><StatusMessage v-if="success" kind="success">{{ success }}</StatusMessage></div>
           <div class="avatar-field">
@@ -134,9 +133,6 @@ onUnmounted(() => { fileGeneration++; revokePreview() })
 
 <style scoped>
 .profile-page { width: 100%; max-width: 1180px; margin: 0 auto; padding: 30px 28px 38px; flex: 1; }
-.breadcrumb { font-size: 12px; color: #64748b; margin: 2px 0 24px; }
-.breadcrumb span { margin: 0 11px; color: #bac3d2; }
-.breadcrumb strong { color: #4c5b76; font-weight: 500; }
 .profile-layout { display: grid; grid-template-columns: 255px minmax(0,1fr); gap: 26px; align-items: start; }
 .profile-card { background: white; border: 1px solid #e3e8f1; border-radius: 23px; padding: 30px 34px; box-shadow: 0 3px 10px #253b6404; min-width: 0; }
 .section-heading { display: flex; align-items: center; gap: 13px; border-bottom: 1px solid #edf0f5; padding-bottom: 24px; }

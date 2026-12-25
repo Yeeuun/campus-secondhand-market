@@ -25,11 +25,10 @@ onMounted(load)
 </script>
 
 <template>
-  <main class="blocks-page">
-    <div class="breadcrumb"><RouterLink to="/me">个人中心</RouterLink> / 黑名单</div>
-    <div class="layout"><ProfileSidebar />
-      <section class="card" aria-labelledby="blocks-title">
-        <div class="heading"><AppIcon name="shield" :size="22" /><div><h1 id="blocks-title">黑名单</h1><p>管理已屏蔽的用户</p></div></div>
+  <main class="blocks-page ui-page">
+    <div class="layout ui-profile-layout"><ProfileSidebar />
+      <section class="card ui-card" aria-labelledby="blocks-title">
+        <div class="heading ui-heading"><AppIcon name="shield" :size="22" /><div><h1 id="blocks-title">黑名单</h1><p>管理已屏蔽的用户</p></div></div>
         <p v-if="error" class="error" role="alert">{{ error }} <button class="m01-button" @click="load">重试</button></p>
         <p v-if="loading" role="status">正在加载黑名单…</p>
         <p v-else-if="!error && !entries.length" class="empty">黑名单为空</p>
