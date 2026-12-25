@@ -1,0 +1,7 @@
+{
+  "scope": "独立库随机探针表，结束后删除",
+  "drainWaitSeconds": 1.641,
+  "pausedReadSeconds": 0.038,
+  "pausedObserved": true,
+  "status": "通过"
+}

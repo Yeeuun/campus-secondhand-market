@@ -23,15 +23,18 @@ const api = {
   summarizeConversation: id => { calls.push(['summary', id]); return summarize(id) }
 }
 const helpers = evaluate(readFileSync(new URL('../src/composables/useAiAvailability.js', import.meta.url), 'utf8'), { '../api/m14/index.js': api })
-function component(path) {
+function component(path, dependencies = {}) {
   const { descriptor, errors } = parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
   assert.deepEqual(errors, [])
   return evaluate(compileScript(descriptor, { id: path, inlineTemplate: true }).content, {
-    '../../api/m14/index.js': api, '../../composables/useAiAvailability.js': helpers
+    '../../api/m14/index.js': api, '../../composables/useAiAvailability.js': helpers, ...dependencies
   }).default
 }
 const Customer = component('../src/components/m14/AiCustomerPanel.vue')
 const Summary = component('../src/components/m14/AiSummaryPanel.vue')
+const CustomerDialog = component('../src/components/m14/AiCustomerDialog.vue', {
+  './AiCustomerPanel.vue': Customer
+})
 const renderer = createRenderer({
   createElement: type => ({ type, children: [], props: {} }),
   createText: text => ({ type: '#text', text }),
@@ -129,6 +132,27 @@ test('customer sends scoped questions, emits consultation, drops stale responses
   assert.equal(consulted, true)
   app.unmount()
 })
+
+test('customer dialog closes in place for home, item and conversation scenes', async () => {
+  for (const scene of ['HOME', 'ITEM', 'CONVERSATION']) {
+    const open = ref(true), pageState = ref('保留原页面状态')
+    const app = renderer.createApp(defineComponent({ setup: () => () => h('section', [
+      h('p', pageState.value), h(CustomerDialog, { modelValue: open.value, scene,
+        itemId: scene === 'ITEM' ? 10 : null, conversationId: scene === 'CONVERSATION' ? 20 : null,
+        'onUpdate:modelValue': value => { open.value = value } })
+    ]) }))
+    app.component('el-dialog', defineComponent({ props: ['modelValue'], emits: ['update:modelValue'],
+      setup: (props, { slots, emit }) => () => props.modelValue ? h('dialog', [
+        h('button', { class: 'dialog-close', onClick: () => emit('update:modelValue', false) }, '关闭'), slots.default?.(), slots.footer?.()
+      ]) : null }))
+    const root = { children: [] }; app.mount(root); await flush()
+    find(root, n => n.type === 'button' && n.props.class === 'dialog-close').props.onClick(); await flush()
+    assert.equal(open.value, false)
+    assert.equal(find(root, n => n.type === 'dialog'), undefined)
+    assert.match(text(root), /保留原页面状态/)
+    app.unmount()
+  }
+})
 test('summary requires eligibility and clears old conversation results', async () => {
   const id = ref(1), eligible = ref(false), pending = deferred()
   summarize = () => pending.promise
@@ -148,6 +172,9 @@ test('summary requires eligibility and clears old conversation results', async (
   find(root, n => n.type === 'button').props.onClick(); await flush()
   await flush()
   assert.match(text(root), /未确认/)
+  find(root, n => n.type === 'button' && text(n) === '完成').props.onClick(); await flush()
+  assert.equal(find(root, n => n.type === 'dialog'), undefined)
+  assert.ok(find(root, n => n.type === 'button' && text(n).includes('一键会话摘要')))
   app.unmount()
 })
 test('availability ignores stale status and distinguishes personal limits', async () => {

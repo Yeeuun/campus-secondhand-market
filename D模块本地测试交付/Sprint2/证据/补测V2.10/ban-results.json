@@ -1,0 +1,21 @@
+{
+  "submit": {
+    "http": 201,
+    "code": "OK"
+  },
+  "decision": {
+    "http": 200,
+    "code": "OK",
+    "message": "操作成功"
+  },
+  "state": {
+    "userStatus": "banned",
+    "score": 90,
+    "orderStatus": "cancelled",
+    "report": "processed",
+    "penalties": 1,
+    "decisions": 1,
+    "banAudit": 1
+  },
+  "execution": "通过"
+}

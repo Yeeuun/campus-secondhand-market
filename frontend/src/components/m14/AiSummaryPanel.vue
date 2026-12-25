@@ -72,7 +72,7 @@ const conclusion = computed(() => {
 <template>
   <div v-if="eligible || open" class="summary-entry">
     <button v-if="eligible && available" type="button" class="summary-trigger" :disabled="!usable" @click="show">一键会话摘要</button>
-    <el-dialog :model-value="open" class="m14-summary-dialog" title="AI 会话摘要" width="min(620px, 94vw)"
+    <el-dialog :model-value="open" class="m14-summary-dialog" title="AI 会话摘要" width="min(560px, calc(100vw - 32px))"
       align-center destroy-on-close @update:model-value="value => { if (!value) close() }">
       <div class="summary-content">
         <p class="intro">根据当前可见聊天记录提取交易约定，供双方核对。</p>
@@ -120,41 +120,51 @@ const conclusion = computed(() => {
 
 <style scoped>
 .summary-entry { display:contents; }
-.summary-trigger { border:1px solid #c7d2fe; color:#4338ca; background:#eef2ff; border-radius:10px; padding:10px 14px; min-height:44px; cursor:pointer; font:inherit; font-size:14px; font-weight:600; }
+.summary-trigger { border:1px solid #dce2ec; color:#475569; background:#fff; border-radius:12px; padding:8px 14px; min-height:38px; cursor:pointer; font:inherit; font-size:13px; font-weight:600; }
+.summary-trigger:hover { color:#4338ca; background:#f1f5ff; border-color:#bec9ef; }
 button:disabled { opacity:.55; cursor:not-allowed; }
 .summary-content { color:#334155; overflow-wrap:anywhere; }
 .intro { margin:0 0 14px; color:#64748b; font-size:14px; line-height:1.6; }
-.item-context { display:flex; align-items:center; gap:10px; padding:10px 12px; margin-bottom:16px; background:#eef2ff; border-radius:10px; color:#3730a3; font-size:13px; }
-.item-context span { color:#6366a1; flex:none; }
+.item-context { display:flex; align-items:center; gap:10px; padding:10px 12px; margin-bottom:16px; background:#f1f5ff; border:1px solid #e3e8f1; border-radius:12px; color:#334155; font-size:13px; flex-wrap:wrap; }
+.item-context span { color:#64748b; flex:none; }
 .cards { display:grid; gap:10px; }
-.info-card { display:flex; align-items:flex-start; gap:12px; padding:13px; border:1px solid #e2e8f0; background:white; border-radius:14px; }
+.info-card { display:flex; align-items:flex-start; gap:12px; padding:12px 14px; border:1px solid #e3e8f1; background:white; border-radius:16px; }
 .field-icon { display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:11px; color:#4f46e5; background:#eef2ff; }
 .field-body { min-width:0; flex:1; }.field-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
 .field-head strong { font-size:14px; }.field-value { margin-top:5px; font-size:14px; line-height:1.5; }
 .status { font-size:12px; padding:3px 9px; border-radius:20px; font-weight:600; }
-.confirmed { color:#166534; background:#dcfce7; }.unconfirmed { color:#9a3412; background:#ffedd5; }
-.not_mentioned { color:#475569; background:#e2e8f0; }.conflict { color:#991b1b; background:#fee2e2; }
-.conclusion { margin-top:16px; padding:14px; border-radius:14px; background:#f1f5ff; }
-.conclusion h3 { margin:0 0 6px; font-size:15px; color:#3730a3; }.conclusion p { margin:0 0 7px; line-height:1.6; font-size:14px; }
+.confirmed { color:#047857; background:#ecfdf5; }.unconfirmed { color:#92400e; background:#fef3c7; }
+.not_mentioned { color:#475569; background:#e2e8f0; }.conflict { color:#b42335; background:#fff1f2; }
+.conclusion { margin-top:16px; padding:14px; border:1px solid #e3e8f1; border-radius:14px; background:#f1f5ff; }
+.conclusion h3 { margin:0 0 6px; font-size:14px; color:#1e293b; }.conclusion p { margin:0 0 7px; line-height:1.6; font-size:14px; }
 .conclusion small { display:block; color:#64748b; line-height:1.6; font-size:12px; }
 .loading { display:flex; align-items:center; justify-content:center; gap:10px; min-height:130px; color:#4f46e5; }
 .spinner { width:18px; height:18px; border:2px solid #c7d2fe; border-top-color:#4f46e5; border-radius:50%; animation:spin .8s linear infinite; }
 @keyframes spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .spinner { animation:none; } }
 .error { padding:12px; color:#9a3412; background:#fff7ed; border-radius:10px; }
-.summary-footer { display:flex; justify-content:flex-end; gap:10px; }
-.summary-footer button { padding:9px 18px; border-radius:10px; cursor:pointer; font:inherit; }
-.retry { color:#4338ca; border:1px solid #c7d2fe; background:white; }.done { color:white; border:1px solid #4f46e5; background:#4f46e5; }
+.summary-footer { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
+.summary-footer button { min-height:38px; padding:8px 16px; border-radius:12px; cursor:pointer; font:inherit; font-size:13px; font-weight:600; }
+.retry { color:#475569; border:1px solid #dce2ec; background:white; }
+.retry:hover:not(:disabled) { color:#4338ca; background:#f1f5ff; border-color:#bec9ef; }
+.done { color:white; border:1px solid #4f46e5; background:#4f46e5; }
+.done:hover { background:#4338ca; }
+.summary-footer button:focus-visible, .summary-trigger:focus-visible { outline:2px solid #4f46e5; outline-offset:2px; }
 </style>
 
 <style>
 .m14-summary-dialog.el-dialog {
   display:flex; flex-direction:column; margin:auto !important; padding:0; overflow:hidden;
-  max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); border-radius:20px;
+  max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); border:1px solid #e3e8f1; border-radius:23px; box-shadow:0 3px 10px #253b6404;
 }
-.m14-summary-dialog .el-dialog__header { flex:none; margin:0; padding:17px 50px 17px 20px; background:#eef2ff; border-bottom:1px solid #dce3ff; }
-.m14-summary-dialog .el-dialog__title { color:#3730a3; font-weight:650; font-size:17px; }
+.m14-summary-dialog .el-dialog__header { flex:none; margin:0; padding:20px 50px 20px 24px; background:white; border-bottom:1px solid #edf0f5; }
+.m14-summary-dialog .el-dialog__title { color:#1e293b; font-weight:600; font-size:20px; }
 .m14-summary-dialog .el-dialog__headerbtn { top:8px; right:8px; }
-.m14-summary-dialog .el-dialog__body { min-height:0; overflow-y:auto; padding:18px 20px; background:#f5f7fc; }
-.m14-summary-dialog .el-dialog__footer { flex:none; padding:12px 20px; border-top:1px solid #e2e8f0; background:white; }
+.m14-summary-dialog .el-dialog__headerbtn:hover .el-dialog__close { color:#4338ca; }
+.m14-summary-dialog .el-dialog__body { min-height:0; overflow-y:auto; padding:20px 24px; background:#f6f7fb; }
+.m14-summary-dialog .el-dialog__footer { flex:none; padding:12px 24px; border-top:1px solid #edf0f5; background:white; }
+@media (max-width:480px) {
+  .m14-summary-dialog .el-dialog__header { padding:16px 44px 16px 16px; }
+  .m14-summary-dialog .el-dialog__body, .m14-summary-dialog .el-dialog__footer { padding:12px 16px; }
+}
 </style>

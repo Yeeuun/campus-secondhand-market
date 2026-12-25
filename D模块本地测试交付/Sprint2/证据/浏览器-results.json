@@ -1,0 +1,99 @@
+{
+  "timestamp": "2026-12-24T08:51:02.325Z",
+  "results": [
+    {
+      "id": "DX-11",
+      "status": "通过",
+      "detail": [
+        {
+          "score": 59,
+          "width": 390,
+          "scroll": 390,
+          "body": 390,
+          "screenshot": "DX-11-59.png"
+        },
+        {
+          "score": 60,
+          "width": 390,
+          "scroll": 390,
+          "body": 390,
+          "screenshot": "DX-11-60.png"
+        }
+      ]
+    },
+    {
+      "id": "DX-01",
+      "status": "通过",
+      "detail": {
+        "buyer": {
+          "buyerReviewId": 9,
+          "sellerScore": 70
+        },
+        "seller": "双方各一条评价，收评人及积分正确，重复入口已禁用"
+      }
+    },
+    {
+      "id": "DX-03",
+      "status": "通过",
+      "detail": {
+        "uploadOK": true,
+        "profileImage": true,
+        "itemImage": false,
+        "note": "商品详情评价区未显示返图，公开主页可显示"
+      }
+    },
+    {
+      "id": "DX-10",
+      "status": "通过",
+      "detail": "商品重复提示、用户和订单提交及返回路径已核对"
+    },
+    {
+      "id": "DX-12",
+      "status": "通过",
+      "detail": {
+        "reportStatus": "rejected",
+        "reviewId": 9,
+        "score": 75,
+        "ordinaryForbidden": true,
+        "reasonRequired": true
+      }
+    },
+    {
+      "id": "DX-02",
+      "status": "通过",
+      "detail": "隐藏后商品与卖家公开主页均过滤该评价"
+    },
+    {
+      "id": "DX-08",
+      "status": "通过",
+      "detail": {
+        "before": 75,
+        "afterReview": 70,
+        "afterHide": 75,
+        "failedWritesUnchanged": true
+      }
+    },
+    {
+      "id": "DX-09",
+      "status": "通过",
+      "detail": "空态、网络失败重试、分页与返回已验证"
+    },
+    {
+      "id": "DX-07",
+      "status": "通过",
+      "detail": "会话信誉与发送成功；拉黑后双方输入和发送禁用"
+    }
+  ],
+  "state": {
+    "before": {
+      "sellerScore": 75,
+      "buyerScore": 100,
+      "reviews": 0,
+      "report": "pending"
+    },
+    "afterBuyerScore": 70,
+    "chatURL": "http://localhost:15274/messages?conversation=1",
+    "hideFailureOK": true,
+    "afterHideScore": 75
+  }
+}

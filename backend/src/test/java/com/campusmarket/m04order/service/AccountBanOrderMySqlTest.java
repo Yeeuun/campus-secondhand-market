@@ -22,11 +22,11 @@ class AccountBanOrderMySqlTest {
     @Test void independentTransactionsAndRollback() throws Exception {
         var url=System.getenv("CD_MYSQL_URL");
         assertNotNull(url);
-        assertTrue(url.matches("jdbc:mysql://127\\.0\\.0\\.1:3306/campus_market_cd_test(?:\\?.*)?"));
+        assertTrue(url.matches("jdbc:mysql://127\\.0\\.0\\.1:3306/campus_market_cd_repro2_test(?:\\?.*)?"));
         var source=new DriverManagerDataSource(url,System.getenv("CD_MYSQL_USER"),System.getenv("CD_MYSQL_PASSWORD"));
         try(var check=source.getConnection()) {
             assertEquals("MySQL",check.getMetaData().getDatabaseProductName());
-            assertEquals("campus_market_cd_test",check.getCatalog());
+            assertEquals("campus_market_cd_repro2_test",check.getCatalog());
         }
         var jdbc=new JdbcTemplate(source);
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM trade_order",Integer.class),"Dedicated table must be empty");

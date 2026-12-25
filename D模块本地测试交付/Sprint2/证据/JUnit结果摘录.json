@@ -1,0 +1,394 @@
+{
+  "com.campusmarket.integration.abcd.ABCDIntegrationTest": {
+    "tests": "10",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "source": "TEST-com.campusmarket.integration.abcd.ABCDIntegrationTest.xml",
+    "methods": [
+      {
+        "name": "creditWarningBoundaryAndAuthentication",
+        "status": "通过"
+      },
+      {
+        "name": "automaticReviewsUseRealOrderFactsAndRenderDefaultText",
+        "status": "通过"
+      },
+      {
+        "name": "csrfAndAuthenticationUseA",
+        "status": "通过"
+      },
+      {
+        "name": "blockingPreservesCreditProfileHistoryAndReadOnlyState",
+        "status": "通过"
+      },
+      {
+        "name": "foreignAndWrongUsageUploadsAreRejected",
+        "status": "通过"
+      },
+      {
+        "name": "creditUsesRealSessionAndAccountAdapter",
+        "status": "通过"
+      },
+      {
+        "name": "sharedUploadReviewAndBothDisplayAdapters",
+        "status": "通过"
+      },
+      {
+        "name": "usesOnlyTheExistingCAdapters",
+        "status": "通过"
+      },
+      {
+        "name": "reportTargetExistenceAndAllItemStates",
+        "status": "通过"
+      },
+      {
+        "name": "repeatedReportReturnsTheSameRecordWithDuplicateFlag",
+        "status": "通过"
+      }
+    ]
+  },
+  "com.campusmarket.integration.CreditIntegrationTest": {
+    "tests": "24",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "source": "TEST-com.campusmarket.integration.CreditIntegrationTest.xml",
+    "methods": [
+      {
+        "name": "writeRequiresCsrf",
+        "status": "通过"
+      },
+      {
+        "name": "anonymousCannotReadReviews",
+        "status": "通过"
+      },
+      {
+        "name": "completedOrderAllowsOneReviewAndDerivesRecipient",
+        "status": "通过"
+      },
+      {
+        "name": "reportDuplicateWithin24HoursReusesRecord",
+        "status": "通过"
+      },
+      {
+        "name": "outsiderCannotReview",
+        "status": "通过"
+      },
+      {
+        "name": "initialScoreAndPublicSummaryHaveNoPrivateData",
+        "status": "通过"
+      },
+      {
+        "name": "concurrentPenaltyRetriesProduceOneLog",
+        "status": "通过"
+      },
+      {
+        "name": "selfLogsRequireSessionIgnoreRequestedOtherUserAndValidatePages",
+        "status": "通过"
+      },
+      {
+        "name": "scoringFailureRollsBackReviewInsertAndLog",
+        "status": "通过"
+      },
+      {
+        "name": "labelsAndWarningUseDocumentedBoundaries",
+        "status": "通过"
+      },
+      {
+        "name": "concurrentHideOnlyAuditsAndRecalculatesOnce",
+        "status": "通过"
+      },
+      {
+        "name": "auditFailureRollsBackVisibilityScoreAndLogs",
+        "status": "通过"
+      },
+      {
+        "name": "hideEndpointRequiresRealAdminCsrfAndNonblankReason",
+        "status": "通过"
+      },
+      {
+        "name": "defaultGoodAddsOneAndDoesNotRepeat",
+        "status": "通过"
+      },
+      {
+        "name": "hideBadReviewRestoresScoreButKeepsEffectivePenalty",
+        "status": "通过"
+      },
+      {
+        "name": "manualRatingsAndNeutralEventAreRecorded",
+        "status": "通过"
+      },
+      {
+        "name": "hideAtLowerBoundaryReplaysInOriginalOrder",
+        "status": "通过"
+      },
+      {
+        "name": "clampRetainsNominalWeightAndRecordsZeroActualDelta",
+        "status": "通过"
+      },
+      {
+        "name": "hideReplaysCappedHistoryInsteadOfSimplyReversingWeight",
+        "status": "通过"
+      },
+      {
+        "name": "concurrentDifferentAccountsCanScoreNewSources",
+        "status": "通过"
+      },
+      {
+        "name": "backfillCanResumeAndDoesNotRescoreHiddenOrExistingReviews",
+        "status": "通过"
+      },
+      {
+        "name": "repeatedReportCannotChangeItsDeduction",
+        "status": "通过"
+      },
+      {
+        "name": "concurrentReviewEventRetriesProduceOneLog",
+        "status": "通过"
+      },
+      {
+        "name": "effectiveReportDeductsOnceAndPendingOrInvalidPenaltiesFail",
+        "status": "通过"
+      }
+    ]
+  },
+  "com.campusmarket.integration.CreditMySqlTest": {
+    "tests": "24",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "source": "TEST-com.campusmarket.integration.CreditMySqlTest.xml",
+    "methods": [
+      {
+        "name": "writeRequiresCsrf",
+        "status": "通过"
+      },
+      {
+        "name": "anonymousCannotReadReviews",
+        "status": "通过"
+      },
+      {
+        "name": "completedOrderAllowsOneReviewAndDerivesRecipient",
+        "status": "通过"
+      },
+      {
+        "name": "reportDuplicateWithin24HoursReusesRecord",
+        "status": "通过"
+      },
+      {
+        "name": "outsiderCannotReview",
+        "status": "通过"
+      },
+      {
+        "name": "initialScoreAndPublicSummaryHaveNoPrivateData",
+        "status": "通过"
+      },
+      {
+        "name": "concurrentPenaltyRetriesProduceOneLog",
+        "status": "通过"
+      },
+      {
+        "name": "selfLogsRequireSessionIgnoreRequestedOtherUserAndValidatePages",
+        "status": "通过"
+      },
+      {
+        "name": "scoringFailureRollsBackReviewInsertAndLog",
+        "status": "通过"
+      },
+      {
+        "name": "labelsAndWarningUseDocumentedBoundaries",
+        "status": "通过"
+      },
+      {
+        "name": "concurrentHideOnlyAuditsAndRecalculatesOnce",
+        "status": "通过"
+      },
+      {
+        "name": "auditFailureRollsBackVisibilityScoreAndLogs",
+        "status": "通过"
+      },
+      {
+        "name": "hideEndpointRequiresRealAdminCsrfAndNonblankReason",
+        "status": "通过"
+      },
+      {
+        "name": "defaultGoodAddsOneAndDoesNotRepeat",
+        "status": "通过"
+      },
+      {
+        "name": "hideBadReviewRestoresScoreButKeepsEffectivePenalty",
+        "status": "通过"
+      },
+      {
+        "name": "manualRatingsAndNeutralEventAreRecorded",
+        "status": "通过"
+      },
+      {
+        "name": "hideAtLowerBoundaryReplaysInOriginalOrder",
+        "status": "通过"
+      },
+      {
+        "name": "clampRetainsNominalWeightAndRecordsZeroActualDelta",
+        "status": "通过"
+      },
+      {
+        "name": "hideReplaysCappedHistoryInsteadOfSimplyReversingWeight",
+        "status": "通过"
+      },
+      {
+        "name": "concurrentDifferentAccountsCanScoreNewSources",
+        "status": "通过"
+      },
+      {
+        "name": "backfillCanResumeAndDoesNotRescoreHiddenOrExistingReviews",
+        "status": "通过"
+      },
+      {
+        "name": "repeatedReportCannotChangeItsDeduction",
+        "status": "通过"
+      },
+      {
+        "name": "concurrentReviewEventRetriesProduceOneLog",
+        "status": "通过"
+      },
+      {
+        "name": "effectiveReportDeductsOnceAndPendingOrInvalidPenaltiesFail",
+        "status": "通过"
+      }
+    ]
+  },
+  "com.campusmarket.integration.CreditRuleMigrationTest": {
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "source": "TEST-com.campusmarket.integration.CreditRuleMigrationTest.xml",
+    "methods": [
+      {
+        "name": "upgradesLegacyReasonsWithoutChangingHistoricalAmounts",
+        "status": "通过"
+      }
+    ]
+  },
+  "com.campusmarket.integration.DContractTest": {
+    "tests": "5",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "source": "TEST-com.campusmarket.integration.DContractTest.xml",
+    "methods": [
+      {
+        "name": "writeRequiresCsrf",
+        "status": "通过"
+      },
+      {
+        "name": "anonymousCannotReadReviews",
+        "status": "通过"
+      },
+      {
+        "name": "completedOrderAllowsOneReviewAndDerivesRecipient",
+        "status": "通过"
+      },
+      {
+        "name": "reportDuplicateWithin24HoursReusesRecord",
+        "status": "通过"
+      },
+      {
+        "name": "outsiderCannotReview",
+        "status": "通过"
+      }
+    ]
+  },
+  "com.campusmarket.integration.Sprint2DRemainingAcceptanceTest": {
+    "tests": "14",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "source": "TEST-com.campusmarket.integration.Sprint2DRemainingAcceptanceTest.xml",
+    "methods": [
+      {
+        "name": "reviewEligibilityAndSubmitExpireAtSevenDayBoundary",
+        "status": "通过"
+      },
+      {
+        "name": "bothTransactionPartiesCanReviewAndCreditTheCorrectRecipient",
+        "status": "通过"
+      },
+      {
+        "name": "duplicateReportRaceCreatesOnePendingRecord",
+        "status": "通过"
+      },
+      {
+        "name": "allReportTargetTypesAndAssociationMismatchAreChecked",
+        "status": "通过"
+      },
+      {
+        "name": "manualReviewRacingAutomaticFillLeavesOneReviewPerParty",
+        "status": "通过"
+      },
+      {
+        "name": "sameReviewerConcurrentReviewSubmissionsCreateOneReviewAndCreditEvent",
+        "status": "通过"
+      },
+      {
+        "name": "reviewContentAndListParameterBoundariesAreValidated",
+        "status": "通过"
+      },
+      {
+        "name": "reportDescriptionBoundaryAcceptsTwoHundredRejectsTwoHundredOne",
+        "status": "通过"
+      },
+      {
+        "name": "crossOrderAutomaticReviewRetriesDoNotDuplicateOrHang",
+        "status": "通过"
+      },
+      {
+        "name": "schedulerRunOnceFillsMissingReviewsAndIsIdempotent",
+        "status": "通过"
+      },
+      {
+        "name": "migrationRerunPreservesCanonicalHistoryAndConstraint",
+        "status": "通过"
+      },
+      {
+        "name": "reportExactlyTwentyFourHoursOldIsOutsideTheDuplicateWindow",
+        "status": "通过"
+      },
+      {
+        "name": "reportRequiresSessionAndUsesSessionReporterIdentity",
+        "status": "通过"
+      },
+      {
+        "name": "anonymousAndSpoofedReviewerRequestsUseSessionIdentity",
+        "status": "通过"
+      }
+    ]
+  },
+  "com.campusmarket.m08admin.Sprint2ContentGovernanceTest": {
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "source": "TEST-com.campusmarket.m08admin.Sprint2ContentGovernanceTest.xml",
+    "methods": [
+      {
+        "name": "concurrentAdjudicationsApplyDispositionCreditAndAuditOnce",
+        "status": "通过"
+      }
+    ]
+  },
+  "com.campusmarket.m10audit.M07ReportAuditAcceptanceTest": {
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "source": "TEST-com.campusmarket.m10audit.M07ReportAuditAcceptanceTest.xml",
+    "methods": [
+      {
+        "name": "realReportsDeduplicateTimeoutAndRollback",
+        "status": "通过"
+      }
+    ]
+  }
+}

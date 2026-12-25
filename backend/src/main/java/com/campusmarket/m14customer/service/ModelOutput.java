@@ -130,6 +130,7 @@ public class ModelOutput {
                 case "rule:credit" -> "平台信誉分规则";
                 case "rule:report" -> "平台举报规则";
                 case "rule:block" -> "平台拉黑规则";
+                case "rule:privacy" -> "平台隐私规则";
                 case "guide:search" -> "首页搜索筛选";
                 case "guide:wanted" -> "求购专区";
                 default -> throw new IllegalArgumentException();

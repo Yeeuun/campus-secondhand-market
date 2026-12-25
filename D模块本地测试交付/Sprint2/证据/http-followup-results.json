@@ -1,0 +1,68 @@
+{
+  "database": "campus_market_d_sprint2_test",
+  "results": [
+    {
+      "id": "D06-05-before",
+      "eligible": true,
+      "submit": 201
+    },
+    {
+      "id": "D06-05-after",
+      "eligible": false,
+      "submit": 409
+    },
+    {
+      "id": "D06-04-http-race",
+      "statuses": [
+        201,
+        409,
+        409,
+        409,
+        409,
+        409,
+        409,
+        409
+      ],
+      "reviews": 1
+    },
+    {
+      "id": "D07-08-http",
+      "first": 8,
+      "second": 9,
+      "statuses": [
+        201,
+        201
+      ]
+    },
+    {
+      "id": "D07-09-http-race",
+      "statuses": [
+        201,
+        201,
+        201,
+        201,
+        201,
+        201,
+        201,
+        201
+      ],
+      "reports": 1
+    },
+    {
+      "id": "DX-05-mysql-race",
+      "statuses": [
+        200,
+        409
+      ],
+      "state": [
+        "processed",
+        "off_shelf",
+        "75",
+        "1",
+        "1"
+      ],
+      "scoreBefore": 85
+    }
+  ],
+  "mockOnly": true
+}
