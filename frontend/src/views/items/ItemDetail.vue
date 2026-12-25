@@ -11,13 +11,22 @@
       <div class="b-detail">
         <!-- 图片区 -->
         <div>
-          <img
+          <button
             v-if="activeImage && !mainImageFailed"
-            :src="activeImage"
-            :alt="item.title"
-            class="b-main-img"
-            @error="mainImageFailed = true"
-          />
+            type="button"
+            class="b-main-img-btn"
+            title="点击查看大图"
+            aria-label="点击查看商品大图"
+            @click="openPreview"
+          >
+            <img
+              :src="activeImage"
+              :alt="item.title"
+              class="b-main-img"
+              @error="mainImageFailed = true"
+            />
+            <span class="b-zoom-tip" aria-hidden="true">点击查看大图</span>
+          </button>
           <div v-else class="b-main-img b-img-fallback">
             {{ activeImage ? '图片加载失败' : '卖家未上传商品图' }}
           </div>
@@ -143,17 +152,54 @@
         </div>
       </section>
     </template>
+
+    <!-- 大图预览：遮罩层挂到 body，避免被详情网格的 overflow 裁切 -->
+    <Teleport to="body">
+      <div
+        v-if="previewOpen"
+        class="b-preview"
+        role="dialog"
+        aria-modal="true"
+        aria-label="商品大图预览"
+        @click.self="closePreview"
+      >
+        <button class="b-preview-close" type="button" aria-label="关闭大图" @click="closePreview">×</button>
+        <button
+          v-if="previewTotal > 1"
+          class="b-preview-nav is-prev"
+          type="button"
+          aria-label="上一张"
+          @click.stop="stepPreview(-1)"
+        >‹</button>
+        <img
+          v-if="activeImage"
+          :src="activeImage"
+          :alt="item.title"
+          class="b-preview-img"
+          @click.stop
+        />
+        <button
+          v-if="previewTotal > 1"
+          class="b-preview-nav is-next"
+          type="button"
+          aria-label="下一张"
+          @click.stop="stepPreview(1)"
+        >›</button>
+        <p class="b-preview-hint">{{ previewHintText }}</p>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
 import { creditClient } from '../../api/credit.js'
 import CreditBadge from '../../components/CreditBadge.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getItem, addFavorite, removeFavorite, changeItemStatus, getConversationEligibility, listRelatedItems } from '../../api/m02/index.js'
 import { getMe } from '../../api/m01/index.js'
 import { STATUS_TEXT, STATUS_CLASS, conditionText } from '../../utils/items.js'
+import { canPreviewImage, stepImageIndex, resolvePreviewKey, previewHint } from '../../utils/itemImagePreview.js'
 import { rememberViewedItem } from '../../utils/recommendationPrefs.js'
 import AiCustomerDialog from '../../components/m14/AiCustomerDialog.vue'
 import { useAiAvailability } from '../../composables/useAiAvailability.js'
@@ -185,6 +231,42 @@ let itemLoad = 0
 const mainImageFailed = ref(false)
 const thumbFailed = ref({})
 watch(activeImage, () => { mainImageFailed.value = false })
+
+/** 大图预览：点击主图打开遮罩层，Esc 或点空白关闭，多图可左右切换 */
+const previewOpen = ref(false)
+const previewTotal = computed(() => {
+  const images = item.value?.images
+  return Array.isArray(images) ? images.length : 0
+})
+const previewHintText = computed(() => previewHint(imageIndex.value, previewTotal.value))
+
+function openPreview() {
+  if (!canPreviewImage(activeImage.value)) return
+  previewOpen.value = true
+}
+
+function closePreview() {
+  previewOpen.value = false
+}
+
+function stepPreview(delta) {
+  imageIndex.value = stepImageIndex(imageIndex.value, delta, previewTotal.value)
+}
+
+function onPreviewKey(event) {
+  const action = resolvePreviewKey(event.key)
+  if (!action) return
+  event.preventDefault()
+  if (action === 'close') closePreview()
+  else stepPreview(action === 'next' ? 1 : -1)
+}
+
+watch(previewOpen, (open) => {
+  if (typeof document === 'undefined') return
+  document.body.style.overflow = open ? 'hidden' : ''
+  if (open) window.addEventListener('keydown', onPreviewKey)
+  else window.removeEventListener('keydown', onPreviewKey)
+})
 const statusText = computed(() => STATUS_TEXT[item.value.status] || item.value.status)
 const statusClass = computed(() => STATUS_CLASS[item.value.status] || '')
 const myId = computed(() => (me.value && (me.value.userId ?? me.value.id)) || null)
@@ -306,6 +388,14 @@ onMounted(async () => {
   }
 })
 
+/** 离开详情页时释放预览层的键盘监听与滚动锁，避免影响其他页面 */
+onUnmounted(() => {
+  if (typeof document !== 'undefined') {
+    window.removeEventListener('keydown', onPreviewKey)
+    document.body.style.overflow = ''
+  }
+})
+
 /** 从“相关推荐”跳转到另一件商品时复用同一组件，需要按新 ID 重新加载 */
 watch(() => route.params.id, (id, previous) => {
   if (id && String(id) !== String(previous)) {
@@ -394,6 +484,28 @@ watch(() => route.params.id, (id, previous) => {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
+.b-main-img-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.b-zoom-tip {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.55);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
 .b-main-img {
   width: 100%;
   height: 300px;
@@ -401,6 +513,85 @@ watch(() => route.params.id, (id, previous) => {
   background: #f8fafc;
   border: 1px solid #f1f5f9;
   border-radius: 16px;
+}
+
+.b-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgba(2, 6, 23, 0.86);
+}
+
+.b-preview-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  cursor: default;
+}
+
+.b-preview-close {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  width: 40px;
+  height: 40px;
+  font-size: 24px;
+  line-height: 1;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.b-preview-close:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.b-preview-nav {
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  font-size: 26px;
+  line-height: 1;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.b-preview-nav:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.b-preview-nav.is-prev {
+  left: 22px;
+}
+
+.b-preview-nav.is-next {
+  right: 22px;
+}
+
+.b-preview-hint {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: rgba(248, 250, 252, 0.86);
+  background: rgba(15, 23, 42, 0.5);
+  border-radius: 999px;
+  transform: translateX(-50%);
 }
 
 .b-thumbs {
