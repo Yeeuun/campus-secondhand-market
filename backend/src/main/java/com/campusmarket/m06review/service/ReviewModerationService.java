@@ -20,6 +20,11 @@ public class ReviewModerationService {
         return review;
     }
     public List<Review> history(long after, int limit) { return reviews.history(after, limit); }
+    public boolean isHidden(long id) { return reviews.isHidden(id); }
+    public com.campusmarket.integration.abcd.support.Page<JdbcReviewRepository.ModerationReview> listForModeration(
+            String status, String keyword, int size, int offset) {
+        return reviews.listForModeration(status, keyword, size, offset);
+    }
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean hide(long id, LocalDateTime now) { return reviews.hide(id, now); }
 }

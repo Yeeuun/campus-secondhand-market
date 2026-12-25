@@ -84,6 +84,14 @@ function categoryFromApi(row) {
 }
 
 export const httpAdminApi = {
+  async listModeration(kind, { page = 1, size = 20, status = 'all', keyword = '' } = {}) {
+    const resource = kind === 'review' ? 'reviews' : 'wanted-posts'
+    const params = new URLSearchParams({ page, size, status, keyword })
+    const result = await request('/admin/' + resource + '?' + params)
+    if (!result || !Array.isArray(result.items)) throw new Error('内容治理列表格式不正确。')
+    return result
+  },
+
   async lookupModerationTarget(kind, id) {
     const resource = kind === 'review' ? 'reviews' : 'wanted-posts'
     return request('/admin/' + resource + '/' + encodeURIComponent(id))
@@ -97,6 +105,10 @@ export const httpAdminApi = {
 
   async listAiAudits() {
     return asRows(await request('/admin/ai-audits', { signal: AbortSignal.timeout(10_000) }), 'AI 审核')
+  },
+
+  async getAiAuditHistory(targetType, targetId) {
+    return asRows(await request('/admin/ai-audits/' + encodeURIComponent(targetType) + '/' + encodeURIComponent(targetId)), 'AI 审核历史')
   },
 
   async reviewConversationAudit(id, decision, reason) {
@@ -123,6 +135,14 @@ export const httpAdminApi = {
 
   async listProducts() {
     return asRows(await request('/admin/items/audit'), '商品审核')
+  },
+
+  async getProductDetail(id) {
+    return request('/items/' + encodeURIComponent(id))
+  },
+
+  async getReportDetail(id) {
+    return request('/admin/reports/' + encodeURIComponent(id))
   },
 
   async reviewProduct(id, decision, reason) {

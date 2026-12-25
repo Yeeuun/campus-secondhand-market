@@ -298,6 +298,11 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         return itemRepository.findAllForAdminAudit();
     }
 
+    @Override
+    public String findAdminCoverUrl(long itemId) {
+        return itemImageRepository.findCoverUrl(itemId);
+    }
+
     /** 审核通过只改变审核状态，不把卖家自行下架的商品重新上架。 */
     @Transactional
     @Override
