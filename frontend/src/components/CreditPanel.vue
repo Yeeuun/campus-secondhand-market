@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch, onUnmounted } from 'vue'
 import CreditBadge from './CreditBadge.vue'
+import StatusMessage from './StatusMessage.vue'
 import { useCreditRefresh } from '../utils/useCreditRefresh.js'
 const props = defineProps({ client: { type: Object, required: true }, userId: { type: Number, required: true }, refreshKey: { type: Number, default: 0 } })
 const items = ref([]), total = ref(0), page = ref(1), loading = ref(false), error = ref('')
@@ -22,26 +23,78 @@ onUnmounted(() => { generation++ })
 </script>
 
 <template>
-  <section class="d-credit-panel">
-    <h2>我的信誉分</h2>
-    <CreditBadge :client="client" :user-id="userId" :refresh-key="refreshKey" />
-    <p class="d-help">初始 100 分，范围 0～120 分。好评 +2，中评 0，差评 -5，超时默认好评 +1。恶意爽约或违规举报成立扣 10～20 分。</p>
-    <h3>信用变动明细</h3>
-    <div :aria-busy="loading">
+  <section class="d-credit-panel ui-card" aria-labelledby="credit-title">
+    <header class="ui-heading credit-heading">
+      <h1 id="credit-title">我的信誉分</h1>
+      <p>查看当前信誉等级和每一次分数变动。</p>
+    </header>
+    <section class="credit-overview" aria-labelledby="credit-overview-title">
+      <h2 id="credit-overview-title">信誉概览</h2>
+      <CreditBadge :client="client" :user-id="userId" :refresh-key="refreshKey" />
+      <p class="credit-help">初始 100 分，范围 0～120 分。好评 +2，中评 0，差评 -5，超时默认好评 +1。恶意爽约或违规举报成立扣 10～20 分。</p>
+    </section>
+    <section class="credit-history" aria-labelledby="credit-history-title" :aria-busy="loading">
+      <h2 id="credit-history-title">信用变动明细</h2>
+      <p class="history-description">按记录查看变动原因、分数和时间。</p>
       <p v-if="loading" role="status">正在加载信用明细…</p>
-      <div v-else-if="error" role="alert"><p class="d-error">{{ error }}</p><button type="button" @click="load">重新加载</button></div>
-      <p v-else-if="!items.length" class="d-notice">暂无信用变动记录。</p>
-      <ol v-else class="d-credit-logs">
+      <div v-else-if="error" class="history-state"><StatusMessage kind="error">{{ error }}</StatusMessage><button class="m01-button" type="button" @click="load">重新加载</button></div>
+      <p v-else-if="!items.length" class="history-empty">暂无信用变动记录。</p>
+      <ol v-else class="d-credit-logs credit-logs">
         <li v-for="entry in items" :key="entry.id">
-          <div><strong>{{ reasons[entry.reasonType] || entry.reasonType }}</strong><span class="d-credit-delta">{{ entry.delta > 0 ? '+' : '' }}{{ entry.delta }} 分</span></div>
-          <p>变更后 {{ entry.balance }} 分 · 关联记录 #{{ entry.refId }}</p>
-          <p v-if="entry.voided" class="d-help">对应评价已隐藏，其计分权重已剔除；本条保留原始变动记录。</p>
-          <time :datetime="entry.createdAt">{{ entry.createdAt?.replace('T', ' ').slice(0, 19) }}</time>
+          <div class="entry-main">
+            <strong>{{ reasons[entry.reasonType] || entry.reasonType }}</strong>
+            <p>变更后 {{ entry.balance }} 分 · 关联记录 #{{ entry.refId }}</p>
+            <p v-if="entry.voided" class="credit-help">对应评价已隐藏，其计分权重已剔除；本条保留原始变动记录。</p>
+          </div>
+          <div class="entry-meta">
+            <span class="d-credit-delta" :data-direction="entry.delta > 0 ? 'up' : entry.delta < 0 ? 'down' : 'neutral'">{{ entry.delta > 0 ? '+' : '' }}{{ entry.delta }} 分</span>
+            <time :datetime="entry.createdAt">{{ entry.createdAt?.replace('T', ' ').slice(0, 19) }}</time>
+          </div>
         </li>
       </ol>
       <nav v-if="total > 10 && !loading" class="d-pagination" aria-label="信用明细分页">
-        <button type="button" :disabled="page === 1" @click="turn(-1)">上一页</button><span>第 {{ page }} 页，共 {{ total }} 条</span><button type="button" :disabled="page * 10 >= total" @click="turn(1)">下一页</button>
+        <button class="m01-button" type="button" :disabled="page === 1" @click="turn(-1)">上一页</button><span>第 {{ page }} 页，共 {{ total }} 条</span><button class="m01-button" type="button" :disabled="page * 10 >= total" @click="turn(1)">下一页</button>
       </nav>
-    </div>
+    </section>
   </section>
 </template>
+
+<style scoped>
+.d-credit-panel { min-width: 0; color: #334155; }
+.credit-heading { margin-bottom: 24px; }
+.credit-overview, .credit-history { min-width: 0; border-top: 1px solid #edf0f5; padding-top: 22px; }
+.credit-history { margin-top: 24px; }
+h2 { margin: 0; color: #1e293b; font-size: 16px; font-weight: 600; }
+.credit-overview :deep(.d-credit-badge) {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px;
+  margin: 12px 0; padding: 0; border: 0; background: transparent;
+  color: #475569; font-size: 14px;
+}
+.credit-overview :deep(.d-credit-badge strong) { color: #1e293b; font-size: 30px; font-weight: 600; }
+.credit-overview :deep(.d-credit-label) { background: #eef2ff; color: #4338ca; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
+.credit-overview :deep(.d-credit-label[data-low="true"]) { background: #fff0d6; color: #75440c; }
+.credit-overview :deep(.d-credit-warning) { color: #75440c; font-size: 13px; line-height: 1.6; }
+.credit-help, .history-description { color: #64748b; font-size: 12px; line-height: 1.7; margin: 8px 0 0; overflow-wrap: anywhere; }
+.history-description { margin-bottom: 16px; }
+.credit-logs { margin: 0; }
+.credit-logs li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 15px 0; border-bottom: 1px solid #edf0f5; }
+.credit-logs li:first-child { border-top: 1px solid #edf0f5; }
+.credit-logs li > .entry-main { display: block; min-width: 0; overflow-wrap: anywhere; }
+.entry-main strong { color: #1e293b; font-size: 14px; font-weight: 600; }
+.entry-main p { margin: 5px 0 0; font-size: 12px; color: #64748b; line-height: 1.6; }
+.entry-meta { display: grid; justify-items: end; gap: 5px; flex-shrink: 0; }
+.entry-meta time { color: #64748b; font-size: 12px; }
+.d-credit-delta { font-size: 14px; font-weight: 600; color: #475569; }
+.d-credit-delta[data-direction="up"] { color: #047857; }
+.d-credit-delta[data-direction="down"] { color: #b42335; }
+.history-empty { padding: 24px 0; color: #64748b; font-size: 13px; }
+.history-state { display: grid; justify-items: start; gap: 10px; }
+.d-pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; color: #64748b; font-size: 12px; }
+.d-pagination .m01-button, .history-state .m01-button { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+.m01-button:disabled { opacity: .55; }
+@media (max-width: 760px) {
+  .credit-logs li { flex-wrap: wrap; }
+  .entry-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+  .d-pagination { justify-content: flex-start; }
+}
+</style>

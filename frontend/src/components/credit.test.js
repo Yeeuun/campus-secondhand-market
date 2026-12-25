@@ -47,7 +47,7 @@ test('credit logs handle empty and failed responses and clear private data on ac
   const client = { credit: vi.fn().mockResolvedValue({ score: 100 }), creditLogs: vi.fn().mockRejectedValueOnce(new Error('登录已失效')).mockResolvedValue({ items: [], total: 0 }) }
   const wrapper = mount(CreditPanel, { props: { client, userId: 1 } }); await flushPromises()
   expect(wrapper.text()).toContain('登录已失效')
-  await wrapper.get('.d-credit-panel > div button').trigger('click'); await flushPromises()
+  await wrapper.get('.history-state button').trigger('click'); await flushPromises()
   expect(wrapper.text()).toContain('暂无信用变动记录')
   await wrapper.setProps({ userId: 2 }); await flushPromises()
   expect(client.creditLogs).toHaveBeenLastCalledWith({ page: 1, pageSize: 10 })
