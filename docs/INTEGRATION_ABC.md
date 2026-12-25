@@ -33,7 +33,7 @@ C 已在 `OrderModuleCollaborationService.findPendingTradeItemIds(long sellerId)
 |---|---|---|
 | A | `V001__m01_auth.sql`、`V002__m05_messages.sql` | `user`、验证码、`conversation`、`message` |
 | A | `V003__m01_bio.sql`、`V004__m05_system_notice.sql`、`V005__m01_m05_timestamps.sql` | 简介、系统通知、时间戳增量 |
-| B | `V006__m02_m03_item.sql` | `item`、`item_image`、`favorite` |
+| B | `V017__m02_m03_item.sql`、`V018__m03_keyword_subscription.sql` | `item`、`item_image`、`favorite`、`keyword_subscription` |
 | C | `database/migrations/drafts/V007__m04_trade_order.sql` | 正式迁移草案；尚未执行、正式编号仍待全组确认 |
 | C | `database/local-test/m04/02_trade_order.sql` | 旧本地测试脚本；不应用于本次 ABC 初始化 |
 

@@ -14,6 +14,7 @@ import com.campusmarket.m02item.repository.ItemRepository;
 import com.campusmarket.m02item.support.BizException;
 import com.campusmarket.m02item.support.ErrorCode;
 import com.campusmarket.m10audit.AiAuditIntake;
+import com.campusmarket.m13block.service.BlockService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 /**
@@ -63,8 +65,15 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
     private final SubscriptionMatchPort subscriptionMatch;
     /** M11 独立个人系统通知批量入口；正式集成环境必须存在，缺失时发布失败而非静默跳过。 */
     private final SubscriptionNotificationPort subscriptionNotification;
+
+    /** M13 拉黑关系：列表/检索按卖家整批排除；独立部署时可能缺席。 */
+    private final ObjectProvider<BlockService> blockService;
     /** 独立测试模式：没有 M01 账号服务，允许账号状态查询降级为「有效」。 */
     private final boolean standaloneMode;
+    /** M04 未启用时的降级告警只打一次：详情页会反复调用，避免刷屏。 */
+    private final AtomicBoolean orderQueryAbsentWarned = new AtomicBoolean();
+    private final AtomicBoolean orderCloseAbsentWarned = new AtomicBoolean();
+    private final AtomicBoolean blockAbsentWarned = new AtomicBoolean();
 
     public ItemService(ItemRepository itemRepository,
                        ItemImageRepository itemImageRepository,
@@ -82,6 +91,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
                        ObjectProvider<AiAuditIntake> aiAudit,
                        SubscriptionMatchPort subscriptionMatch,
                        SubscriptionNotificationPort subscriptionNotification,
+                       ObjectProvider<BlockService> blockService,
                        org.springframework.core.env.Environment environment) {
         this.itemRepository = itemRepository;
         this.itemImageRepository = itemImageRepository;
@@ -99,6 +109,7 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         this.aiAudit = aiAudit;
         this.subscriptionMatch = subscriptionMatch;
         this.subscriptionNotification = subscriptionNotification;
+        this.blockService = blockService;
         this.standaloneMode = java.util.Arrays.asList(environment.getActiveProfiles())
                 .contains("m02-standalone");
     }
@@ -472,14 +483,40 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
 
     /** 检索列表只返回在售商品，支持关键词、分类、价格区间与成色多选。 */
     public PageResult<ItemCardVO> list(ItemQuery query) {
+        return list(query, null);
+    }
+
+    /**
+     * SRS V2.11 M13 可见性：查看者与卖家存在任一方向拉黑关系时，普通列表与搜索结果都不展示该卖家的商品。
+     * 排除条件下推到 SQL（count 与分页同源），保证 total 与实际条数一致。
+     * 详情、公开主页以及历史订单/会话/收藏直达不受影响，互动限制仍由 M04/M05 各自校验。
+     */
+    public PageResult<ItemCardVO> list(ItemQuery query, Long viewerId) {
         query.normalize();
         checkPriceRange(query);
         query.setStatus(ItemStatus.ON_SALE);
-        long total = itemRepository.count(query);
+        Set<Long> excludedSellers = blockedCounterparts(viewerId);
+        long total = itemRepository.count(query, excludedSellers);
         List<ItemCardVO> items = total == 0
                 ? Collections.emptyList()
-                : itemRepository.findCards(query, query.getOffset(), query.getPageSize());
+                : itemRepository.findCards(query, query.getOffset(), query.getPageSize(), excludedSellers);
         return PageResult.of(items, total, query.getPage(), query.getPageSize());
+    }
+
+    /** 与查看者存在任一方向拉黑关系的用户集合；未登录、无关系或 M13 未装配时返回空集合。 */
+    private Set<Long> blockedCounterparts(Long viewerId) {
+        if (viewerId == null || viewerId <= 0) {
+            return Collections.emptySet();
+        }
+        BlockService blocks = blockService == null ? null : blockService.getIfAvailable();
+        if (blocks == null) {
+            // M13 缺席时无法判断拉黑关系：保持原可见性并留痕，避免详情/列表整体不可用
+            if (blockAbsentWarned.compareAndSet(false, true)) {
+                log.warn("M13 拉黑服务未装配，商品列表暂不做拉黑过滤；正式集成需保证 M13 同包装配");
+            }
+            return Collections.emptySet();
+        }
+        return blocks.relatedUserIds(viewerId);
     }
 
     /** 我的发布：包含在售、已售与已下架。 */
@@ -764,7 +801,14 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
 
     private boolean hasRelatedOrder(Long itemId, Long viewerId) {
         OrderQueryPort port = orderQuery.getIfAvailable();
-        return port != null && port.hasRelatedOrder(itemId, viewerId);
+        if (port == null) {
+            if (orderQueryAbsentWarned.compareAndSet(false, true)) {
+                log.warn("M04 订单模块未启用（m04.order.enabled=false），已售商品对买家的可见性按无权查看降级；"
+                        + "集成与演示环境需显式设置 M04_ORDER_ENABLED=true");
+            }
+            return false;
+        }
+        return port.hasRelatedOrder(itemId, viewerId);
     }
 
     /** 会话参与者查询失败时按不可见降级，避免因 M05 不可用导致详情整页报错。 */
@@ -915,6 +959,9 @@ public class ItemService implements ItemTradePort, ItemGovernancePort, ItemAudit
         OrderClosePort orderPort = orderClose.getIfAvailable();
         if (orderPort != null) {
             orderPort.closePendingForOffShelf(itemId);
+        } else if (orderCloseAbsentWarned.compareAndSet(false, true)) {
+            log.warn("M04 订单模块未启用（m04.order.enabled=false），商品下架不会关闭该商品的待确认订单；"
+                    + "集成与演示环境需显式设置 M04_ORDER_ENABLED=true");
         }
         ConversationPort conversationPort = conversation.getIfAvailable();
         if (conversationPort != null) {

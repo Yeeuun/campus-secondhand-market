@@ -56,12 +56,13 @@
           <label class="b-label">价格（元）*</label>
           <input
             v-model="form.price"
-            type="number"
-            min="0"
-            max="99999.99"
-            step="0.01"
+            type="text"
+            inputmode="decimal"
+            maxlength="9"
             placeholder="0.00"
             class="b-input"
+            @blur="normalizePrice"
+            @keyup.enter="normalizePrice"
           />
         </div>
         <div class="b-group">
@@ -174,7 +175,7 @@ import ImageUploader from '../../components/items/ImageUploader.vue'
 import BaseSelect from '../../components/items/BaseSelect.vue'
 import { getItem, publishItem, updateItem, listCategories, assistItemPublish } from '../../api/m02/index.js'
 import { contactWantedBuyer, getWantedRecommendations } from '../../api/wanted.js'
-import { CONDITION_OPTIONS } from '../../utils/items.js'
+import { CONDITION_OPTIONS, normalizePriceInput } from '../../utils/items.js'
 import { wantedConditionLabel } from '../../utils/wanted.js'
 
 const route = useRoute()
@@ -202,13 +203,13 @@ const assistNotice = computed(() => {
   return '未配置 AI 模型，以下为本地规则建议'
 })
 
-/** 下拉选项：首项为占位提示，配合校验阻止空提交 */
+/** 下拉选项：首项是占位文字（disabled + hidden，不出现在可选列表里），配合校验阻止空提交 */
 const categoryOptions = computed(() => [
-  { value: null, label: '请选择分类' },
+  { value: null, label: '请选择分类', disabled: true, hidden: true },
   ...categories.value.map((c) => ({ value: c.id, label: c.name }))
 ])
 const conditionOptions = [
-  { value: null, label: '请选择成色' },
+  { value: null, label: '请选择成色', disabled: true, hidden: true },
   ...CONDITION_OPTIONS.map((c) => ({ value: c.value, label: c.label }))
 ]
 
@@ -220,6 +221,10 @@ const form = reactive({
   description: '',
   imageUrls: []
 })
+
+function normalizePrice() {
+  form.price = normalizePriceInput(form.price)
+}
 
 function validate() {
   const title = form.title.trim()

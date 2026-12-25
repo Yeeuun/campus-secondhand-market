@@ -58,11 +58,11 @@ public class ItemController {
         return ApiResponse.ok(itemService.update(id, request, userId));
     }
 
-    /** FR-P1-03-01/05：检索在售商品，支持关键词、分类、价格区间与成色多选。 */
+    /** FR-P1-03-01/05：检索在售商品，支持关键词、分类、价格区间与成色多选；按 M13 拉黑关系过滤卖家。 */
     @GetMapping
     public ApiResponse<PageResult<ItemCardVO>> list(ItemQuery query, HttpSession session) {
-        currentUser.requireUserId(session);
-        return ApiResponse.ok(itemService.list(query));
+        Long userId = currentUser.requireUserId(session);
+        return ApiResponse.ok(itemService.list(query, userId));
     }
 
     /** FR-P1-02-03：我的发布，包含已售与已下架。 */

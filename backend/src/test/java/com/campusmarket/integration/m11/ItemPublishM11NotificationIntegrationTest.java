@@ -100,7 +100,7 @@ class ItemPublishM11NotificationIntegrationTest {
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(null), provider(null), provider(null),
                 provider(null), provider(accountLock), provider(null), provider(null),
-                subscriptionMatch, adapter, new MockEnvironment());
+                subscriptionMatch, adapter, provider(null), new MockEnvironment());
     }
 
     private static UserDirectoryService.User active(long id) {

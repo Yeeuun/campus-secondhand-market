@@ -34,6 +34,9 @@ public class BlockService {
     public boolean hasBlocked(long actor,long target) { return blocks.outgoing(actor,target); }
     public Set<Long> blockedRelations(long actor,Collection<Long> targets) { return blocks.related(actor,targets,true); }
     public Set<Long> activelyBlocked(long actor,Collection<Long> targets) { return blocks.related(actor,targets,false); }
+    /** 与 actor 存在任一方向拉黑关系的全部用户 ID：列表/检索按卖家整批排除用。 */
+    @Transactional(readOnly=true)
+    public Set<Long> relatedUserIds(long actor) { return blocks.allRelated(actor); }
     private void validate(long actor,long target) {
         if(target<=0) throw M01Exception.invalid("用户 ID 必须为正整数");
         if(actor==target) throw M01Exception.invalid("不能拉黑自己");

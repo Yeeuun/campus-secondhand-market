@@ -184,7 +184,7 @@ B 侧的执行情况：
 
 ## 数据库与配置
 
-- 迁移：`database/migrations/drafts/V006__m02_m03_item.sql`。B 已从 V003 草案改为 V006，正式编号仍待团队确认。只建 `item`、`item_image`、`favorite`，不建 `user`/`category`，跨模块 ID 暂为逻辑引用。删除表仅限可丢弃的隔离库，不得用于已有业务库。
+- 迁移（2026-12-24 已按团队号段迁入正式目录）：`database/migrations/V017__m02_m03_item.sql`（`item`、`item_image`、`favorite`）、`V018__m03_keyword_subscription.sql`（`keyword_subscription`）、`V019__m11_wanted_condition_expectation.sql`（给 `V014` 的 `wanted_post` 补 `condition_expectation`）。只建上述表，不建 `user`/`category`，跨模块 ID 仍为逻辑引用、不建物理外键。空库执行顺序与存量环境口径见 `docs/DATABASE_ACCESS.md`；已用本机 MySQL 8 空库按 `V001→V010→V011→V013→V014→V017→V018→V019` 实跑验证，三张表及补列均生成，重复执行幂等。删除表仅限可丢弃的隔离库，不得用于已有业务库。
 - 演示数据：`database/seed/m02_m03_demo.sql`，幂等，只写上述三表；`/uploads/demo/*.jpg` 为本机预览图片，被 `.gitignore` 排除，不入库。
 - 配置项（均有默认值，不改团队 `application.yml`）：`m02.upload-dir`（默认 `./uploads`）、`m02.allowed-image-types`（默认 `jpg,jpeg,png`）、`m02.dev-auth`（默认关闭）。
 - 上传体积通过 `UploadWebConfig` 的 `MultipartConfigElement` Bean 设为单张 5MB、单请求 60MB。若团队后续在 `application.yml` 统一配置 `spring.servlet.multipart`，删除该 Bean 即可。
@@ -200,6 +200,21 @@ B 侧四处调用（推荐 `ItemRecommendationService`、相关推荐 `ItemRelat
 
 所以正式集成环境缺 M13 = 启动报错，等价于 fail-closed；B 的“未装配放行”分支只在 B 独立运行（模块单测、`m02-standalone`）时可达。若团队要显式化，可加 `campus.market.block.absent-policy=fail-closed|allow`（默认 fail-closed，standalone profile 配 allow），B 侧只需改四处判断分支。
 - `m02.dev-auth=true` 时 B 原型可启用 `DevAuthFilter`，用 `X-Debug-User-Id`/`X-Debug-Role` 模拟身份。集成分支 `application.yml` 明确关闭，前端也不注入这些请求头；正式环境绝不能开启。
+
+## 列表与检索的 M13 双向可见性（SRS V2.11）
+
+`GET /api/v1/items` 由 `ItemService.list(ItemQuery, viewerId)` 统一处理普通列表与搜索结果，服务端在分页前排除与查看者存在**任一方向**拉黑关系的卖家：
+
+- 关系集合来自 `BlockService.relatedUserIds(long actor)`：`SELECT blocked_id FROM user_block WHERE blocker_id=? UNION SELECT blocker_id FROM user_block WHERE blocked_id=?`，分别命中 `pk_m13_user_block(blocker_id, blocked_id)` 与 `idx_m13_blocked_blocker(blocked_id, blocker_id)`。
+- 与 A 侧 `blockedRelations(actor, targets)` 的分工：后者需要先给出候选集合，用于推荐、求购撮合等「逐个候选判断」场景；列表/检索需要在取页之前整批排除卖家，用前者一次拿到全集。两者用途不同，保留并存，不互相替代。
+- 排除条件下推到 `count` 与 `findCards` 的同一条 SQL（`AND it.seller_id NOT IN (...)`），因此 `total` 与分页条数同源，不会出现「页内少两条、总数没变」。
+- 不受影响：`GET /items/{id}` 详情、公开主页 `by-seller`、收藏直达列表；新会话/消息/下单仍由 M04/M05 各自校验。
+
+**失败语义**：`relatedUserIds` 抛异常时异常直接上抛（接口 5xx），**不降级成未过滤结果**——若吞掉异常返回全量商品，等于在故障期把互相拉黑的双方重新暴露，且 `count`/`findCards` 一次都不会被调用。用例见 `ItemListBlockQueryFailureTest`（4 条：列表失败、检索失败、正常路径下排除集合同时传给 count 与分页、M13 未装配时的既有降级）。
+
+**未装配与配置边界**：完整应用缺 M13 会启动失败（见上节），因此 `blockedCounterparts` 里「未装配则空集合 + WARN」只在 `m02-standalone`/模块单测可达。
+
+**已知风险（暂不重写）**：`NOT IN` 列表长度与查看者拉黑数量线性相关。拉黑几十到几百时单次查询在毫秒级且命中索引；若实际数据量到达千级，需要按真实执行计划评估改为 `NOT EXISTS` 子查询或分片。暂保持现状，等数据量与慢查询日志给出信号再动。
 
 ## 前端接入
 
