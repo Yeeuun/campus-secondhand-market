@@ -1,6 +1,8 @@
 -- ============================================================
 -- 校园二手交易平台 · 结构基线（Sprint2 冻结版）
--- 来源：campus_market_sprint2 只读导出，22 张表，无视图/触发器/存储过程
+-- 来源：campus_market_sprint2 只读导出 22 张表 + V016 内联的 2 张 M09 维护表
+--       （credit_maintenance / credit_backfill_lock），共 24 张表 + schema_version，
+--       无视图/触发器/存储过程
 -- 规则：本文件一经冻结【不要在部署时修改】。它已包含 database/migrations
 --       V001–V019 的全部最终结果；后续新增变更按团队号段写 V02x__*.sql，
 --       由 deploy/db-apply.ps1 应用到已有库（本文件里的版本无需重跑）。
@@ -101,6 +103,30 @@ CREATE TABLE IF NOT EXISTS `conversation` (
   CONSTRAINT `ck_conversation_cursors` CHECK (((`buyer_read_id` >= 0) and (`seller_read_id` >= 0))),
   CONSTRAINT `ck_conversation_participants` CHECK ((`buyer_id` <> `seller_id`))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+-- M09 信誉回填维护（来自 database/migrations/V016__m09_credit_maintenance.sql，已内联）
+CREATE TABLE IF NOT EXISTS `credit_maintenance` (
+  `id` int NOT NULL,
+  `paused` tinyint(1) NOT NULL DEFAULT '0',
+  `last_review_id` bigint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `ck_credit_maintenance_id` CHECK ((`id` = 1)),
+  CONSTRAINT `ck_credit_maintenance_cursor` CHECK ((`last_review_id` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/* 单行状态表：多实例共享暂停状态与回填游标，重启后保持 */
+INSERT IGNORE INTO `credit_maintenance` (`id`,`paused`,`last_review_id`) VALUES (1,0,0);
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `credit_backfill_lock` (
+  `id` int NOT NULL,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `ck_credit_backfill_lock_id` CHECK ((`id` = 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/* 回填分页串行化用；与 credit_maintenance 分开，暂停时仍能被在线请求读取 */
+INSERT IGNORE INTO `credit_backfill_lock` (`id`) VALUES (1);
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -424,5 +450,17 @@ CREATE TABLE IF NOT EXISTS `schema_version` (
   PRIMARY KEY (`version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 INSERT IGNORE INTO `schema_version` (`version`) VALUES ('V100__baseline_sprint2');
+-- 以下版本的结构结果已包含在上面的建表语句里，登记后可避免 db-apply 重复执行
+INSERT IGNORE INTO `schema_version` (`version`) VALUES
+  ('V001__create_category_and_audit_log'),
+  ('V010__m08_audit_log_detail'),
+  ('V011__m10_ai_audit_record'),
+  ('V013__m10_conversation_risk_delivery'),
+  ('V014__m11_wanted_post'),
+  ('V015__m09_credit_rules_v27'),
+  ('V016__m09_credit_maintenance'),
+  ('V017__m02_m03_item'),
+  ('V018__m03_keyword_subscription'),
+  ('V019__m11_wanted_condition_expectation');
 
 SET FOREIGN_KEY_CHECKS = 1;

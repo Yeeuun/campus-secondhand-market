@@ -159,7 +159,7 @@ docker compose -f deploy/docker/docker-compose.yml ps
 docker compose -f deploy/docker/docker-compose.yml logs -f backend
 ```
 
-首次启动时 `db` 容器会自动执行 `initdb/01_schema.sql` 和 `02_config_seed.sql`，建出 22 张表 + 分类字典 + 管理员账号。
+首次启动时 `db` 容器会自动执行 `initdb/01_schema.sql` 和 `02_config_seed.sql`，建出 24 张业务表 + `schema_version` + 分类字典 + 管理员账号。
 
 > 镜像构建要连外网拉 Maven 依赖和 npm 包，香港节点一般没问题；如果卡在 `dependency:go-offline`，多半是网络，重试或换源。
 
@@ -187,7 +187,8 @@ docker compose -f deploy/docker/docker-compose.yml exec -T db \
 | 注册 → 收验证码 | QQ 邮箱收到邮件（首次从新 IP 发信可能触发 QQ 安全验证，需网页端确认） |
 | 登录后刷新 | 不掉登录态（掉了说明 Cookie/secure 与协议不匹配） |
 | 发布商品传图 | 图片能显示（`/uploads/...` 200） |
-| `docker compose exec db mysql -e "select count(*) from schema_version"` | 至少 1 条 `V100__baseline_sprint2` |
+| `docker compose exec db mysql -e "select version from schema_version"` | 有 `V100__baseline_sprint2`，且 V001–V019 都已登记（共 11 条） |
+| `docker compose exec db mysql -e "select * from credit_maintenance"` | 有 `id=1, paused=0, last_review_id=0` 一行（M09 回填维护表，缺失会让管理员回填接口 500） |
 
 ## 6. 日常运维
 
@@ -211,7 +212,7 @@ docker compose -f deploy/docker/docker-compose.yml exec -T db \
 
 | | 作用 | 谁用 |
 |---|---|---|
-| `deploy/docker/initdb/01_schema.sql` | **新建库的唯一入口**，已包含 `database/migrations` 里 V001–V019 的全部最终结果（22 张表） | 首次部署、重建环境 |
+| `deploy/docker/initdb/01_schema.sql` | **新建库的唯一入口**，已包含 `database/migrations` 里 V001–V019 的全部最终结果（24 张表，含内联的 V016 两张 M09 维护表） | 首次部署、重建环境 |
 | `database/migrations/V0xx__*.sql` | 团队在**已有库**上继续演进的变更记录（当前号段到 V019） | 本地开发、线上增量变更 |
 
 规则：
