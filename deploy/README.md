@@ -207,7 +207,25 @@ docker compose -f deploy/docker/docker-compose.yml exec -T db \
 
 ## 7. 以后要改数据库
 
-见 `database/migrations/README.md`。要点：**基线永不修改**，新变更以 `V<日期>_<序号>__描述.sql` 放进 `database/migrations/`，用 `deploy/db-apply.ps1` 应用并登记到 `schema_version`。
+两套东西各有分工，不要混：
+
+| | 作用 | 谁用 |
+|---|---|---|
+| `deploy/docker/initdb/01_schema.sql` | **新建库的唯一入口**，已包含 `database/migrations` 里 V001–V019 的全部最终结果（22 张表） | 首次部署、重建环境 |
+| `database/migrations/V0xx__*.sql` | 团队在**已有库**上继续演进的变更记录（当前号段到 V019） | 本地开发、线上增量变更 |
+
+规则：
+
+1. `01_schema.sql` 冻结后**不要在部署时改它**；新增表/列时两边都要动——先按团队号段写 `V02x__*.sql`，需要重建环境时再重新生成基线。
+2. 线上增量变更前先备份（第 5 节第 6 小节的 `mysqldump`），再：
+
+```powershell
+pwsh -File deploy\db-apply.ps1 -Container campusmarket-db-1
+```
+
+脚本按 `schema_version` 只跑没应用过的版本。注意：**已经体现在 `01_schema.sql` 里的 V001–V019 不需要再跑**，`db-apply` 只处理基线之后的新版本。
+
+3. 详细规范见 `database/migrations/README.md`（由负责数据库的同学维护）。
 
 ## 8. 常见故障
 
