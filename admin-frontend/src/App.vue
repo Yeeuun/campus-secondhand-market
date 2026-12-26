@@ -33,6 +33,8 @@ const productsById = computed(() => new Map(products.value.map((row) => [row.id,
 const reportsById = computed(() => new Map(reports.value.map((row) => [row.id, row])))
 const categories = ref([])
 const users = ref([])
+const usersError = ref('')
+const usersLoading = ref(false)
 const auditPage = ref({ items: [], page: 1, size: 20, total: 0 })
 const recentLogs = ref([])
 const loadingLogs = ref(false)
@@ -48,7 +50,13 @@ const form = reactive({ name: '', parentId: null, sort: 10, enabled: true, decis
 const pageTitle = computed(() => navItems.find((item) => item.id === page.value)?.label ?? '工作台')
 const filteredProducts = computed(() => products.value.filter((x) => filters.products === 'all' || x.auditStatus === filters.products))
 const filteredReports = computed(() => reports.value.filter((x) => filters.reports === 'all' || x.status === filters.reports))
-const filteredUsers = computed(() => users.value.filter((x) => `${x.name} ${x.email} ${x.id}`.toLowerCase().includes(filters.users.toLowerCase())))
+// 用户搜索：支持昵称、邮箱、用户 ID（可写成 #1004），忽略大小写与首尾空格
+const userQuery = computed(() => filters.users.trim().replace(/^#+/, '').toLowerCase())
+const filteredUsers = computed(() => {
+  const keyword = userQuery.value
+  if (!keyword) return users.value
+  return users.value.filter((x) => [x.name, x.nickname, x.email, x.id].some((field) => String(field ?? '').toLowerCase().includes(keyword)))
+})
 const auditPageCount = computed(() => Math.max(1, Math.ceil(auditPage.value.total / auditPage.value.size)))
 const filteredLogs = computed(() => auditPage.value.items.filter((x) => `${x.actor} ${x.action} ${x.target} ${x.reason}`.toLowerCase().includes(filters.logs.toLowerCase())))
 
@@ -75,6 +83,20 @@ function openDialog(kind, row = null, decision = '') {
   form.reason = ''
 }
 function closeDialog() { dialog.open = false }
+// 用户列表单独加载：接口失败时只在用户治理页提示，不再让整页数据一起变空、也不吞掉错误
+async function loadUsers() {
+  usersLoading.value = true
+  usersError.value = ''
+  try {
+    users.value = await adminApi.listUsers()
+  } catch (error) {
+    users.value = []
+    usersError.value = error.message || '用户列表加载失败'
+    if (error.status === 401 || error.status === 403) handleError(error)
+  } finally {
+    usersLoading.value = false
+  }
+}
 async function loadAll() {
   if (adminApiMode !== 'mock') {
     const identity = await httpAdminApi.getCurrentIdentity()
@@ -84,8 +106,9 @@ async function loadAll() {
     }
   }
   access.value = 'ready'
-  const [s, p, r, c, u] = await Promise.all([adminApi.getSummary(), adminApi.listProducts(), adminApi.listReports(), adminApi.listCategories(), adminApi.listUsers(), loadAuditPage(1), page.value === 'ai-audits' && loadAiAudits()])
-  summary.value = s; products.value = p; reports.value = r; categories.value = c; users.value = u
+  loadUsers()
+  const [s, p, r, c] = await Promise.all([adminApi.getSummary(), adminApi.listProducts(), adminApi.listReports(), adminApi.listCategories(), loadAuditPage(1), page.value === 'ai-audits' && loadAiAudits()])
+  summary.value = s; products.value = p; reports.value = r; categories.value = c
 }
 function loadAiAudits() {
   if (aiAuditRequest) return aiAuditRequest
@@ -409,10 +432,11 @@ onMounted(refresh)
         </section>
 
         <section v-else-if="page === 'users'" class="page-content">
-          <div class="page-intro"><div><h2>用户治理</h2><p>查看用户并执行封禁或解封。</p></div><span class="count-pill">{{ filteredUsers.length }} 位用户</span></div>
-          <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.users" placeholder="搜索昵称、邮箱或用户 ID" /></label></div><div class="table-wrap"><table><thead><tr><th>用户</th><th>注册时间</th><th v-if="!adminUserHttpMode">举报记录</th><th>账号状态</th><th class="align-right">操作</th></tr></thead><tbody>
+          <div class="page-intro"><div><h2>用户治理</h2><p>查看用户并执行封禁或解封；可按昵称、邮箱或用户 ID（如 #1004）搜索。</p></div><span class="count-pill">{{ filteredUsers.length }} 位用户<span v-if="userQuery"> / 共 {{ users.length }} 位</span></span></div>
+          <p v-if="usersError" class="inline-alert" role="alert">用户列表加载失败：{{ usersError }} <button class="button button-quiet" @click="loadUsers()">重试</button></p>
+          <div class="panel table-panel"><div class="toolbar"><label class="search-box"><span>⌕</span><input v-model="filters.users" placeholder="搜索昵称、邮箱或用户 ID（#1004）" /><button v-if="filters.users" type="button" class="search-clear" aria-label="清空搜索" @click="filters.users = ''">×</button></label><span class="read-only-tag">{{ usersLoading ? '加载中…' : `共 ${users.length} 位` }}</span></div><div class="table-wrap"><table><thead><tr><th>用户</th><th>注册时间</th><th v-if="!adminUserHttpMode">举报记录</th><th>账号状态</th><th class="align-right">操作</th></tr></thead><tbody>
             <tr v-for="row in filteredUsers" :key="row.id"><td><div class="user-cell"><span class="user-avatar">{{ row.name.slice(0,1) }}</span><div><strong>{{ row.name }}</strong><small>{{ row.email }} · #{{ row.id }}</small></div></div></td><td class="table-time">{{ row.joinedAt }}</td><td v-if="!adminUserHttpMode">{{ row.reports }} 条</td><td><span class="status" :class="`status-${row.status}`">{{ statusLabel(row.status) }}</span></td><td class="align-right"><span v-if="row.role === 'admin'">管理员</span><button v-else-if="row.status === 'active'" class="button button-danger-light" @click="openDialog('user', row, 'ban')">封禁用户</button><button v-else-if="row.status === 'banned'" class="button button-quiet" @click="openDialog('user', row, 'unban')">解除封禁</button></td></tr>
-            <tr v-if="!filteredUsers.length"><td colspan="5"><div class="empty-state">没有找到用户</div></td></tr>
+            <tr v-if="!filteredUsers.length"><td colspan="5"><div class="empty-state"><template v-if="usersError">用户列表没有加载成功，请按上面的提示重试。</template><template v-else-if="userQuery">没有匹配「{{ filters.users.trim() }}」的用户；当前共 {{ users.length }} 位，清空搜索可查看全部。</template><template v-else-if="usersLoading">正在加载用户…</template><template v-else>暂无用户</template></div></td></tr>
           </tbody></table></div></div>
         </section>
 
