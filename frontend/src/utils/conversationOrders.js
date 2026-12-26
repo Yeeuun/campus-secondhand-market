@@ -41,8 +41,24 @@ export function conversationOrderActions(order, scope, blocked) {
   if (!matchesConversationOrder(order, scope)) return []
   // FR-P2-13-03 permits rejecting or cancelling an existing request after blocking.
   if (scope.role === 'seller' && order.status === 'pending_confirm') return blocked ? ['reject'] : ['accept', 'reject']
-  if (scope.role === 'buyer' && ['pending_confirm', 'pending_trade'].includes(order.status)) return ['cancel']
+  if (order.status === 'pending_trade') {
+    const progress = conversationTradeProgress(order, scope)
+    return [...(progress === 'awaiting-self' ? ['complete'] : []), ...(scope.role === 'buyer' ? ['cancel'] : [])]
+  }
+  if (scope.role === 'buyer' && order.status === 'pending_confirm') return ['cancel']
   return []
+}
+
+export function conversationTradeProgress(order, scope) {
+  if (!matchesConversationOrder(order, scope)) return null
+  if (order.status === 'completed') return 'completed'
+  if (order.status !== 'pending_trade' || !['buyer', 'seller'].includes(scope.role) ||
+      !Object.hasOwn(order, 'buyerConfirmedAt') || !Object.hasOwn(order, 'sellerConfirmedAt')) return null
+  const own = scope.role === 'buyer' ? order.buyerConfirmedAt : order.sellerConfirmedAt
+  const other = scope.role === 'buyer' ? order.sellerConfirmedAt : order.buyerConfirmedAt
+  if (own && !other) return 'awaiting-other'
+  if (!own) return 'awaiting-self'
+  return 'awaiting-refresh'
 }
 
 // Keep every ongoing order visible. Completed and closed orders remain available on demand.

@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { listOrders, getOrder, acceptOrder, rejectOrder, cancelOrder } from '../../api/orders.js'
-import { conversationOrderScope, matchesConversationOrder, loadConversationOrders, conversationOrderActions, groupConversationOrders } from '../../utils/conversationOrders.js'
+import { listOrders, getOrder, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../../api/orders.js'
+import { conversationOrderScope, matchesConversationOrder, loadConversationOrders, conversationOrderActions, conversationTradeProgress, groupConversationOrders } from '../../utils/conversationOrders.js'
 import { ORDER_STATUS, formatDateTime, appointmentExpired } from '../../utils/orderPresentation.js'
 import { startPolling } from '../../utils/messages.js'
 import OrderDetailDialog from './OrderDetailDialog.vue'
@@ -54,7 +54,7 @@ function acceptHint(order) {
 }
 async function operate(order, action) {
   if (busy.value || !actions(order).includes(action) || (action === 'accept' && !canAccept(order))) return
-  const labels = { accept: '确认订单', reject: '拒绝订单', cancel: '取消订单' }
+  const labels = { accept: '确认接单', reject: '拒绝订单', cancel: '取消订单', complete: '确认交易完成' }
   sequence++
   busy.value = true
   actionError.value = ''
@@ -64,15 +64,20 @@ async function operate(order, action) {
       confirmButtonText: labels[action], cancelButtonText: '返回', type: 'warning'
     })
     if (!alive || !actions(order).includes(action) || (action === 'accept' && !canAccept(order))) return
-    await ({ accept: acceptOrder, reject: rejectOrder, cancel: cancelOrder })[action](order.orderId)
-    if (alive) { notice.value = '订单 #' + order.orderId + ' 操作成功。'; emit('changed') }
+    const result = await ({ accept: acceptOrder, reject: rejectOrder, cancel: cancelOrder, complete: completeOrder })[action](order.orderId)
+    if (alive) {
+      notice.value = action === 'complete'
+        ? (result?.status === 'completed' ? '订单 #' + order.orderId + ' 已完成，可展开其他订单查看。' : '订单 #' + order.orderId + ' 已确认，等待对方确认。')
+        : '订单 #' + order.orderId + ' 操作成功。'
+      emit('changed')
+    }
   } catch (error) {
     if (alive && error !== 'cancel' && error !== 'close') {
       actionError.value = error.message || '订单操作失败，请刷新后重试。'
       emit('changed')
     }
   } finally {
-    if (alive) { busy.value = false; await reload() }
+    if (alive) { busy.value = false; await reload(); if (detailOpen.value && detailId.value) await viewOrder({ orderId: detailId.value }) }
   }
 }
 async function viewOrder(order) {
@@ -116,12 +121,16 @@ async function viewOrder(order) {
         <span>面交 {{ formatDateTime(order.appointTime) }}</span>
         <span>地点 {{ order.appointPlace || '—' }}</span>
       </div>
+      <p v-if="conversationTradeProgress(order, scope) === 'awaiting-other'" class="trade-progress" role="status">我已确认交易完成，等待对方确认</p>
+      <p v-else-if="conversationTradeProgress(order, scope) === 'awaiting-refresh'" class="trade-progress" role="status">双方已确认，等待订单状态更新</p>
+      <p v-else-if="conversationTradeProgress(order, scope) === 'completed'" class="trade-progress" role="status">交易已完成</p>
+      <p v-else-if="order.status === 'pending_trade' && !conversationTradeProgress(order, scope)" class="order-hint">确认状态暂不可用，请刷新订单。</p>
       <p v-if="order.status === 'pending_confirm' && scope.role === 'seller' && acceptHint(order)" class="order-hint">{{ acceptHint(order) }}</p>
       <div class="order-controls" :id="'order-actions-' + order.orderId" :class="{ 'mobile-open': mobileOpen.has(order.orderId) }">
         <button type="button" @click="viewOrder(order)">查看订单</button>
         <button v-for="action in actions(order)" :key="action" type="button"
-          :class="{ primary: action === 'accept' }" :disabled="busy || (action === 'accept' && !canAccept(order))"
-          @click="operate(order, action)">{{ ({ accept: '确认订单', reject: '拒绝订单', cancel: '取消订单' })[action] }}</button>
+          :class="{ primary: action === 'accept' || action === 'complete' }" :disabled="busy || (action === 'accept' && !canAccept(order))"
+          @click="operate(order, action)">{{ busy ? '处理中…' : ({ accept: '确认接单', reject: '拒绝订单', cancel: '取消订单', complete: '确认交易完成' })[action] }}</button>
       </div>
     </article>
       </div>
@@ -159,5 +168,6 @@ async function viewOrder(order) {
 .order-controls button.primary { color: white; background: #4f46e5; }
 .order-controls button:disabled { opacity: .55; cursor: not-allowed; }
 .order-error, .order-hint { margin: 4px 0 0; color: #92400e; font-size: 12px; }
+.trade-progress { margin:0; color:#0f766e; font-size:12px; font-weight:600; }
 .order-error { color: #9f1239; }
 </style>

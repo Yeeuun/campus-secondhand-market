@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { conversationOrderScope, matchesConversationOrder, loadConversationOrders, conversationOrderActions, groupConversationOrders } from '../src/utils/conversationOrders.js'
+import { conversationOrderScope, matchesConversationOrder, loadConversationOrders, conversationOrderActions, conversationTradeProgress, groupConversationOrders } from '../src/utils/conversationOrders.js'
 
 const buyer = { itemId: 10, buyer: true, peer: { id: 2 } }
 const seller = { itemId: 10, buyer: false, peer: { id: 1 } }
@@ -39,6 +39,33 @@ test('role and block boundaries retain cancellation and rejection of existing or
   assert.deepEqual(conversationOrderActions({ ...order, status: 'pending_trade' }, b, true), ['cancel'])
   assert.deepEqual(conversationOrderActions({ ...order, status: 'cancelled' }, s, false), [])
   assert.deepEqual(conversationOrderActions({ ...order, buyerId: 9 }, s, false), [])
+})
+
+test('both participants can confirm pending trade once, even after blocking', () => {
+  const b = conversationOrderScope(buyer, 1), s = conversationOrderScope(seller, 2)
+  const trade = { ...order, status: 'pending_trade', buyerConfirmedAt: null, sellerConfirmedAt: null }
+  assert.equal(conversationTradeProgress(trade, b), 'awaiting-self')
+  assert.deepEqual(conversationOrderActions(trade, b, true), ['complete', 'cancel'])
+  assert.deepEqual(conversationOrderActions(trade, s, true), ['complete'])
+  const buyerFirst = { ...trade, buyerConfirmedAt: '2026-12-24T12:00:00' }
+  assert.equal(conversationTradeProgress(buyerFirst, b), 'awaiting-other')
+  assert.deepEqual(conversationOrderActions(buyerFirst, b, true), ['cancel'])
+  assert.deepEqual(conversationOrderActions(buyerFirst, s, true), ['complete'])
+  const sellerFirst = { ...trade, sellerConfirmedAt: '2026-12-24T12:00:00' }
+  assert.equal(conversationTradeProgress(sellerFirst, s), 'awaiting-other')
+  assert.deepEqual(conversationOrderActions(sellerFirst, s, true), [])
+  assert.deepEqual(conversationOrderActions(sellerFirst, b, true), ['complete', 'cancel'])
+  const both = { ...buyerFirst, sellerConfirmedAt: '2026-12-24T12:01:00' }
+  assert.equal(conversationTradeProgress(both, b), 'awaiting-refresh')
+  assert.deepEqual(conversationOrderActions(both, b, false), ['cancel'])
+  for (const status of ['completed', 'cancelled', 'rejected']) {
+    assert.ok(!conversationOrderActions({ ...both, status }, b, false).includes('complete'))
+    assert.ok(!conversationOrderActions({ ...both, status }, s, false).includes('complete'))
+  }
+  assert.equal(conversationTradeProgress({ ...both, status: 'completed', buyerConfirmedAt: null, sellerConfirmedAt: null }, b), 'completed')
+  assert.deepEqual(conversationOrderActions({ ...trade, sellerId: 3 }, b, false), [])
+  assert.equal(conversationTradeProgress({ ...trade, sellerId: 3 }, b), null)
+  assert.equal(conversationTradeProgress({ ...order, status: 'pending_trade' }, b), null)
 })
 
 test('keeps every ongoing order and separates history without choosing a single order', () => {
