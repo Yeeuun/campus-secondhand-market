@@ -154,6 +154,10 @@ tbody tr:hover { background: #f8faff; }
 .search-box { min-height: 38px; border: 1px solid #e6e9f0; border-radius: 8px; display: flex; align-items: center; gap: 7px; padding: 0 10px; color: #9aa4b2; min-width: 245px; }
 .search-box input { border: 0; outline: 0; background: transparent; font-size: var(--text-body); width: 100%; color: #334155; }
 .search-box input::placeholder { color: #a7afbc; }
+.search-clear { border: 0; background: transparent; color: #9aa4b2; font-size: 15px; line-height: 1; padding: 0 2px; }
+.search-clear:hover { color: #525bbf; }
+.inline-alert { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid #f6cfd2; border-radius: 10px; background: #fff6f6; color: #b42333; font-size: var(--text-body); }
+.inline-alert .button { margin-left: auto; }
 .read-only-tag { background: #f2f4f7; color: #8792a3; }
 .nowrap { white-space: nowrap; }
 .action-label { font-size: var(--text-small); color: #344159; }
