@@ -200,9 +200,9 @@ onMounted(loadOrders)
   min-width: 0;
 }
 .page-intro { display: block; height: auto; padding: 0; border-radius: 0; background: transparent; color: #0f172a; }
-.back-link { display: inline-block; margin: 0 0 18px; padding: 4px 0; border: 0; background: transparent; color: #526789; font-size: 12px; cursor: pointer; }
-.back-link:hover { color: #4338ca; }
-.back-link:focus-visible { outline: 2px solid #6366f1; outline-offset: 3px; border-radius: 3px; }
+.back-link { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; margin: 0 0 18px; padding: 0 16px; border: 1px solid #d5dfeb; border-radius: 16px; background: #fff; color: #24466e; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 5px #253b6408; }
+.back-link:hover { color: #3730a3; background: #f5f7ff; border-color: #b8c5df; }
+.back-link:focus-visible { outline: 2px solid #6366f1; outline-offset: 3px; }
 .page-intro h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; line-height: 1.4; letter-spacing: .025em; color: #1e293b; }
 .page-intro p { margin: 0; color: #64748b; font-size: 12px; line-height: 1.6; letter-spacing: 0; }
 .orders-panel { margin-top: 24px; border-radius: 23px; }
