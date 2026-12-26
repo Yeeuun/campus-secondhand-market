@@ -1,5 +1,6 @@
 <template>
   <div class="b-card">
+    <div class="back-row"><ProfileBackLink /></div>
     <div class="b-head">
       <div class="b-head-text">
         <h2 class="b-head-title">我的发布</h2>
@@ -59,6 +60,7 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import ProfileBackLink from '../../components/ProfileBackLink.vue'
 import { useRouter } from 'vue-router'
 import { listMyItems, changeItemStatus } from '../../api/m02/index.js'
 import { STATUS_TEXT, STATUS_CLASS } from '../../utils/items.js'
@@ -136,6 +138,7 @@ onMounted(() => load(1))
 </script>
 
 <style scoped>
+.back-row { margin: 0 0 4px; }
 .b-card {
   --b-primary: #4f46e5;
   --b-line: #e2e8f0;

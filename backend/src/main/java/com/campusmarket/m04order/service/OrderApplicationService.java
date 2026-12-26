@@ -245,12 +245,13 @@ public class OrderApplicationService {
         if (orderId < 1) throw new IllegalArgumentException("Invalid order ID");
         TradeOrder order = orders.findById(orderId).orElseThrow(OrderNotFoundException::new);
         OrderParticipantRules.requireView(userId, order.getBuyerId(), order.getSellerId());
+        var names = identity.publicNicknames(List.of(order.getBuyerId(), order.getSellerId()));
         return new OrderDetail(order.getId(), order.getItemId(), order.getItemTitleSnapshot(),
                 order.getItemPriceSnapshot(), order.getItemCoverSnapshot(), order.getBuyerId(), order.getSellerId(),
                 order.getStatus().getValue(), order.getAppointTime(), order.getAppointPlace(), order.getCreatedAt(),
                 order.getAgreedAt(), order.getBuyerConfirmedAt(), order.getSellerConfirmedAt(), order.getCompletedAt(),
                 order.getCancelBy() == null ? null : order.getCancelBy().getValue(), order.getCancelReason(),
-                order.getCancelledAt(), order.getUpdatedAt());
+                order.getCancelledAt(), order.getUpdatedAt(), names.get(order.getBuyerId()), names.get(order.getSellerId()));
     }
 
     @Transactional(readOnly = true)
@@ -270,11 +271,15 @@ public class OrderApplicationService {
         } else {
             throw new IllegalArgumentException("role must be buyer or seller");
         }
+        rows.forEach(row -> OrderParticipantRules.requireView(userId, row.getBuyerId(), row.getSellerId()));
+        var participantIds = rows.stream().flatMap(row -> java.util.stream.Stream.of(row.getBuyerId(), row.getSellerId()))
+                .distinct().toList();
+        var names = identity.publicNicknames(participantIds);
         List<OrderSummary> summaries = rows.stream().map(row -> {
-            OrderParticipantRules.requireView(userId, row.getBuyerId(), row.getSellerId());
             return new OrderSummary(row.getId(), row.getItemId(), row.getItemTitleSnapshot(), row.getItemPriceSnapshot(), row.getItemCoverSnapshot(), row.getBuyerId(),
                     row.getSellerId(), row.getStatus().getValue(), row.getAppointTime(),
-                    row.getAppointPlace(), row.getBuyerConfirmedAt(), row.getSellerConfirmedAt());
+                    row.getAppointPlace(), row.getBuyerConfirmedAt(), row.getSellerConfirmedAt(),
+                    names.get(row.getBuyerId()), names.get(row.getSellerId()));
         }).toList();
         return new OrderListResponse(summaries, total);
     }

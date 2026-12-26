@@ -33,27 +33,34 @@
   line-height: 1.6;
   color: #64748b;
 }
+/* 全站唯一返回键外观：与 components/ProfileBackLink.vue 保持一致（46px 高、16px 圆角、白底） */
 .ui-page-back {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  margin-bottom: 16px;
-  padding: 8px 16px 8px 14px;
+  justify-content: center;
+  min-height: 46px;
+  margin-bottom: 18px;
+  padding: 0 16px;
   font: inherit;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
-  color: #475569;
+  line-height: 1.2;
+  color: #24466e;
   background: #fff;
-  border: 1px solid #dce2ec;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  border: 1px solid #d5dfeb;
+  border-radius: 16px;
+  box-shadow: 0 2px 5px #253b6408;
   cursor: pointer;
+  transition: background .18s, border-color .18s, color .18s;
 }
 .ui-page-back:hover {
-  color: #4338ca;
-  background: #f1f5ff;
-  border-color: #bec9ef;
+  color: #3730a3;
+  background: #f5f7ff;
+  border-color: #b8c5df;
+}
+.ui-page-back:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 3px;
 }
 @media (max-width: 760px) {
   :root .m01-shell .ui-page { padding: 30px 18px 38px; }

@@ -46,11 +46,13 @@ function compile(path, dependencies = {}) {
   return module.exports.default
 }
 const Dialog = compile('../src/components/orders/CreateOrderDialog.vue')
+const BackLink = compile('../src/components/ProfileBackLink.vue')
 const Stub = defineComponent({ render: () => null })
 const Orders = compile('../src/views/orders/OrdersView.vue', {
   '../../components/orders/CreateOrderDialog.vue': Dialog,
   '../../components/orders/OrderCard.vue': Stub,
   '../../components/orders/OrderDetailDialog.vue': Stub,
+  '../../components/ProfileBackLink.vue': BackLink,
 })
 const renderer = createRenderer({
   createElement: type => ({ type, children: [], props: {}, listeners: {}, addEventListener(name, fn) { this.listeners[name] = fn }, removeEventListener() {} }),
@@ -86,21 +88,28 @@ test('orders list has a heading, role tabs and a back button', async () => {
   try {
     assert.match(textOf(root), /我的订单/)
     assert.ok(find(root, node => node.type === 'button' && node.props.id === 'buyer-tab'))
-    assert.ok(find(root, node => node.type === 'button' && node.props.class === 'back-link'))
+    assert.ok(find(root, node => node.type === 'button' && node.props.class === 'profile-back-link'))
   } finally { app.unmount() }
 })
 
-test('orders back uses site history and falls back to items for direct or report entries', async () => {
+test('orders back button returns to the personal homepage', async () => {
   const originalWindow = globalThis.window
   const { root, app } = await mount()
   try {
-    const back = find(root, node => node.type === 'button' && node.props.class === 'back-link')
+    const back = find(root, node => node.type === 'button' && node.props.class === 'profile-back-link')
+    assert.match(textOf(back), /返回个人主页/)
     state.navigation = []
+    // 从其它页面（例如商品详情）进入订单页时，统一落到个人主页
     for (const previous of ['/items/42?tab=detail', '', '/reports/new?targetId=42', 'https://example.com', '//example.com']) {
       globalThis.window = { history: { state: { back: previous } } }
       back.props.onClick()
     }
-    assert.deepEqual(state.navigation, ['back', '/items', '/items', '/items', '/items'])
+    assert.deepEqual(state.navigation, ['/me', '/me', '/me', '/me', '/me'])
+    // 上一页正好是个人主页时走历史回退，避免历史里堆积重复的 /me
+    state.navigation = []
+    globalThis.window = { history: { state: { back: '/me' } } }
+    back.props.onClick()
+    assert.deepEqual(state.navigation, ['back'])
   } finally {
     if (originalWindow === undefined) delete globalThis.window
     else globalThis.window = originalWindow
@@ -119,6 +128,10 @@ async function enterAndSubmit(root) {
 
 test('order entry opens valid IDs, clears query on close, and switches products', async () => {
   const { root, app } = await mount({ itemId: '123', keep: 'yes' })
+  const today = new Date()
+  const timeInput = find(root, node => node.type === 'input' && node.props.id === 'appoint-time')
+  assert.equal(timeInput.props.type, 'datetime-local')
+  assert.equal(timeInput.props.min, `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}T00:00`)
   assert.match(textOf(find(root, node => node.type === 'dialog')), /商品 #123/)
   const close = find(root, node => node.type === 'button' && textOf(node) === '返回')
   close.props.onClick(); await flush()

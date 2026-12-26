@@ -1,5 +1,6 @@
 <template>
   <div class="wanted-page">
+    <div v-if="isMine" class="back-row"><ProfileBackLink /></div>
     <section class="wanted-hero">
       <div>
         <span class="wanted-tag">校内求购专区</span>
@@ -120,6 +121,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BaseSelect from '../../components/items/BaseSelect.vue'
+import ProfileBackLink from '../../components/ProfileBackLink.vue'
 import { listCategories } from '../../api/m02/index.js'
 import {
   closeWantedPost, contactWantedBuyer, createWantedPost, getWantedMatches, listMyWantedPosts,
@@ -345,6 +347,7 @@ watch(() => route.name, async () => {
 <style scoped>
 /* 与「逛商品」页一致：同一内容宽度（1180 / 28）与左右留白 */
 .wanted-page { width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px 28px 48px; color: #1e293b; }
+.back-row { margin: 0 0 4px; }
 .wanted-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 30px 32px; border-radius: 24px; color: white; background: linear-gradient(125deg, #4f46e5, #2563eb 62%, #0ea5c6); box-shadow: 0 12px 28px #4f46e526; }
 .wanted-tag { display: inline-block; padding: 4px 11px; margin-bottom: 12px; border: 1px solid #ffffff55; border-radius: 999px; background: #ffffff1c; font-size: 12px; }
 .wanted-hero h1 { margin: 0 0 9px; font-size: 25px; line-height: 1.35; }
