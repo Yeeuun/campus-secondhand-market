@@ -1,0 +1,36 @@
+[
+  {
+    "case": "type",
+    "http": 400,
+    "code": "INVALID_INPUT",
+    "before": 14,
+    "after": 14
+  },
+  {
+    "case": "zero",
+    "http": 400,
+    "code": "INVALID_INPUT",
+    "before": 14,
+    "after": 14
+  },
+  {
+    "case": "negative",
+    "http": 400,
+    "code": "INVALID_INPUT",
+    "before": 14,
+    "after": 14
+  },
+  {
+    "case": "reason",
+    "http": 400,
+    "code": "INVALID_INPUT",
+    "before": 14,
+    "after": 14
+  },
+  {
+    "case": "ban-diagnostic",
+    "http": 409,
+    "code": "CONVERSATION_REQUIRED",
+    "message": "订单通知需要已有合法会话"
+  }
+]

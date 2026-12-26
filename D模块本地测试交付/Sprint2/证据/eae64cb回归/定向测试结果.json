@@ -1,0 +1,177 @@
+{
+  "backend": [
+    {
+      "suite": "CreditBackfillMaintenanceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "writeRequiresCsrf",
+          "status": "通过"
+        },
+        {
+          "name": "anonymousCannotReadReviews",
+          "status": "通过"
+        },
+        {
+          "name": "completedOrderAllowsOneReviewAndDerivesRecipient",
+          "status": "通过"
+        },
+        {
+          "name": "reportDuplicateWithin24HoursReusesRecord",
+          "status": "通过"
+        },
+        {
+          "name": "outsiderCannotReview",
+          "status": "通过"
+        },
+        {
+          "name": "reconciliationDetectsAUserWithoutAnyLedgerAndKeepsWritesPaused",
+          "status": "通过"
+        },
+        {
+          "name": "backfillEndpointsRequireAdministratorAndCsrf",
+          "status": "通过"
+        },
+        {
+          "name": "backfillRejectsOnlineReviewsAndAutomaticallyReopensAfterSuccessfulReconciliation",
+          "status": "通过"
+        }
+      ]
+    },
+    {
+      "suite": "CreditIntegrationTest",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "reconciliationAcceptsVoidedReviewsAndRecalculationAfterUpperClamping",
+          "status": "通过"
+        },
+        {
+          "name": "concurrentPenaltyRetriesProduceOneLog",
+          "status": "通过"
+        },
+        {
+          "name": "aPausedRequestIsRejectedWhileAPageIsRunningRatherThanWaitingForItToReopen",
+          "status": "通过"
+        },
+        {
+          "name": "scoringFailureRollsBackReviewInsertAndLog",
+          "status": "通过"
+        },
+        {
+          "name": "reconciliationChecksHistoricalBalancesAndEffectiveWeightsIndependentlyOfTheSum",
+          "status": "通过"
+        },
+        {
+          "name": "pausingDrainsAnInFlightTransactionAndOtherInstancesObserveThePause",
+          "status": "通过"
+        },
+        {
+          "name": "concurrentHideOnlyAuditsAndRecalculatesOnce",
+          "status": "通过"
+        },
+        {
+          "name": "auditFailureRollsBackVisibilityScoreAndLogs",
+          "status": "通过"
+        },
+        {
+          "name": "backfillCursorSurvivesARepeatedStartAndResumesAcrossPages",
+          "status": "通过"
+        },
+        {
+          "name": "failedPageRollsBackItsCursorAndAllItsScoringButKeepsThePause",
+          "status": "通过"
+        },
+        {
+          "name": "manualRatingsAndNeutralEventAreRecorded",
+          "status": "通过"
+        },
+        {
+          "name": "pauseCoversReportPenaltiesDefaultReviewsAndHiddenReviewRecalculation",
+          "status": "通过"
+        },
+        {
+          "name": "hideReplaysCappedHistoryInsteadOfSimplyReversingWeight",
+          "status": "通过"
+        },
+        {
+          "name": "concurrentDifferentAccountsCanScoreNewSources",
+          "status": "通过"
+        },
+        {
+          "name": "concurrentReviewEventRetriesProduceOneLog",
+          "status": "通过"
+        },
+        {
+          "name": "effectiveReportDeductsOnceAndPendingOrInvalidPenaltiesFail",
+          "status": "通过"
+        }
+      ]
+    },
+    {
+      "suite": "ReviewReportBoundaryTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "writeRequiresCsrf",
+          "status": "通过"
+        },
+        {
+          "name": "anonymousCannotReadReviews",
+          "status": "通过"
+        },
+        {
+          "name": "completedOrderAllowsOneReviewAndDerivesRecipient",
+          "status": "通过"
+        },
+        {
+          "name": "reportDuplicateWithin24HoursReusesRecord",
+          "status": "通过"
+        },
+        {
+          "name": "outsiderCannotReview",
+          "status": "通过"
+        },
+        {
+          "name": "reportAtTwentyFourHoursCreatesANewReportRatherThanMerging(int, boolean)[1]",
+          "status": "通过"
+        },
+        {
+          "name": "reportAtTwentyFourHoursCreatesANewReportRatherThanMerging(int, boolean)[2]",
+          "status": "通过"
+        },
+        {
+          "name": "reportAtTwentyFourHoursCreatesANewReportRatherThanMerging(int, boolean)[3]",
+          "status": "通过"
+        },
+        {
+          "name": "sevenDayBoundaryHandsOffFromManualToDefaultAtTheExactMicrosecond(int, boolean)[1]",
+          "status": "通过"
+        },
+        {
+          "name": "sevenDayBoundaryHandsOffFromManualToDefaultAtTheExactMicrosecond(int, boolean)[2]",
+          "status": "通过"
+        },
+        {
+          "name": "sevenDayBoundaryHandsOffFromManualToDefaultAtTheExactMicrosecond(int, boolean)[3]",
+          "status": "通过"
+        }
+      ]
+    }
+  ],
+  "frontend": {
+    "file": "item-review-images.test.js",
+    "passed": 2,
+    "failed": 0
+  },
+  "note": "后端为指定套件及定向方法，含继承契约测试。未执行全量测试。前端仅运行评价图片组件。"
+}
