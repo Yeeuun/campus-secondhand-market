@@ -1,0 +1,22 @@
+[
+  {
+    "score": 59,
+    "status": "通过",
+    "dims": {
+      "width": 390,
+      "scroll": 390,
+      "body": 390
+    },
+    "riskBanner": true
+  },
+  {
+    "score": 60,
+    "status": "通过",
+    "dims": {
+      "width": 390,
+      "scroll": 390,
+      "body": 390
+    },
+    "riskBanner": true
+  }
+]

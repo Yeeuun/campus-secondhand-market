@@ -1,0 +1,74 @@
+{
+  "formal_srs": {
+    "name": "Campus_Secondhand_Sprint2_SRS_V2.10(1).docx",
+    "id": "XYJY-SRS-S2-2026-V2.10",
+    "sha256": "67bc641cec8eaa714da8699748032849631e5a482fcb7948eed0de7cda33a47a",
+    "sections": [
+      "1.3",
+      "2.2",
+      "4.1",
+      "4.2",
+      "5.1",
+      "6.2",
+      "7.1",
+      "7.3",
+      "8"
+    ]
+  },
+  "sprint1": {
+    "formal_v1_5_found": false,
+    "candidate": "Sprint1_需求规格说明书.1.0(1).docx",
+    "candidate_version": "V1.1",
+    "sha256": "bc4694f07abcff2bb8a3d6e15ad8541116239df2402bfdcd782d53e97cb04768",
+    "note": "仅作历史参考。V2.10 引用 V1.5，但本地、GitHub 搜索及邮件未取得正式原文。候选编号不能作为 V1.5 条款。V1.1 的 30 天与 V2.10 超 7 天默认评价存在差异，Sprint 2 以 V2.10 为准。"
+  },
+  "database": {
+    "baseline": "origin/ljy 5cdffd8",
+    "status": "失败",
+    "scope": "部署材料核对，不计入 53 条功能用例",
+    "requirements": "5.1、7.3",
+    "observed": [
+      "基线主目录为 V001、V010、V011、V013、V014、V015，多个必要表仍在 drafts，M09 草案 V010 与主序列 M08 V010 撞号。",
+      "V014 未含 wanted_post.condition_expectation，补列仍为 drafts/M11__wanted_condition_expectation_pending.sql，主序列未提供正式新增迁移。",
+      "CreditMySqlTest 明确使用草案 V008、V010 和 V015。独立验收库只读元数据确认所查表、credit_score、is_hidden、requested_delta、condition_expectation 与信用约束存在，未发现 flyway_schema_history。完整建库执行顺序无留存记录。",
+      "V015 要求已有信用表及 ck_credit_reason，执行后保留历史分值。重跑证据来自改写 DROP CHECK 的 H2 测试，不能代表 MySQL 空库全序列通过。"
+    ],
+    "sources": [
+      "database/migrations/README.md",
+      "database/migrations/V014__m11_wanted_post.sql",
+      "database/migrations/drafts/M11__wanted_condition_expectation_pending.sql",
+      "database/migrations/drafts/V010__m09_credit.sql",
+      "database/migrations/V010__m08_audit_log_detail.sql",
+      "database/migrations/V015__m09_credit_rules_v27.sql",
+      "CreditMySqlTest",
+      "Sprint2DRemainingAcceptanceTest.migrationRerunPreservesCanonicalHistoryAndConstraint"
+    ]
+  },
+  "ai_routes": {
+    "status": "部分符合",
+    "deployment_status": "失败",
+    "requirements": "4.2 AC-10-1 至 3、BR-P2-10-02、7.1、7.3",
+    "observed": [
+      "启动脚本显式配置 m10 到 fixtureaudit，目标为本机 18283 Mock；送审和超时降级有既有专项证据，未测量真实外部调用耗时。",
+      "启动脚本还配置 m14 到本机 Mock，未显式配置 m11、m12。V2.10 7.3 要求演示和验收显式配置三路；脚本不能证明这两路已启用。",
+      "m05.risk.enabled 在启动脚本中为 true。D 的既有测试聚焦举报送审，不能替代 M05 对话全量验收。",
+      "未保存完整运行时路由快照，无法确认启动进程是否继承了其他环境变量。本次未调用模型。"
+    ],
+    "sources": [
+      "backend/target/d-sprint2-local/start-backend.ps1",
+      "backend/target/d-sprint2-local/mock.py",
+      "DeepSeekAuditModel.ROUTE=m10",
+      "AiAuditAdminController",
+      "证据/JUnit结果摘录.json",
+      "证据/http-results.json"
+    ]
+  },
+  "interfaces": {
+    "requirements": "6.2",
+    "observed": [
+      "CreditController 映射 GET /api/v1/users/me/credit-logs 和 PUT /api/v1/admin/reviews/{id}/hide。",
+      "AiAuditAdminController 映射 /api/v1/admin/ai-audits。接口存在性与既有业务证据分别记录。"
+    ]
+  },
+  "scope": "仅复核既有记录、源码配置及数据库元数据，没有重跑测试或调用真实模型。"
+}

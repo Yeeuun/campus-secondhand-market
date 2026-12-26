@@ -13,7 +13,7 @@ const ownConfirmed = computed(() => props.role === 'buyer' ? !!props.order.buyer
 <template>
   <article class="order-card">
     <div class="order-card-top">
-      <div class="order-id"><span class="order-id-dot" aria-hidden="true"></span>订单 #{{ order.orderId }} <span class="middle-dot">·</span> 商品编号 {{ order.itemId }}</div>
+      <div class="order-id"><span class="order-id-dot" aria-hidden="true"></span>订单 #{{ order.orderId }}</div>
       <span class="status-pill" :class="`tone-${status.tone}`">{{ status.label }}</span>
     </div>
     <div class="order-card-body">
@@ -32,7 +32,11 @@ const ownConfirmed = computed(() => props.role === 'buyer' ? !!props.order.buyer
       </div>
     </div>
     <div class="order-card-bottom">
-      <div class="counterparty">{{ role === 'buyer' ? '卖家' : '买家' }}编号 {{ role === 'buyer' ? order.sellerId : order.buyerId }} <span>· 资料待 A 模块接入</span></div>
+      <div class="counterparty">{{ role === 'buyer' ? '卖家' : '买家' }}：
+        <RouterLink :to="{ name: 'public-profile', params: { id: role === 'buyer' ? order.sellerId : order.buyerId } }">
+          {{ (role === 'buyer' ? order.sellerNickname : order.buyerNickname) || '昵称暂不可用' }}
+        </RouterLink>
+      </div>
       <div class="order-actions">
         <button type="button" class="action-btn" @click="emit('detail', order.orderId)">查看详情</button>
         <button v-for="action in actions" :key="action" type="button" class="action-btn" :class="{ primary: action === 'accept' || action === 'complete' }" :disabled="busy" @click="emit('operate', { order, action })">{{ busy ? '处理中…' : ACTION_LABEL[action] }}</button>

@@ -1,0 +1,39 @@
+{
+  "status": "通过",
+  "steps": [
+    {
+      "step": "start-and-repeat",
+      "http": 200,
+      "paused": true,
+      "cursor": 0
+    },
+    {
+      "step": "paused-writes",
+      "review": 503,
+      "decision": 503,
+      "hide": 503,
+      "noWrites": true
+    },
+    {
+      "step": "reconciliation-fault",
+      "completed": false,
+      "mismatchUsers": 1
+    },
+    {
+      "step": "retry-reconcile",
+      "completed": true,
+      "checkedUsers": 25,
+      "mismatchUsers": 0
+    },
+    {
+      "step": "resumed-writes",
+      "review": 201,
+      "decision": 200,
+      "hide": 200,
+      "score": 92,
+      "reviewHidden": 1
+    }
+  ],
+  "maintenancePaused": false,
+  "boundaryFixturesRestored": true
+}

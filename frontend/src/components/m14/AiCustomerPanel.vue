@@ -76,7 +76,7 @@ async function send() {
             <path d="M12 7V4m-2 0h4M8 16h8" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" />
           </svg>
         </span>
-        <div class="bubble">{{ scene === 'HOME' ? '你好，我可以解答校园集市公开规则问题。' : '你好，我可以根据商品公开信息和平台规则协助解答。' }}</div>
+        <div class="bubble">{{ scene === 'HOME' ? '你好，我可以解答平台规则，也可以帮你处理简单计算和日常问题。' : '你好，我可以根据商品公开信息和平台规则协助解答，也欢迎提出日常问题。' }}</div>
       </div>
       <div v-if="!entries.length" class="quick">
         <button v-for="text in quick" :key="text" type="button" :disabled="!usable || loading" @click="question = text">{{ text }}</button>
@@ -124,17 +124,18 @@ async function send() {
 
 <style scoped>
 .ai-chat { display:flex; flex-direction:column; height:100%; min-height:0; color:#334155; font-size:14px; }
-.chat-history { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 18px; }
+.chat-history { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 24px; }
 .chat-row { display:flex; align-items:flex-start; gap:10px; margin-bottom:16px; }
 .chat-row.user { flex-direction:row-reverse; }
 .avatar { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; border-radius:12px; font-weight:600; }
-.ai-avatar { background:linear-gradient(135deg,#6366f1,#4f46e5); color:white; }
+.ai-avatar { background:#4f46e5; color:white; }
 .ai-avatar svg { width:22px; height:22px; }
 .user-avatar { background:#e0e7ff; color:#4338ca; }
-.bubble { min-width:0; max-width:min(78%, 520px); padding:10px 14px; border-radius:4px 16px 16px 16px; background:#fff; border:1px solid #e2e8f0; line-height:1.65; overflow-wrap:anywhere; white-space:pre-wrap; }
+.bubble { min-width:0; max-width:min(78%, 520px); padding:10px 14px; border-radius:4px 16px 16px 16px; background:#fff; border:1px solid #e3e8f1; line-height:1.65; overflow-wrap:anywhere; white-space:pre-wrap; }
 .user .bubble { background:#4f46e5; color:white; border-color:#4f46e5; border-radius:16px 4px 16px 16px; }
 .quick { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px 44px; }
-.quick button,.consult { border:1px solid #c7d2fe; background:#eef2ff; color:#4338ca; border-radius:16px; padding:5px 11px; cursor:pointer; font:inherit; font-size:12px; }
+.quick button,.consult { border:1px solid #dce2ec; background:#fff; color:#475569; border-radius:12px; padding:6px 12px; cursor:pointer; font:inherit; font-size:13px; }
+.quick button:hover:not(:disabled),.consult:hover { color:#4338ca; background:#f1f5ff; border-color:#bec9ef; }
 .reply,.notice { margin:0; }
 .meta { display:grid; gap:2px; margin-top:6px; color:#64748b; font-size:12px; line-height:1.5; white-space:normal; }
 .consult { margin-top:8px; }
@@ -144,13 +145,15 @@ async function send() {
 .typing i:nth-child(2) { animation-delay:.15s; }.typing i:nth-child(3) { animation-delay:.3s; }
 @keyframes pulse { 0%,80%,100% { opacity:.35; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
 @media (prefers-reduced-motion:reduce) { .typing i { animation:none; } }
-.composer { flex:none; padding:12px 18px; background:white; border-top:1px solid #e2e8f0; }
-textarea { box-sizing:border-box; display:block; width:100%; max-height:100px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:12px; font:inherit; resize:none; }
+.composer { flex:none; padding:12px 24px; background:white; border-top:1px solid #edf0f5; }
+textarea { box-sizing:border-box; display:block; width:100%; max-height:100px; padding:9px 12px; border:1px solid #dce2ec; border-radius:12px; font:inherit; resize:none; }
 textarea:focus { outline:2px solid #a5b4fc; outline-offset:1px; }
 .footer { display:flex; align-items:center; justify-content:space-between; margin-top:8px; }
 small { color:#64748b; font-size:12px; }
-.footer button { background:#4f46e5; color:white; border:0; border-radius:10px; padding:8px 18px; cursor:pointer; font:inherit; }
+.footer button { min-height:38px; background:#4f46e5; color:white; border:0; border-radius:12px; padding:8px 16px; cursor:pointer; font:inherit; font-size:13px; font-weight:600; }
+.footer button:hover:not(:disabled) { background:#4338ca; }
+button:focus-visible { outline:2px solid #4f46e5; outline-offset:2px; }
 button:disabled { opacity:.55; cursor:not-allowed; }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-@media(max-width:480px) { .chat-history,.composer { padding:12px; }.bubble { max-width:82%; padding:8px 10px; }.avatar { width:28px; height:28px; flex-basis:28px; border-radius:9px; }.quick { margin-left:38px; } }
+@media(max-width:480px) { .chat-history,.composer { padding:12px 14px; }.bubble { max-width:82%; padding:8px 10px; }.avatar { width:28px; height:28px; flex-basis:28px; border-radius:9px; }.quick { margin-left:38px; } }
 </style>

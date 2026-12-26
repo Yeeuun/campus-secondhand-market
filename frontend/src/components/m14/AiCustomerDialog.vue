@@ -17,7 +17,7 @@ const emit = defineEmits(['update:modelValue', 'consult', 'degraded', 'search', 
 
 <template>
   <el-dialog :model-value="modelValue" class="m14-chat-dialog" title="AI 智能客服"
-    width="min(660px, 94vw)" align-center destroy-on-close
+    width="min(600px, calc(100vw - 32px))" align-center destroy-on-close
     @update:model-value="emit('update:modelValue', $event)">
     <AiCustomerPanel v-if="modelValue" :item-id="itemId" :conversation-id="conversationId"
       :scene="scene" :wanted-available="wantedAvailable" :can-consult="canConsult" :usable="usable" :limited="limited" :retry-after-seconds="retryAfterSeconds" @consult="canConsult && emit('consult')"
@@ -31,29 +31,35 @@ const emit = defineEmits(['update:modelValue', 'consult', 'degraded', 'search', 
   display:flex;
   flex-direction:column;
   box-sizing:border-box;
-  height:min(660px, calc(100vh - 32px));
-  height:min(660px, calc(100dvh - 32px));
+  height:min(640px, calc(100vh - 32px));
+  height:min(640px, calc(100dvh - 32px));
   max-height:calc(100vh - 32px);
   max-height:calc(100dvh - 32px);
   margin:auto !important;
   padding:0;
   overflow:hidden;
-  border-radius:20px;
+  border:1px solid #e3e8f1;
+  border-radius:23px;
+  box-shadow:0 3px 10px #253b6404;
 }
 .m14-chat-dialog .el-dialog__header {
   flex:none;
   margin:0;
-  padding:17px 50px 17px 20px;
-  background:#eef2ff;
-  border-bottom:1px solid #dce3ff;
+  padding:20px 50px 20px 24px;
+  background:#fff;
+  border-bottom:1px solid #edf0f5;
 }
-.m14-chat-dialog .el-dialog__title { color:#3730a3; font-weight:650; font-size:17px; }
+.m14-chat-dialog .el-dialog__title { color:#1e293b; font-weight:600; font-size:20px; }
 .m14-chat-dialog .el-dialog__headerbtn { top:8px; right:8px; }
+.m14-chat-dialog .el-dialog__headerbtn:hover .el-dialog__close { color:#4338ca; }
 .m14-chat-dialog .el-dialog__body {
   flex:1;
   min-height:0;
   padding:0;
   overflow:hidden;
-  background:#f5f7fc;
+  background:#f6f7fb;
+}
+@media (max-width:480px) {
+  .m14-chat-dialog .el-dialog__header { padding:16px 44px 16px 16px; }
 }
 </style>

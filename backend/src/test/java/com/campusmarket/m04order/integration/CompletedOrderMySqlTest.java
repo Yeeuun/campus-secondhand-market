@@ -20,12 +20,12 @@ class CompletedOrderMySqlTest {
     @Test void realMySqlBoundariesPaginationAndNoSideEffects() throws Exception {
         String url = System.getenv("CD_MYSQL_URL");
         assertNotNull(url);
-        assertTrue(url.matches("jdbc:mysql://127\\.0\\.0\\.1:3306/campus_market_cd_test(?:\\?.*)?"));
+        assertTrue(url.matches("jdbc:mysql://127\\.0\\.0\\.1:3306/campus_market_cd_repro2_test(?:\\?.*)?"));
         String marker = "cd-scan-" + UUID.randomUUID();
         try (var connection = DriverManager.getConnection(url,
                 System.getenv("CD_MYSQL_USER"), System.getenv("CD_MYSQL_PASSWORD"))) {
             assertEquals("MySQL", connection.getMetaData().getDatabaseProductName());
-            assertEquals("campus_market_cd_test", connection.getCatalog());
+            assertEquals("campus_market_cd_repro2_test", connection.getCatalog());
             var jdbc = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
             assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM trade_order", Long.class),
                     "Dedicated fixture table must be empty; never alter existing records");

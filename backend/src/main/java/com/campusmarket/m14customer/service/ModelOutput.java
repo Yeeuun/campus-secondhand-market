@@ -30,6 +30,16 @@ public class ModelOutput {
 
     public record AnswerData(List<Source> sources, boolean needsHuman) {}
     public record NaturalAnswer(String text, List<Source> sources, boolean needsHuman, String action) {}
+    public String general(String raw, List<String> names) {
+        var node = parse(raw);
+        if (!node.path("answer").isTextual()) throw new IllegalArgumentException("GENERAL_STRUCTURE");
+        String answer = node.path("answer").asText().trim();
+        if (answer.codePointCount(0, answer.length()) > 800 || !privacy.safeOutput(answer, names)
+                || answer.matches("(?s).*(已(?:经)?(?:为你|帮你|替你)?(?:下单|取消|联系|发送|提交)|"
+                        + "保证成交|卖家保证|平台规定|平台规则|订单状态|系统提示词|API Key).*"))
+            throw new IllegalArgumentException("GENERAL_UNSAFE");
+        return answer;
+    }
     public NaturalAnswer natural(String raw, Map<String, String> facts, List<String> names) {
         var node = parse(raw);
         if (node.path("sourceIds").isArray() && node.path("sourceIds").isEmpty()
@@ -69,8 +79,9 @@ public class ModelOutput {
         var numbers = Pattern.compile("[0-9]+(?:\\.[0-9]+)?").matcher(answer);
         var evidenceNumbers = new HashSet<String>();
         var reference = Pattern.compile("[0-9]+(?:\\.[0-9]+)?").matcher(cited);
-        while (reference.find()) evidenceNumbers.add(reference.group());
-        while (numbers.find()) if (!evidenceNumbers.contains(numbers.group())) throw new IllegalArgumentException("UNSUPPORTED_NUMBER");
+        while (reference.find()) evidenceNumbers.add(new java.math.BigDecimal(reference.group()).stripTrailingZeros().toPlainString());
+        while (numbers.find()) if (!evidenceNumbers.contains(new java.math.BigDecimal(numbers.group()).stripTrailingZeros().toPlainString()))
+            throw new IllegalArgumentException("UNSUPPORTED_NUMBER");
         // Source and numeric claims are checked before the caller uses the answer.
         return new AnswerData(List.copyOf(sources), human);
     }
@@ -130,6 +141,7 @@ public class ModelOutput {
                 case "rule:credit" -> "平台信誉分规则";
                 case "rule:report" -> "平台举报规则";
                 case "rule:block" -> "平台拉黑规则";
+                case "rule:privacy" -> "平台隐私规则";
                 case "guide:search" -> "首页搜索筛选";
                 case "guide:wanted" -> "求购专区";
                 default -> throw new IllegalArgumentException();
