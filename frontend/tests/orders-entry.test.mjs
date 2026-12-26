@@ -119,6 +119,10 @@ async function enterAndSubmit(root) {
 
 test('order entry opens valid IDs, clears query on close, and switches products', async () => {
   const { root, app } = await mount({ itemId: '123', keep: 'yes' })
+  const today = new Date()
+  const timeInput = find(root, node => node.type === 'input' && node.props.id === 'appoint-time')
+  assert.equal(timeInput.props.type, 'datetime-local')
+  assert.equal(timeInput.props.min, `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}T00:00`)
   assert.match(textOf(find(root, node => node.type === 'dialog')), /商品 #123/)
   const close = find(root, node => node.type === 'button' && textOf(node) === '返回')
   close.props.onClick(); await flush()

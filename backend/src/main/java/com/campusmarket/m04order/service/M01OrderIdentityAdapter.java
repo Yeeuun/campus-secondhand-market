@@ -3,6 +3,8 @@ import com.campusmarket.m01auth.service.CurrentUserService;
 import com.campusmarket.m01auth.service.M01Exception;
 import com.campusmarket.m01auth.service.UserDirectoryService;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.TreeSet;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -13,6 +15,15 @@ public class M01OrderIdentityAdapter implements OrderIdentityPort {
     private final UserDirectoryService users;
     public M01OrderIdentityAdapter(CurrentUserService current, UserDirectoryService users) { this.current = current; this.users = users; }
     public Long currentUserId() { return current.requireCurrentUserId(); }
+    public Map<Long, String> publicNicknames(Collection<Long> userIds) {
+        var result = new HashMap<Long, String>();
+        for (long id : new TreeSet<>(userIds)) {
+            var user = users.find(id);
+            if (user != null && user.nickname() != null && !user.nickname().isBlank())
+                result.put(id, user.nickname());
+        }
+        return Map.copyOf(result);
+    }
     public void requireActiveAccount(long userId) { current.requireActive(userId); }
     public void lockAndRequireActiveAccounts(Collection<Long> userIds) {
         lockAccountsAndRequireActive(userIds, userIds);

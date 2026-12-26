@@ -223,6 +223,8 @@ onMounted(loadOrders)
 :deep(.order-card-body) { gap: 14px; padding: 14px 18px; }
 :deep(.order-card-bottom) { min-height: 54px; padding: 10px 18px; border-color: #edf0f5; }
 :deep(.order-id), :deep(.counterparty), :deep(.counterparty span), :deep(.item-caption), :deep(.order-meta), :deep(.meta-icon) { color: #64748b; }
+:deep(.counterparty a) { color: #4338ca; font-weight: 600; overflow-wrap: anywhere; }
+:deep(.counterparty a:hover) { text-decoration: underline; }
 :deep(.order-id-dot) { background: #a5b4fc; }
 :deep(.item-title-row h3), :deep(.order-meta strong) { color: #334155; }
 :deep(.order-cover) { background: #f1f5f9; color: #94a3b8; }
