@@ -1,5 +1,6 @@
 <template>
   <div class="b-card">
+    <div class="back-row"><ProfileBackLink /></div>
     <div class="b-head">
       <h2 class="b-head-title">我的收藏（{{ total }}）</h2>
       <span class="b-head-hint">点击卡片查看商品详情</span>
@@ -38,6 +39,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { listFavorites, removeFavorite } from '../../api/m02/index.js'
+import ProfileBackLink from '../../components/ProfileBackLink.vue'
 import { STATUS_TEXT, STATUS_CLASS } from '../../utils/items.js'
 
 const router = useRouter()
@@ -92,6 +94,7 @@ onMounted(() => load(1))
 </script>
 
 <style scoped>
+.back-row { margin: 0 0 4px; }
 .b-card {
   --b-line: #e2e8f0;
   --b-danger: #e11d48;

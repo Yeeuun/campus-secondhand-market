@@ -70,38 +70,33 @@
 
 ### 3.3 顶部返回导航
 
-- **列表页、主页、工作台式页面（订单、发布、收藏、消息、信誉分、订阅、黑名单、个人资料等）：页面顶部不放任何返回按钮、箭头或面包屑**，靠顶部主导航与页内标签切换完成跳转。
-- **仅「从某个外部页面跳入的子页面」**（商品详情、评价订单、提交举报、公开主页）允许保留一个返回入口，且全站使用统一样式：
+**统一结论：全站只保留一种返回入口，由 `frontend/src/components/ProfileBackLink.vue`（类名 `.profile-back-link`）提供，不再各页自己写按钮样式。**
 
 ```html
-<button type="button" class="page-back" @click="goBack">
-  <span aria-hidden="true">←</span> 返回商品列表
-</button>
+<!-- 个人中心各子页：回到个人主页 -->
+<ProfileBackLink />
+<!-- 从会话进入公开主页：回到该会话 -->
+<ProfileBackLink :to="backTarget" :label="backLabel" />
 ```
 
 ```css
-.page-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  margin-bottom: 16px;
-  padding: 8px 16px 8px 14px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: #475569;
-  background: #fff;
-  border: 1px solid #dce2ec;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  cursor: pointer;
+.profile-back-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 46px; margin: 0 0 18px; padding: 0 16px;
+  border: 1px solid #d5dfeb; border-radius: 16px; background: #fff;
+  color: #24466e; font-size: 16px; font-weight: 600; line-height: 1.2;
+  cursor: pointer; box-shadow: 0 2px 5px #253b6408;
 }
-.page-back:hover { color: #4338ca; background: #f1f5ff; border-color: #bec9ef; }
+.profile-back-link:hover { color: #3730a3; background: #f5f7ff; border-color: #b8c5df; }
+.profile-back-link:focus-visible { outline: 2px solid #6366f1; outline-offset: 3px; }
 ```
 
-- 返回行为统一使用 `router.back()` 并做历史栈兜底（无可返回历史时跳转到指定列表页），**禁止用 `router.push` 回来源页**，避免举报页 ↔ 目标页循环。
-- 不再使用「个人中心 / 二级标题」形式的面包屑作为返回入口。
+- **个人主页左侧边栏里的每一个入口页都必须有这个返回键**，文案统一为「← 返回个人主页」：我的公开主页 `/profiles/:id`、我的信誉分 `/me/credit`、我的订单 `/orders`、我的发布 `/my/items`、我的求购 `/my/wanted`、我的收藏 `/my/favorites`、关键词订阅 `/me/subscriptions`、黑名单 `/me/blocks`。个人资料页 `/me` 本身就是落点，不放返回键。
+- **位置**：页面容器内、内容卡片之上，左对齐；卡片本身是根节点的页面（`/my/items`、`/my/favorites`）放在卡片内首行、标题之上，观感一致。
+- **返回行为**：默认 `router.push('/me')`；若 `window.history.state.back` 正好是 `/me`，走 `router.back()`，避免历史里堆重复的 `/me`。从会话进入公开主页时返回该会话（`/messages?conversation=`），不返回个人主页。
+- 非个人中心子页（商品详情、评价订单、提交举报）同样复用该组件，按需传 `to`（例如商品详情回商品列表）。
+- 不再使用「个人中心 / 二级标题」形式的面包屑作为返回入口（黑名单、关键词订阅页已移除面包屑）。
+
 
 ### 3.4 页头（标题区）
 
@@ -188,19 +183,20 @@
 
 | 页面 | 现状偏差 | 目标格式 |
 | --- | --- | --- |
-| 我的信誉分 `/me/credit` | 带侧边栏；容器 1100px；面板圆角 18px | 按第 4 节决策：去侧边栏单栏，或与其他个人中心页共用侧边栏；容器 1180px，卡片圆角 23px，页头用标题 + 副标 |
-| 个人资料 `/me` | 面包屑返回入口；带侧边栏 | 去掉面包屑；容器、卡片、页头按 3.2 / 3.4 / 3.5；侧边栏按第 4 节决策 |
-| 黑名单 `/me/blocks` | 面包屑返回入口；带侧边栏 | 去掉面包屑；其余同上 |
-| 关键词订阅 `/me/subscriptions` | 面包屑返回入口；带侧边栏 | 去掉面包屑；其余同上 |
-| 商品详情 `/items/:id` | 返回按钮为局部样式 | 返回按钮换成 3.3 统一 `.page-back` 样式；容器已是 1180px |
-| 公开主页 `/profiles/:id` | 返回为纯文字链接；容器 1124px | 返回换成 3.3 统一按钮；容器改 1180px |
-| 我的发布 `/my/items` | 标题用 h2；容器 1180px 已符合 | 页头层级对齐 3.4（标题 20px + 副标 12px） |
-| 我的收藏 `/my/favorites` | 标题用 h2；容器 1180px 已符合 | 页头层级对齐 3.4 |
+| 我的信誉分 `/me/credit` | 带侧边栏；容器 1100px；面板圆角 18px；无返回键 | 按第 4 节决策：去侧边栏单栏，或与其他个人中心页共用侧边栏；容器 1180px，卡片圆角 23px，页头用标题 + 副标；顶部加 3.3 统一返回键 |
+| 个人资料 `/me` | 面包屑返回入口；带侧边栏 | 去掉面包屑；容器、卡片、页头按 3.2 / 3.4 / 3.5；侧边栏按第 4 节决策；本页是返回落点，不放返回键 |
+| 黑名单 `/me/blocks` | 面包屑返回入口；带侧边栏 | 面包屑换成 3.3 统一返回键；其余同上 |
+| 关键词订阅 `/me/subscriptions` | 面包屑返回入口；带侧边栏 | 面包屑换成 3.3 统一返回键；其余同上 |
+| 商品详情 `/items/:id` | 返回按钮为局部样式 | 返回按钮换成 3.3 统一 `.profile-back-link`；容器已是 1180px |
+| 公开主页 `/profiles/:id` | 返回为纯文字链接；容器 1124px | 返回换成 3.3 统一组件（从会话进入时回会话）；容器改 1180px |
+| 我的发布 `/my/items` | 标题用 h2；容器 1180px 已符合；无返回键 | 页头层级对齐 3.4（标题 20px + 副标 12px）；卡片内首行加 3.3 返回键 |
+| 我的收藏 `/my/favorites` | 标题用 h2；容器 1180px 已符合；无返回键 | 页头层级对齐 3.4；卡片内首行加 3.3 返回键 |
+| 我的求购 `/my/wanted` | 无返回键 | 在 Hero 上方加 3.3 返回键（求购广场 `/wanted` 不加） |
 | 发布商品 `/items/publish` | 容器 1080px；标题用 h2 | 容器改 1180px；页头层级对齐 3.4 |
 | 消息中心 `/messages` | 容器 1120px；副标在标题上方 | 容器改 1180px；页头改为标题在上、副标在下 |
-| 我的订单 `/orders` | 已符合多数派 | 保留现状 |
+| 我的订单 `/orders` | 返回键文案为「返回上一页」、兜底到商品列表 | 改用 3.3 统一组件，文案「← 返回个人主页」、兜底到 `/me` |
 | 评价订单 `/orders/:id/review` | 760px 窄表单（例外允许） | 返回链接换成 3.3 统一按钮；表单宽度保留例外 |
-| 提交举报 `/reports/new` | 760px 窄表单（例外允许） | 返回按钮统一为 `.page-back`；表单宽度保留例外 |
+| 提交举报 `/reports/new` | 760px 窄表单（例外允许） | 返回按钮统一为 `.profile-back-link`；表单宽度保留例外 |
 | 商品列表 `/items` | Hero 横幅（例外允许） | 保留横幅，容器宽度对齐 1180px |
 | 求购广场 `/wanted` | Hero 横幅（例外允许） | 保留横幅，容器宽度对齐 1180px |
 
@@ -210,7 +206,7 @@
 
 - [ ] 页面为单栏，没有自写侧边栏（个人中心组除外，见第 4 节）。
 - [ ] 根容器 `max-width: 1180px`，居中，上下内边距 30px / 38px，左右 28px。
-- [ ] 列表/工作台页顶部没有返回按钮、箭头或面包屑；子页面返回入口使用统一 `.page-back` 样式，返回走 `router.back()` 加历史兜底。
+- [ ] 列表/工作台页顶部没有自写的返回按钮或面包屑；个人中心侧边栏各子页顶部有统一 `ProfileBackLink`（文案「← 返回个人主页」），其余子页面返回入口复用同一组件。
 - [ ] 页头为 20px 标题 + 12px `#64748b` 副标，标题在上、副标在下。
 - [ ] 内容卡片为白底、`#e3e8f1` 描边、23px 圆角、轻阴影，内边距 30px 34px。
 - [ ] 配色、字号取自 3.7 基准表，不新造色值。

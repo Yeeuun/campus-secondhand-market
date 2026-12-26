@@ -2,26 +2,23 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { creditClient } from '../api/credit.js'
 import CreditBadge from '../components/CreditBadge.vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { getPublicProfile } from '../api/m01/index.js'
 import { getBlocks, blockUser, unblockUser } from '../api/blocks.js'
 import { formatDate } from '../utils/m01.js'
 import { isOwnProfile, userReportLocation, reviewLevelLabel, reviewImages, reviewTime } from '../utils/publicProfile.js'
-import { canGoBack } from '../utils/backNavigation.js'
 import { session } from '../state/session.js'
 import AppIcon from '../components/AppIcon.vue'
+import ProfileBackLink from '../components/ProfileBackLink.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import StatusMessage from '../components/StatusMessage.vue'
 const route = useRoute()
-const router = useRouter()
-function goBack() {
-  // 举报页是弹层式子页面：历史里若压着 /reports/new，回退会重新进入举报页（鬼打墙），
-  // 这种情况直接落到商品列表，避免在两页之间来回。
-  const back = String(window.history.state?.back || '')
-  if (/^[1-9]\d*$/.test(String(route.query.fromConversation || ''))) router.push({path:'/messages',query:{conversation:route.query.fromConversation}})
-  else if (canGoBack(back)) router.back()
-  else router.push('/items')
-}
+// 从会话进入公开主页时返回对应会话；其余情况（例如从个人主页侧边栏进入）统一回到个人主页。
+const backTarget = computed(() => {
+  const conversation = String(route.query.fromConversation || '')
+  return /^[1-9]\d*$/.test(conversation) ? { path: '/messages', query: { conversation } } : '/me'
+})
+const backLabel = computed(() => (typeof backTarget.value === 'string' ? '← 返回个人主页' : '← 返回对话'))
 const profile = ref(null)
 const activelyBlocked = ref(false), blockBusy = ref(false), blockError = ref('')
 const ownProfile = computed(() => isOwnProfile(session.user?.userId, profile.value?.user?.userId))
@@ -61,7 +58,7 @@ onUnmounted(() => generation++)
 
 <template>
   <main class="public-page">
-    <button class="back-link" @click="goBack">← 返回上一页</button>
+    <ProfileBackLink :to="backTarget" :label="backLabel" />
     <section class="public-card" aria-labelledby="public-title">
       <h1 id="public-title">公开主页</h1>
       <div v-if="loading" class="empty" role="status"><span class="m01-spinner"></span><p>正在加载公开资料…</p></div>
@@ -111,8 +108,6 @@ onUnmounted(() => generation++)
 <style scoped>
 .public-review-images { display:flex; flex-wrap:wrap; gap:8px; }.public-review-images img { width:80px; height:80px; object-fit:cover; border-radius:8px; }
 .public-page { flex: 1; max-width: 1124px; width: 100%; margin: 0 auto; padding: 32px 28px; }
-.back-link { display: inline-block; font-size: 12px; color: #526789; text-decoration: none; margin-bottom: 24px; border:0; background:transparent; }
-.back-link:hover { color: #4338ca; }
 .public-card { background: white; border: 1px solid #e3e8f1; border-radius: 23px; padding: 30px 34px; }
 .public-card h1 { margin: 0 0 26px; font-size: 20px; }
 .public-identity { display: flex; align-items: center; gap: 20px; padding: 25px; border-radius: 18px; background: linear-gradient(110deg,#eef2ff,#f2fbff); }

@@ -8,7 +8,7 @@ import OrderDetailDialog from '../../components/orders/OrderDetailDialog.vue'
 import { listOrders, getOrder, acceptOrder, rejectOrder, cancelOrder, completeOrder } from '../../api/orders.js'
 import { ACTION_LABEL, appointmentExpired } from '../../utils/orderPresentation.js'
 import { orderErrorMessage } from '../../utils/orderErrors.js'
-import { canGoBack } from '../../utils/backNavigation.js'
+import ProfileBackLink from '../../components/ProfileBackLink.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,11 +34,6 @@ const detailLoading = ref(false)
 const detailError = ref(null)
 let detailSequence = 0
 let sequence = 0
-
-function goBack() {
-  if (canGoBack(window.history.state?.back)) router.back()
-  else router.push('/items')
-}
 
 const actionDescriptions = {
   accept: '确认后订单将进入待交易，请按申请中的预约时间和地点进行校内交易。',
@@ -159,7 +154,7 @@ onMounted(loadOrders)
 <template>
   <div class="orders-page m04-scope">
     <section class="page-intro">
-      <button type="button" class="back-link" @click="goBack">← 返回上一页</button>
+      <ProfileBackLink />
       <div class="intro-copy"><h1>我的订单</h1><p>查看购买申请和出售订单，跟进每一笔交易。</p></div>
     </section>
 
@@ -200,9 +195,6 @@ onMounted(loadOrders)
   min-width: 0;
 }
 .page-intro { display: block; height: auto; padding: 0; border-radius: 0; background: transparent; color: #0f172a; }
-.back-link { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; margin: 0 0 18px; padding: 0 16px; border: 1px solid #d5dfeb; border-radius: 16px; background: #fff; color: #24466e; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 5px #253b6408; }
-.back-link:hover { color: #3730a3; background: #f5f7ff; border-color: #b8c5df; }
-.back-link:focus-visible { outline: 2px solid #6366f1; outline-offset: 3px; }
 .page-intro h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; line-height: 1.4; letter-spacing: .025em; color: #1e293b; }
 .page-intro p { margin: 0; color: #64748b; font-size: 12px; line-height: 1.6; letter-spacing: 0; }
 .orders-panel { margin-top: 24px; border-radius: 23px; }
