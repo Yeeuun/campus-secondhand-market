@@ -15,8 +15,8 @@ import CreateOrderDialog from '../components/orders/CreateOrderDialog.vue'
 import ConversationOrderPanel from '../components/orders/ConversationOrderPanel.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { assessMessage, sexualRisk, softRiskTerms } from '../utils/moderation.js'
-import { listNotifications, readNotification, readAllNotifications } from '../api/notifications.js'
-import { notificationItemRoute, mergeNotificationPages } from '../utils/notifications.js'
+import { useMessageNotifications } from '../composables/useMessageNotifications.js'
+import { notificationItemRoute } from '../utils/notifications.js'
 import AiCustomerDialog from '../components/m14/AiCustomerDialog.vue'
 import AiSummaryPanel from '../components/m14/AiSummaryPanel.vue'
 import { useAiAvailability } from '../composables/useAiAvailability.js'
@@ -53,45 +53,18 @@ function focusConsultation() {
 const historyContainer = ref(null), hasNewMessages = ref(false)
 const activelyBlocked = ref(false), blockBusy = ref(false)
 const messageTab = ref('trades')
-const notifications = ref([]), notificationBefore = ref(null), notificationUnread = ref(0)
-const notificationLoading = ref(false), notificationBusy = ref(false), notificationError = ref('')
-let notificationsLoaded = false
-async function loadNotifications(append = false) {
-  if (notificationLoading.value) return
-  notificationLoading.value = true; notificationError.value = ''
-  try {
-    const page = await listNotifications(append ? { beforeId: notificationBefore.value } : {})
-    if (!alive) return
-    notifications.value = append ? mergeNotificationPages(notifications.value, page.items) : page.items
-    notificationBefore.value = page.nextBeforeId
-    notificationUnread.value = page.unreadCount
-    notificationsLoaded = true
-  } catch (failure) { if (alive) notificationError.value = failure.message }
-  finally { notificationLoading.value = false }
-}
+const {
+  notifications, notificationBefore, notificationUnread, notificationLoading, notificationBusy,
+  notificationError, notificationsLoaded, loadNotifications, refreshNotifications,
+  markNotificationRead, markAllNotificationsRead, disposeNotifications
+} = useMessageNotifications()
+const messageUnread = computed(() => totalUnread.value + notificationUnread.value)
 async function selectTab(tab) {
   messageTab.value = tab
-  if (tab === 'notifications' && !notificationsLoaded) await loadNotifications()
-}
-async function markNotificationRead(entry) {
-  if (entry.isRead || notificationBusy.value) return
-  notificationBusy.value = true; notificationError.value = ''
-  try {
-    await readNotification(entry.id)
-    entry.isRead = true
-    notificationUnread.value = Math.max(0, notificationUnread.value - 1)
-  } catch (failure) { notificationError.value = failure.message }
-  finally { notificationBusy.value = false }
-}
-async function markAllNotificationsRead() {
-  if (notificationBusy.value || !notificationUnread.value) return
-  notificationBusy.value = true; notificationError.value = ''
-  try {
-    await readAllNotifications()
-    notifications.value = notifications.value.map(entry => ({ ...entry, isRead: true }))
-    notificationUnread.value = 0
-  } catch (failure) { notificationError.value = failure.message }
-  finally { notificationBusy.value = false }
+  if (tab === 'notifications') {
+    if (notificationsLoaded.value) await refreshNotifications()
+    else await loadNotifications()
+  }
 }
 function notificationTime(value) { return value ? new Date(value).toLocaleString('zh-CN') : '' }
 const risk = computed(() => assessMessage(draft.value))
@@ -256,25 +229,33 @@ async function startConsultation() {
   finally { loading.value = false }
 }
 watch(() => session.user, user => { if (!user) router.replace('/login?redirect=/messages') })
+function onNotificationVisibilityChange() {
+  if (!document.hidden && session.user) void refreshNotifications()
+}
 onMounted(async () => {
   window.visualViewport?.addEventListener('resize', updateVisualViewport)
+  document.addEventListener('visibilitychange', onNotificationVisibilityChange)
   updateVisualViewport()
+  if (session.user) void refreshNotifications()
   try {
     await loadList()
     if (route.query.conversation && /^\d+$/.test(route.query.conversation)) await select(route.query.conversation)
   } catch (failure) { error.value = failure.message }
   finally { loading.value = false }
-  stopPolling = startPolling(refresh)
+  if (alive) stopPolling = startPolling(async () => {
+    await Promise.allSettled([refresh(), refreshNotifications()])
+  })
 })
 onUnmounted(() => {
-  alive = false; generation++; stopPolling()
+  alive = false; generation++; stopPolling(); disposeNotifications()
+  document.removeEventListener('visibilitychange', onNotificationVisibilityChange)
   window.visualViewport?.removeEventListener('resize', updateVisualViewport)
 })
 </script>
 
 <template>
   <main ref="page" class="messages-page ui-page" :class="{ 'keyboard-open': keyboardOpen }">
-    <div class="message-heading ui-heading"><div><h1>消息中心 <span v-if="messageTab === 'trades' && totalUnread">{{ totalUnread }} 条未读</span></h1><p>查看交易消息和系统通知。</p></div><button class="m01-button" @click="messageTab === 'trades' ? (error = '', refresh()) : loadNotifications()">刷新消息</button></div>
+    <div class="message-heading ui-heading"><div><h1>消息中心 <span v-if="messageUnread">{{ messageUnread }} 条未读</span></h1><p>查看交易消息和系统通知。</p></div><button class="m01-button" @click="messageTab === 'trades' ? (error = '', refresh(), refreshNotifications()) : loadNotifications()">刷新消息</button></div>
     <p v-if="previewMode" class="preview-note">隔离模拟预览 · 数据仅保存在内存中，不调用真实 AI。</p>
     <nav class="message-tabs" aria-label="消息分类"><button type="button" :class="{ active: messageTab === 'trades' }" :aria-current="messageTab === 'trades' ? 'page' : undefined" @click="selectTab('trades')">交易消息<span v-if="totalUnread" class="tab-count">{{ totalUnread }}</span></button><button type="button" :class="{ active: messageTab === 'notifications' }" :aria-current="messageTab === 'notifications' ? 'page' : undefined" @click="selectTab('notifications')">系统通知<span v-if="notificationUnread" class="tab-count">{{ notificationUnread }}</span></button></nav>
     <section v-if="messageTab === 'notifications'" class="notification-panel" aria-label="个人系统通知">
