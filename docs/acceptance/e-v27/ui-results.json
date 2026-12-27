@@ -1,0 +1,71 @@
+{
+  "environment": "Chrome headless; HTTP API intercepted with synthetic fixtures",
+  "results": [
+    {
+      "name": "UI-01 管理员工作台与八个导航入口",
+      "status": "PASS"
+    },
+    {
+      "name": "UI-02 举报处置理由必填，提交动作与 CSRF 正确",
+      "status": "PASS"
+    },
+    {
+      "name": "UI-03 风险队列显示摘要并提交人工复核",
+      "status": "PASS"
+    },
+    {
+      "name": "UI-04 评价查询核对后才能隐藏重算",
+      "status": "PASS"
+    },
+    {
+      "name": "UI-05 分类、用户治理和只读日志可导航",
+      "status": "PASS"
+    },
+    {
+      "name": "UI-06 AI 队列缺表显示可理解的错误且页面可操作",
+      "status": "PASS"
+    },
+    {
+      "name": "UI-07 普通用户无后台入口",
+      "status": "PASS"
+    },
+    {
+      "name": "UI-08 未登录提供登录入口",
+      "status": "PASS"
+    },
+    {
+      "name": "UI-09 全流程无 JavaScript 未捕获异常",
+      "status": "PASS"
+    }
+  ],
+  "writes": [
+    {
+      "path": "/admin/reports/20/decision",
+      "method": "POST",
+      "body": {
+        "decision": "uphold",
+        "action": "force_off_shelf_item",
+        "reason": "E27 人工核实"
+      },
+      "csrf": "e27-ui-csrf"
+    },
+    {
+      "path": "/admin/ai-audits/30/review",
+      "method": "POST",
+      "body": {
+        "decision": "confirmed",
+        "reason": "E27 人工复核"
+      },
+      "csrf": "e27-ui-csrf"
+    },
+    {
+      "path": "/admin/reviews/90/hide",
+      "method": "PUT",
+      "body": {
+        "reason": "E27 恶意评价已核实"
+      },
+      "csrf": "e27-ui-csrf"
+    }
+  ],
+  "pageErrors": []
+}

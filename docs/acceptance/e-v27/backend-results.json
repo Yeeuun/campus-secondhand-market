@@ -1,0 +1,3569 @@
+{
+  "branch": "ljy",
+  "commit": "af41c46",
+  "note": "Latest result per test class: complete suite followed by final focused rerun. Not a single full-suite invocation.",
+  "classes": [
+    {
+      "name": "com.campusmarket.common.ai.AiGatewayTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "thinkingDisabledIsOptIn",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "textAndMultimodalWireFormat",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "networkFailureAndModelIsolation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "staleCompletionsCannotCloseOpenCircuit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "springBindsConfigurationAndStartsWithoutKeys",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentCallsRespectLimitAndSingleRecoveryProbe",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "jsonOutputIsOptIn",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "guardRecoversWithOneProbeAndExpiresRateWindow",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "providerFailuresAndMalformedResponses",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "timeoutIncludesResponseBody",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unconfiguredAndInvalidInputsDoNotReachProvider",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "localRateLimitAndProviderCircuit",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.common.SharedUploadStorageTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "oneUploadsPatternMapsToTheCanonicalRoot",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "keepsAvatarTwoMiBAndSharedUploadFiveMiBLimits",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "avatarItemAndReviewUseTheSameRootAndResolvableUrls",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.common.UploadRootTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "keepsM02StandaloneUploadDirFallback",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "honorsSharedUploadDirBeforeLegacyStandaloneProperty",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.ab.M01AccountStatusAdapterTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "invalidIdsAreInactiveWithoutQuery",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "bannedAccountIsInactive",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "missingAccountIsInactive",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "activeAccountIsActive",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "databaseFailurePropagates",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.abcd.ABCDIntegrationTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "creditWarningBoundaryAndAuthentication",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "automaticReviewsUseRealOrderFactsAndRenderDefaultText",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "csrfAndAuthenticationUseA",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "blockingPreservesCreditProfileHistoryAndReadOnlyState",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "foreignAndWrongUsageUploadsAreRejected",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "creditUsesRealSessionAndAccountAdapter",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "sharedUploadReviewAndBothDisplayAdapters",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "usesOnlyTheExistingCAdapters",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "reportTargetExistenceAndAllItemStates",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "repeatedReportReturnsTheSameRecordWithDuplicateFlag",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.abcd.ADMySqlHttpAcceptanceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2,
+      "cases": [
+        {
+          "name": "isolatedCreditProfileChatAndBlock",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "reportAuditAndScoredReview",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.abcd.BDMySqlVerificationTest",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 13,
+      "cases": [
+        {
+          "name": "creditWarningBoundaryAndAuthentication",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "automaticReviewsUseRealOrderFactsAndRenderDefaultText",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "csrfAndAuthenticationUseA",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "blockingPreservesCreditProfileHistoryAndReadOnlyState",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "foreignAndWrongUsageUploadsAreRejected",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "creditUsesRealSessionAndAccountAdapter",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "sharedUploadReviewAndBothDisplayAdapters",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "usesOnlyTheExistingCAdapters",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "reportTargetExistenceAndAllItemStates",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "repeatedReportReturnsTheSameRecordWithDuplicateFlag",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "submitTextReviewOnMySql",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "reportAllThreeExistingTargetTypes",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "emptyItemReviewSectionIsAvailable",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.abcd.DemoProfileStartupTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "demoStartsWithTheSameAUploadControllerAndCOrderAdapter",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.CreditIntegrationTest",
+      "tests": 24,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "writeRequiresCsrf",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "anonymousCannotReadReviews",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "completedOrderAllowsOneReviewAndDerivesRecipient",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "reportDuplicateWithin24HoursReusesRecord",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "outsiderCannotReview",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "initialScoreAndPublicSummaryHaveNoPrivateData",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentPenaltyRetriesProduceOneLog",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "selfLogsRequireSessionIgnoreRequestedOtherUserAndValidatePages",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "scoringFailureRollsBackReviewInsertAndLog",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "labelsAndWarningUseDocumentedBoundaries",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentHideOnlyAuditsAndRecalculatesOnce",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "auditFailureRollsBackVisibilityScoreAndLogs",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "hideEndpointRequiresRealAdminCsrfAndNonblankReason",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "defaultGoodAddsOneAndDoesNotRepeat",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "hideBadReviewRestoresScoreButKeepsEffectivePenalty",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "manualRatingsAndNeutralEventAreRecorded",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "hideAtLowerBoundaryReplaysInOriginalOrder",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "clampRetainsNominalWeightAndRecordsZeroActualDelta",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "hideReplaysCappedHistoryInsteadOfSimplyReversingWeight",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentDifferentAccountsCanScoreNewSources",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "backfillCanResumeAndDoesNotRescoreHiddenOrExistingReviews",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "repeatedReportCannotChangeItsDeduction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentReviewEventRetriesProduceOneLog",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "effectiveReportDeductsOnceAndPendingOrInvalidPenaltiesFail",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.CreditMySqlTest",
+      "tests": 24,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 24,
+      "cases": [
+        {
+          "name": "writeRequiresCsrf",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "anonymousCannotReadReviews",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "completedOrderAllowsOneReviewAndDerivesRecipient",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "reportDuplicateWithin24HoursReusesRecord",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "outsiderCannotReview",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "initialScoreAndPublicSummaryHaveNoPrivateData",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentPenaltyRetriesProduceOneLog",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "selfLogsRequireSessionIgnoreRequestedOtherUserAndValidatePages",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "scoringFailureRollsBackReviewInsertAndLog",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "labelsAndWarningUseDocumentedBoundaries",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentHideOnlyAuditsAndRecalculatesOnce",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "auditFailureRollsBackVisibilityScoreAndLogs",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "hideEndpointRequiresRealAdminCsrfAndNonblankReason",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "defaultGoodAddsOneAndDoesNotRepeat",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "hideBadReviewRestoresScoreButKeepsEffectivePenalty",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "manualRatingsAndNeutralEventAreRecorded",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "hideAtLowerBoundaryReplaysInOriginalOrder",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "clampRetainsNominalWeightAndRecordsZeroActualDelta",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "hideReplaysCappedHistoryInsteadOfSimplyReversingWeight",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentDifferentAccountsCanScoreNewSources",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "backfillCanResumeAndDoesNotRescoreHiddenOrExistingReviews",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "repeatedReportCannotChangeItsDeduction",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentReviewEventRetriesProduceOneLog",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "effectiveReportDeductsOnceAndPendingOrInvalidPenaltiesFail",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.CreditRuleMigrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "upgradesLegacyReasonsWithoutChangingHistoricalAmounts",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.DContractTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "writeRequiresCsrf",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "anonymousCannotReadReviews",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "completedOrderAllowsOneReviewAndDerivesRecipient",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "reportDuplicateWithin24HoursReusesRecord",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "outsiderCannotReview",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.m11.ItemPublishM11NotificationIntegrationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "realM11ServiceFiltersBlockedRecipientAgain",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publishWritesSubscriptionMatchNotificationsThroughRealM11Service",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "outerPublishRollbackRollsBackRealM11Notification",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.m11.M11SubscriptionNotificationAdapterTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "delegatesBatchNotificationToM11Service",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "nullRecipientListBecomesEmptyList",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "propagatesNotificationFailureForTransactionRollback",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.integration.m11.SubscriptionNotificationIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "multipleKeywordMatchesDeduplicateAndRespectSelfAndBlocks",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.AccountPrelockTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "requiresExistingWritableTransactionAndFailsOnMissingAccount",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "locksDistinctIdsInAscendingOrderAndReturnsFreshStatus",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "databaseFailurePropagates",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "banJoinsOuterTransactionAndExpiresSessionOnlyAfterCommit",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.H2OnlyTestDatabaseGuardTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "allowsIsolatedMemoryDatabase",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "rejectsMySqlBeforeContextRefreshOrDataAccess",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.IdentityIntegrationTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "bioReusesNormalizedHardContentRulesWithoutApplyingSoftWarnings",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "selfAndPublicHttpProfilesAndPatchBoundaries",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "revokedRoleIsRejectedWithSameAuthentication",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "expiredAndBannedAccountCannotObtainIdentity",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "existingSessionLosesAdminAccessAfterRevocation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "bioIsPersistentPublicAndLimitedByUnicodeCodePoints",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "globalHandlerProtectsOtherModuleController",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "identityRequiresActiveAuthenticatedAccount",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.IdentityMySqlAcceptanceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 8,
+      "cases": [
+        {
+          "name": "bioReusesNormalizedHardContentRulesWithoutApplyingSoftWarnings",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "selfAndPublicHttpProfilesAndPatchBoundaries",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "revokedRoleIsRejectedWithSameAuthentication",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "expiredAndBannedAccountCannotObtainIdentity",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "existingSessionLosesAdminAccessAfterRevocation",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "bioIsPersistentPublicAndLimitedByUnicodeCodePoints",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "globalHandlerProtectsOtherModuleController",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "identityRequiresActiveAuthenticatedAccount",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.M01ConfigurationTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "smtpWithoutCredentialsFailsClosed",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "mockNeedsExplicitProfileAndFlag",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "productionMixedWithDevRefusesMock",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "defaultDeliveryNeverFallsBackToMock",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "smtpAndMockCannotBothBeEnabled",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "mailboxCannotBeServedAsUploads",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "blankKeyAndDomainsRefuseStartup",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.M01HttpSmokeTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "smtpTransportKeepsTlsAndFiniteTimeouts",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "actualHttpCookiesCsrfLoginProfileLogout",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.M01IntegrationTest",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "sessionRotationCsrfAndLogout",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "expirationBoundary",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "secureDeliveryAndCooldownBoundary",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "deliveryFailureRollsBackAndReturns503",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "normalUserCannotBan",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "fiveErrorsPersistAndInvalidate",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "uploadWritersAndSingleProtectedHandlerShareRootAndLimits",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "anonymousProfileIs401",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "banExpiresAllSessionsAndBlocksLogin",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "exactDomainAndEmailSyntax",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "firstRegistrationReuseAndOneTimeConsumption",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "avatarUploadOwnershipAndStaticRead",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "patchWhitelistAndPublicPrivacy",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "codeValidJustBeforeExpiry",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentWrongAttemptsNeverExceedFive",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentSendHasOneWinner",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentConsumeHasOneWinner",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "mockEnvironmentGuard",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.M01MySqlAcceptanceTest",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 17,
+      "cases": [
+        {
+          "name": "fiveWrongAttemptsCommitAndDisableCode",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "sessionRotationCsrfAndLogout",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "realMySqlSchemaAndBigintPrimaryKey",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentWrongAttemptsCannotExceedLimit",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "cooldownIsEnforcedAtSixtySeconds",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "databaseEnforcesUniqueEmailAndStatusConstraints",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentIssuanceHasOneWinner",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "banningInvalidatesBothSessionsAndPreventsLogin",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "nicknamePatchPersistsAndSensitiveFieldsAreRejected",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "publicProfileDoesNotLeakEmailOrCredentials",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "domainAdmissionRejectsNonCampusEmail",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentConsumptionHasOneWinner",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "controllableClockChecksBothExpiryBoundaries",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "mockDeliveryAndProtectedDigestAreReal",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "consumedCodeCannotBeReused",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "avatarUploadPersistsOwnedPathAndCanBeRead",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "registrationPersistsAndExistingAccountIsReused",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.service.PublicSectionPrivacyTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "reviewImagesAreAnExplicitBoundedLocalUrlAllowlist",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "untrustedAdaptersCannotExposePrivateFields",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "reviewProjectionIncludesOnlySafePublicImagesAndFields",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.SmtpConnectionTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "cases": [
+        {
+          "name": "authenticatedTlsConnection",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m01auth.SmtpMailSenderTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "deliversOnlyPlainTextCodeWithExpectedSubject",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "nonCampusRecipientNeverReachesSmtp",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "sourceLimitIsIndependentAndResetsAtBoundary",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentSourceRequestsDoNotExceedQuota",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "authenticationFailureIs503AndIssuanceRollsBack",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m02item.CategoryPublicControllerTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "publicListRequiresLogin",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicListReturnsOnlyUsableCategories",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m02item.ItemPreReviewGovernanceIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "publishAndEditSubmitPreReviewAndAdminShowsLatestVersion",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m02item.service.ItemAssistServiceTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "aiResponseParsedAndPromptRedacted",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "aiInvalidOutputFallsBack",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "nullAndEmptyRequestSafe",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "localTitleRules",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "aiFailureFallsBackToLocal",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "localPriceRangeFallsBackToCategoryBase",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "localPriceRangeUsesSameConditionSoldAverage",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "localFallbackWithoutGateway",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unconfiguredGatewayNotCalled",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m02item.service.ItemAuditTextTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "auditTextIsBoundedAndNullSafe",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "updateSourceKeyIsStableAndBounded",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "auditTextKeepsContentButRedactsPrivateData",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m02item.service.ItemRecommendationServiceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "degradesSafely",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "ranksByPreferenceAndFiltersOwnBlockedSeen",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "fallsBackToLatestWhenNoPreference",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m02item.service.ItemRelatedServiceTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "missingItemThrows",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "worksWithoutBlockService",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "limitNormalizedAndEmptyPool",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "degradesWhenBlockQueryFails",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "filtersOwnAndBlockedSellers",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m02item.service.ItemServicePublishNotificationTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "publishLocksParticipantsAscendingAndNotifiesInTransaction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "updateAndOnShelfDoNotNotify",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "rollbackPublishRollsBackNotification",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "notificationFailurePropagates",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "inactiveSellerRejected",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m02item.service.ItemServiceRestoreZeroPriceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "zeroPriceItemRestoresOnSale",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "negativePriceItemStaysUnavailable",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "normalPriceItemRestoresOnSale",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m03search.service.KeywordSubscriptionMatchServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "semanticExpansionUsesM11OutsideTransaction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "matchesNormalizedAndExpandedKeywords",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "excludesBlockedRecipients",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "semanticExpansionFallsBackToLocalSynonyms",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "semanticExpansionFallsBackWhenAiFails",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "blockServiceMissingOrFailure",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "matchesFiltersAndSortsRecipients",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "semanticExpansionNeverCallsAiInsideTransaction",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m03search.service.KeywordSubscriptionServiceTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "deleteIsIdempotentAndChecksOwner",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createNormalizesAndValidatesCategory",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createRejectsInvalidPrice",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createRejectsMissingCategory",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createRejectsEleventhSubscription",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "updateChecksOwnerAndKeepsEnabled",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createRejectsDuplicateKeyword",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "listMapsRows",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "updateRejectsOtherOwnerAndDuplicate",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.integration.CompletedOrderMySqlTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "cases": [
+        {
+          "name": "realMySqlBoundariesPaginationAndNoSideEffects",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.integration.M02OrderAdaptersTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "relatedOrderQueryUsesBothParticipantsAndValidatesInput",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "incompleteSnapshotBlocksCreationBeforeWritesButNotLocking",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "pendingTradeCancellationAcceptsBothBOutcomes",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "completedOrderQueryCollaborationDoesNotRequireWritableTransaction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "restoreOutcomesAndFailuresAreNotHidden",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "collaborationDelegatesAndFailsClosedWhenServiceIsMissing",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "offShelfCloseRequiresWritableTransactionAndPropagatesNoticeFailure",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "itemMappingPreservesNullAndCompleteSnapshotAndDelegatesSold",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "bExceptionsUseTheirHttpStatusAndCodeOnOrderEndpoints",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "completedOrderCursorQueryFiltersAndValidatesWithoutLocking",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "realBServiceAndM04AdaptersAssembleWithoutCycle",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.integration.M05OrderConversationAdapterTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "followsTheSameEnabledConditionAsOrderServiceAndNoticeAdapter",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "propagatesTheOriginalFailure",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "passesExactIdsAndReturnsBothResults",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.integration.M05OrderNoticeAdapterTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "mapsEveryEventAndReturnsConversationId",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "propagatesFailureAndRequiresM05Transaction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "batchDelegatesOnceWithExactEvents",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.service.AccountBanOrderMySqlTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "cases": [
+        {
+          "name": "independentTransactionsAndRollback",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.service.AccountBanOrderServiceTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "newCandidateAndFailureRollback",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "terminalCandidateIsSkippedAndRollbackInvalidatesToken",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "candidatesAndSilentCancellation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "savepointRollbackInvalidatesScope",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "conflictAndTokenIsolation",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.service.ACOrderBlockMySqlTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3,
+      "cases": [
+        {
+          "name": "acceptanceWinsConcurrentBlock",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "blockWinsConcurrentAcceptance",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "directionsAndOrderTransitions",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.service.CBarrierMySqlTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 19,
+      "cases": [
+        {
+          "name": "repeatableReadOffShelfContention",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "adminCancellationRequiresExplicitReadCommittedForRestoration",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "banFirstRejectsCreationForEitherParticipant",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "completionAndAutomaticCompletionPermitBannedRecipients",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "acceptRejectsBannedActorOrTarget",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "secondBatchNoticeFailureRollsBackAllWrites",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "activeActorIsRecheckedAfterWaitingForAccountCommit",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "capturePlansForKeyLockingReads",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "singleItemOffShelfRollsBackOnPartialNoticeFailure",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "missingConversationReturnsConflictAndRollsBack",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "independentOffShelfTransactionsAtReadCommitted",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "acceptLocksInOrderAndSendsExactBatch",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "banBeforeAcceptPreventsAcceptance",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "acceptBeforeBanIsRecheckedAndCancelled",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "creationRejectsOuterRepeatableRead",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "independentCreationsAvoidGapLockDeadlock",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "rejectAndCancelUseCurrentAccountAndItemFacts",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "creationFirstMakesBanScopeConflictForEitherParticipant",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "independentAutomaticCompletionsAvoidNoticeGapDeadlock",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.service.OrderAcceptLockOrderTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "locksAllButRejectsInactiveOnlyForRequiredParties",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "singleOrderStillUsesBatch",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "batchFailureRollsBackOrdersAndItem",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "allOrdersThenAllUsersThenOneBatch",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.service.OrderBlockGuardTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "acceptanceChecksAfterLocksAndDoesNotWriteWhenBlocked",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "creationChecksBothDirectionsAfterAccountLocksBeforeWrites",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.service.OrderCreateAccountBarrierTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "adapterSortsDeduplicatesAndRejectsInactiveOrIncompleteFacts",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "noticeFailureRollsBackActualOrderInsert",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "existingCreationGuardsStillPreventWrites",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "creationLocksItemAndPendingOrdersBeforeAccountsAndWrites",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m04order.service.OrderRemainingWriteLockTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "offShelfBatchFailureRollsBackAllChanges",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "rejectRequiresOnlySellerActiveBeforeUpdate",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "offShelfLocksAllParticipantsBeforeUpdatesAndSendsOneBatch",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "cancelLocksParticipantsAndRequiresOnlyActorActive",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "systemCompletionDoesNotRequireActiveParticipants",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.ConversationEligibilityControllerTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "existingBuyerConversationAndActiveSellerAllowOrder",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "noConversationSoldItemSellerAndBannedSellerCannotOrder",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "missingOrBannedIdentityIsRejectedBeforeItemLookup",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "invalidAndMissingItemUseExistingErrorCodes",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.ConversationEligibilityServiceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "invalidIdsAndSelfTradeAreDenied",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "participantCheckUsesCurrentSellerAndExistingConversation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "exactTupleRequiresRealItemSellerAndExistingConversation",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.M05IntegrationTest",
+      "tests": 27,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "bannedPeerPreservesHistoryAndActorIsRejected",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "textIsPersistedAndXssRemainsLiteral",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeMapsAllTwelveEventsValidatesAndNeedsNoSession",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeDeduplicatesRecipientAndSeparatesBothRecipients",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "anonymousAndCsrfAreEnforced",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "contactBlockedWithoutPersistence",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createReuseAndSelfConsultation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentCreateUsesOneConversation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "httpContractIgnoresClientSenderAndHidesEmail",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "outsiderCannotReadSendOrMarkRead",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "emptyAndLengthBoundaries",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "soldKeepsEveryExistingBuyerWritable",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "offShelfRetainsHistoryAndRejectsWrites",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unavailableItemKeepsHistoryButCannotCreateOrSend",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unreadReadCursorMonotonicAndScoped",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentSendIsOrderedAndUnreadNotLost",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "ordinaryTradeNumbersAllowed",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentRepeatedNoticeUsesOneConversationAndOneEvent",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "stablePaginationAndIncrementalPolling",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "noticesReuseExistingAndIsolateBuyersEvenWhenReadOnly",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v11ProductCardAndBuyerEligibilityUseTrustedIds",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeRollsBackWithCallerTransaction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v11BlockedMessageDoesNotIncreaseUnread",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "trustedOrderNoticeIsPrivateIdempotentAndTransactional",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "batchLocksConversationsInIdOrderAndPreservesRecipientPrivacy",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "batchFailureRollsBackEarlierNotice",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "batchRequiresExistingConversationsAndValidatesBeforeWriting",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.M05MySqlAcceptanceTest",
+      "tests": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 25,
+      "cases": [
+        {
+          "name": "bannedPeerPreservesHistoryAndActorIsRejected",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "textIsPersistedAndXssRemainsLiteral",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeMapsAllTwelveEventsValidatesAndNeedsNoSession",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeDeduplicatesRecipientAndSeparatesBothRecipients",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "anonymousAndCsrfAreEnforced",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "contactBlockedWithoutPersistence",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "createReuseAndSelfConsultation",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentCreateUsesOneConversation",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "httpContractIgnoresClientSenderAndHidesEmail",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "outsiderCannotReadSendOrMarkRead",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "emptyAndLengthBoundaries",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "soldKeepsEveryExistingBuyerWritable",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "offShelfRetainsHistoryAndRejectsWrites",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "unavailableItemKeepsHistoryButCannotCreateOrSend",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "unreadReadCursorMonotonicAndScoped",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentSendIsOrderedAndUnreadNotLost",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "ordinaryTradeNumbersAllowed",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "concurrentRepeatedNoticeUsesOneConversationAndOneEvent",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "stablePaginationAndIncrementalPolling",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "noticesReuseExistingAndIsolateBuyersEvenWhenReadOnly",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "v11ProductCardAndBuyerEligibilityUseTrustedIds",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeRollsBackWithCallerTransaction",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "v11BlockedMessageDoesNotIncreaseUnread",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "trustedOrderNoticeIsPrivateIdempotentAndTransactional",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "seedBrowserOrderNotices",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.M13BlockIntegrationTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "tcP21304ConcurrentBlockAndSendSerializeOnUserRows",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21302BothDirectionsAndHistoricalMessages",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21301BlockListIdempotencyAndValidation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21303RestSessionCsrfAndPublicProjection",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21305SilentBlockKeepsPublicProfilesAndSystemNotices",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21306AdminTradingIdentityCanBeBlockedWithoutLosingGovernanceRole",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.MessageConfigurationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "remoteOrSmtpDevelopmentRejectsFixtures",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "productionWithoutBExplicitlyUnavailable",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "productionRejectsFixturesEvenIfEnabled",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.MessageRiskAuditFailureTest",
+      "tests": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "bannedPeerPreservesHistoryAndActorIsRejected",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "textIsPersistedAndXssRemainsLiteral",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeMapsAllTwelveEventsValidatesAndNeedsNoSession",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeDeduplicatesRecipientAndSeparatesBothRecipients",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "anonymousAndCsrfAreEnforced",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "contactBlockedWithoutPersistence",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createReuseAndSelfConsultation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentCreateUsesOneConversation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "httpContractIgnoresClientSenderAndHidesEmail",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "outsiderCannotReadSendOrMarkRead",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "emptyAndLengthBoundaries",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "soldKeepsEveryExistingBuyerWritable",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "offShelfRetainsHistoryAndRejectsWrites",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unavailableItemKeepsHistoryButCannotCreateOrSend",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unreadReadCursorMonotonicAndScoped",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentSendIsOrderedAndUnreadNotLost",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "ordinaryTradeNumbersAllowed",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentRepeatedNoticeUsesOneConversationAndOneEvent",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "stablePaginationAndIncrementalPolling",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "noticesReuseExistingAndIsolateBuyersEvenWhenReadOnly",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v11ProductCardAndBuyerEligibilityUseTrustedIds",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeRollsBackWithCallerTransaction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v11BlockedMessageDoesNotIncreaseUnread",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "trustedOrderNoticeIsPrivateIdempotentAndTransactional",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "modelFailureDoesNotUndoMessages",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.MessageRiskAuditIntegrationTest",
+      "tests": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "bannedPeerPreservesHistoryAndActorIsRejected",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "textIsPersistedAndXssRemainsLiteral",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeMapsAllTwelveEventsValidatesAndNeedsNoSession",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeDeduplicatesRecipientAndSeparatesBothRecipients",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "anonymousAndCsrfAreEnforced",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "contactBlockedWithoutPersistence",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createReuseAndSelfConsultation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentCreateUsesOneConversation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "httpContractIgnoresClientSenderAndHidesEmail",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "outsiderCannotReadSendOrMarkRead",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "emptyAndLengthBoundaries",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "soldKeepsEveryExistingBuyerWritable",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "offShelfRetainsHistoryAndRejectsWrites",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unavailableItemKeepsHistoryButCannotCreateOrSend",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unreadReadCursorMonotonicAndScoped",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentSendIsOrderedAndUnreadNotLost",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "ordinaryTradeNumbersAllowed",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentRepeatedNoticeUsesOneConversationAndOneEvent",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "stablePaginationAndIncrementalPolling",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "noticesReuseExistingAndIsolateBuyersEvenWhenReadOnly",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v11ProductCardAndBuyerEligibilityUseTrustedIds",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeRollsBackWithCallerTransaction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v11BlockedMessageDoesNotIncreaseUnread",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "trustedOrderNoticeIsPrivateIdempotentAndTransactional",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "realIntakeProducesHighRiskNoticeAfterCommit",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.MessageRiskIntegrationTest",
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "bannedPeerPreservesHistoryAndActorIsRejected",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "textIsPersistedAndXssRemainsLiteral",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeMapsAllTwelveEventsValidatesAndNeedsNoSession",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeDeduplicatesRecipientAndSeparatesBothRecipients",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "anonymousAndCsrfAreEnforced",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "contactBlockedWithoutPersistence",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createReuseAndSelfConsultation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentCreateUsesOneConversation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "httpContractIgnoresClientSenderAndHidesEmail",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "outsiderCannotReadSendOrMarkRead",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "emptyAndLengthBoundaries",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "soldKeepsEveryExistingBuyerWritable",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "offShelfRetainsHistoryAndRejectsWrites",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unavailableItemKeepsHistoryButCannotCreateOrSend",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unreadReadCursorMonotonicAndScoped",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentSendIsOrderedAndUnreadNotLost",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "ordinaryTradeNumbersAllowed",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentRepeatedNoticeUsesOneConversationAndOneEvent",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "stablePaginationAndIncrementalPolling",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "noticesReuseExistingAndIsolateBuyersEvenWhenReadOnly",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v11ProductCardAndBuyerEligibilityUseTrustedIds",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "publicOrderNoticeRollsBackWithCallerTransaction",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v11BlockedMessageDoesNotIncreaseUnread",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "trustedOrderNoticeIsPrivateIdempotentAndTransactional",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "softHitsAreCountedPerSenderAndCooldownIsPerConversation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "highRiskEventCreatesOneNoticePerParticipantWithoutBlocking",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "riskNoticesAreExcludedFromUnreadAndContext",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "rollbackAndRejectedMessagesNeverPublish",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "concurrentSendsCreateOneEvent",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "windowIncludesBoundaryAndExcludesOlderAndSystemNotices",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP210RiskAndCooldown",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "contextRetainsFiveRecentOrdinaryMessagesWithinTheLengthLimit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "singleSoftAndFrequentNormalMessagesDoNotSubmitDuringCooldown",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.MessageRiskRedactorTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "removesKnownIdentifiersAndCredentials",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "keysAreStableAndFitM10Contract",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m05message.ModerationPolicyTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "hardRulesAreNormalizedAndOriginalIsPreserved",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "softWarningsDoNotBlock",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m08admin.CategoryAdminApplicationTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "childCannotBeEnabledUntilParentIsEnabled",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "adminApiDistinguishesMissingSessionFromMissingPermission",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "categoryErrorResponsesPreserveStatusCodeAndMessage",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "auditPagesIncludeRecordsBeyondFirstHundred",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "tests": 13,
+      "failures": 5,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "forceClosingWantedPostIsIdempotentAndCannotBeReopenedByOwner",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "anonymousAndOrdinaryUsersCannotReadAnyAdminQueue",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "approvingItemPreservesSaleStateAndRecordsActor",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "upheldFalseInformationMustDeductTenImmediately",
+          "status": "FAIL",
+          "message": "V2.7 FR-P2-09-03: upheld false information must deduct 10 ==> expected: <90> but was: <100>"
+        },
+        {
+          "name": "categoryCreationMustReturnCreated",
+          "status": "FAIL",
+          "message": "{\"code\":\"INTERNAL_ERROR\",\"message\":\"服务暂时不可用，请稍后重试\",\"data\":null} ==> expected: <201> but was: <500>"
+        },
+        {
+          "name": "rejectedReportDoesNotChangeCreditAndCannotBeDecidedTwice",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "creditWriteFailureMustRollBackTheWholeReportDecision",
+          "status": "FAIL",
+          "message": "Multiple Failures (3 failures)\n org.opentest4j.AssertionFailedError: credit storage unavailable must reject decision; actual=200 ==> expected: <true> but was: <false>\n org.opentest4j.AssertionFailedError: expected: <pending> but was: <processed>\n org.opentest4j.AssertionFailedError: expected: <on_sale> but was: <off_shelf>"
+        },
+        {
+          "name": "creditLabelsMustFollowV27BoundaryAtSixty",
+          "status": "FAIL",
+          "message": "score=60 ==> expected: <信用良好> but was: <信用待观察>"
+        },
+        {
+          "name": "hidingReviewRecalculatesOnceAndUsesV27LedgerReason",
+          "status": "FAIL",
+          "message": "V2.7 FR-P2-09-05 ledger reason ==> expected: <review_hidden_recalc> but was: <hidden_recalculation>"
+        },
+        {
+          "name": "riskQueueOrdersHighFirstAndConversationReviewIsAuditedOnce",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "categoryDepthDuplicateForbiddenNamesAndReasonAreValidated",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "auditWriteFailureRollsBackReportAndItem",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "csrfAndLiveAccountStatusAreEnforced",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m08admin.EV27WhiteBoxContractTest",
+      "tests": 3,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "diagnoseProductionPenaltyAdapterAsUnconfigured",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "diagnoseH2GeneratedKeysContainingTimestampColumns",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "v27LabelBranchesUseSixtyAndOneHundred",
+          "status": "FAIL",
+          "message": "Multiple Failures (2 failures)\n org.opentest4j.AssertionFailedError: score=60 ==> expected: <信用良好> but was: <信用待观察>\n org.opentest4j.AssertionFailedError: score=79 ==> expected: <信用良好> but was: <信用待观察>"
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "secondNoticeFailureRollsBackOrderItemAndFirstNotice",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unavailableItemDependencyReturns503",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "keptUnavailableDoesNotRestoreItem",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "disabledOrderModuleReturns503WithoutWrites",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unauthenticatedAndForbiddenCallsCannotWrite",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "auditFailureRollsBackOrderItemAndBothNotices",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "terminalOrdersAreConflictsWithoutSideEffects(String)[1]",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "terminalOrdersAreConflictsWithoutSideEffects(String)[2]",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "terminalOrdersAreConflictsWithoutSideEffects(String)[3]",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "missingOrderAndInvalidInputHaveContractCodes",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "itemStateConflictUsesOrderConflictCode",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "repeatedCancellationDoesNotAppendAuditOrNotice",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "pendingConfirmDoesNotRestoreItem",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unexpectedDependencyFailurePropagatesAndHttpReturns500",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "cancelCommitsOrderRestorationBothNoticesAndTrustedAudit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "trimmedBoundaryIsAccepted",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m08admin.Sprint2ContentGovernanceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "hidesReviewAndRecalculatesWithOneAudit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "forcesWantedPostOffShelfAndAuditsOnlyOnce",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m08admin.UserBanServiceTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "rejectsAdminTargetInsideUserLock",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "repeatedUnbanDoesNotWriteAudit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "missingConversationRollsBackAccountAndDoesNotRetry",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "retriesScopeConflictInSeparateTransactionsThenReturns409",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "buyerBanRestoresPendingTradeItemWithoutSellerDisposal",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unbanWritesAccountStatusAndAudit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "sellerBanDisposesBeforeCancellationAndNotifiesActualOrders",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "repeatedBanWithoutChangesHasNoNewAuditOrStatusWrite",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unbanAuditFailureRollsBackAccountStatus",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "repeatedBanWithMissedOrderWritesSupplementalAuditOnly",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "firstBanWithoutOrdersWritesStructuredAudit",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.AERecoveryMySqlHttpTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "cases": [
+        {
+          "name": "failedListenerIsRetriedByMaintenance",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.AiAuditFlowTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "listenerFailureLeavesPersistedDeliveryForRetryAfterRestart",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "modelTimeoutBecomesManualReviewAndDuplicateReviewWritesOneAudit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "committedSourcesAreAuditedOnceAndRollbackIsIgnored",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.DeepSeekAuditModelTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "rejectsMalformedOrUnboundedResults",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "readsOnlyGeneratedUploadsAndStripsMetadata",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "acceptsStructuredRiskPointsArray",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "usesSeparateRouteAndRedactsBeforeSendingAndStoring",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "gatewayFailurePropagatesForIntakeDegradation",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.DeepSeekAuditWiringTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "selectsIndependentRouteWithoutCallingProvider",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.ECOrderMySqlRegressionTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "cases": [
+        {
+          "name": "ordersBlockOnlyNewActionsAndAdminCancellationRestoresItem",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.M02ItemAuditAcceptanceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "publishSubmitsItemAuditOnceAfterCommit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "updateUsesStableSourceKeyPerRevision",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "rollbackPublishDoesNotSubmitAudit",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.M05MySqlAuditAcceptanceTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "cases": [
+        {
+          "name": "privacyDuplicateAndRollback",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.M07ReportAuditAcceptanceTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "realReportsDeduplicateTimeoutAndRollback",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m10audit.M10DeepSeekMySqlHttpTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "cases": [
+        {
+          "name": "syntheticChatUsesRealModelAndFailureDoesNotBlockSending",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m11notification.NotificationAcceptanceTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "tcP21107BatchConcurrentAndBlocked",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21105RestAuthCsrfOwnershipPaginationAndReadState",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21106BatchDeduplicatesFiltersAndRollsBack",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21102SubscriptionDeduplicatesMultipleKeywordsAndKeepsConversationsUntouched",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21103SelfBlockAndRollbackDoNotCreateNotification",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "tcP21104ConcurrentDuplicateCreatesOneRecord",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m11notification.NotificationMySqlHttpAcceptanceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3,
+      "cases": [
+        {
+          "name": "tcABRealPublishAndWantedContact",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "tcP211MysqlRealHttpAndSyntheticMatch",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "tcP211BatchMysql",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m11wanted.WantedPostAcceptanceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "contactBuyerCreatesAndReusesWantedConversation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "wantedLifecycleAndAdminOffShelfCannotBeReopened",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m11wanted.WantedPostMatchServiceTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "recommendForItemFiltersSelfAndBlockedBuyers",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "contactBuyerBoundaries",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "matchesExcludeOwnAndBlockedSellers",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "matchesFailClosedWhenBlockQueryFails",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m11wanted.WantedPostServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "otherUserCannotMutatePost",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "offShelfPostCannotBeEditedOrClosed",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "validatesRequestFields",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "reopenOpenPostIsIdempotent",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "rejectsMissingCategory",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "reopenAllowsClosedButRejectsOffShelf",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "listsOpenAndMine",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "createTrimsAndReturnsOpenPost",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m14customer.adapter.M14ContextAdapterTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "eligibilityCountsBeyondContextLimitAndPreservesOrder",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "noticesDoNotCountAndUnauthorizedIsRejected",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "rejectsRestrictedOrSoldProduct",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m14customer.controller.CustomerControllerTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "routesAndEnvelope",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "errorsUseModuleEnvelope",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m14customer.service.CustomerServiceTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "budgetAndFollowupContext",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "summaryEligibilityAndEvidence",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "unavailableTimeoutAndPerUserLimit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "injectionAndInvalidSourcesAreRejected",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "productBudgetAndUnknownDamage",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "visibilityAndConversationAuthorizationPrecedeModel",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "homeWantedGuidanceRequiresWantedSource",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "questionsAreNotAgreementAndConflictsRemainExplicit",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "truncatedEvidenceCannotConfirmAndInvalidEvidenceDegrades",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "limiterWindowAndIsolation",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "homeColloquial(String, String, String)[1]",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "homeColloquial(String, String, String)[2]",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "homeColloquial(String, String, String)[3]",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "homeColloquial(String, String, String)[4]",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "homeNaturalAndSearch",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "defaultAndConfiguredLimitsBind",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "negotiationAndDelegationRemainReadOnly",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "privacyAndUntrustedMessages",
+          "status": "PASS",
+          "message": ""
+        },
+        {
+          "name": "summaryAndChatRejectOtherUsersConversationAndMismatchedItem",
+          "status": "PASS",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "name": "com.campusmarket.m14customer.service.M14RealAiAcceptanceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2,
+      "cases": [
+        {
+          "name": "syntheticChatAndSummary",
+          "status": "SKIP",
+          "message": ""
+        },
+        {
+          "name": "syntheticConversationAndFollowUp",
+          "status": "SKIP",
+          "message": ""
+        }
+      ]
+    }
+  ]
+}

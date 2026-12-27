@@ -1,0 +1,407 @@
+{
+  "testBaseline": "ljy / af41c46",
+  "testDate": "2026-12-24",
+  "reportDate": "2026-12-27",
+  "source": "../e-v27/backend-results.json",
+  "note": "Partition of preserved evidence by sprint scope, not a new execution. Shared browser checks are listed separately in reports.",
+  "sprint1": [
+    {
+      "class": "com.campusmarket.m08admin.CategoryAdminApplicationTest",
+      "name": "childCannotBeEnabledUntilParentIsEnabled",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.CategoryAdminApplicationTest",
+      "name": "adminApiDistinguishesMissingSessionFromMissingPermission",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.CategoryAdminApplicationTest",
+      "name": "categoryErrorResponsesPreserveStatusCodeAndMessage",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.CategoryAdminApplicationTest",
+      "name": "auditPagesIncludeRecordsBeyondFirstHundred",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "anonymousAndOrdinaryUsersCannotReadAnyAdminQueue",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "approvingItemPreservesSaleStateAndRecordsActor",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "categoryCreationMustReturnCreated",
+      "status": "FAIL",
+      "message": "{\"code\":\"INTERNAL_ERROR\",\"message\":\"服务暂时不可用，请稍后重试\",\"data\":null} ==> expected: <201> but was: <500>"
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "rejectedReportDoesNotChangeCreditAndCannotBeDecidedTwice",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "categoryDepthDuplicateForbiddenNamesAndReasonAreValidated",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "auditWriteFailureRollsBackReportAndItem",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "csrfAndLiveAccountStatusAreEnforced",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27WhiteBoxContractTest",
+      "name": "diagnoseH2GeneratedKeysContainingTimestampColumns",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "secondNoticeFailureRollsBackOrderItemAndFirstNotice",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "unavailableItemDependencyReturns503",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "keptUnavailableDoesNotRestoreItem",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "disabledOrderModuleReturns503WithoutWrites",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "unauthenticatedAndForbiddenCallsCannotWrite",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "auditFailureRollsBackOrderItemAndBothNotices",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "terminalOrdersAreConflictsWithoutSideEffects(String)[1]",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "terminalOrdersAreConflictsWithoutSideEffects(String)[2]",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "terminalOrdersAreConflictsWithoutSideEffects(String)[3]",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "missingOrderAndInvalidInputHaveContractCodes",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "itemStateConflictUsesOrderConflictCode",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "repeatedCancellationDoesNotAppendAuditOrNotice",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "pendingConfirmDoesNotRestoreItem",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "unexpectedDependencyFailurePropagatesAndHttpReturns500",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "cancelCommitsOrderRestorationBothNoticesAndTrustedAudit",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.OrderAdminIntegrationTest",
+      "name": "trimmedBoundaryIsAccepted",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "rejectsAdminTargetInsideUserLock",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "repeatedUnbanDoesNotWriteAudit",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "missingConversationRollsBackAccountAndDoesNotRetry",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "retriesScopeConflictInSeparateTransactionsThenReturns409",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "buyerBanRestoresPendingTradeItemWithoutSellerDisposal",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "unbanWritesAccountStatusAndAudit",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "sellerBanDisposesBeforeCancellationAndNotifiesActualOrders",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "repeatedBanWithoutChangesHasNoNewAuditOrStatusWrite",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "unbanAuditFailureRollsBackAccountStatus",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "repeatedBanWithMissedOrderWritesSupplementalAuditOnly",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.UserBanServiceTest",
+      "name": "firstBanWithoutOrdersWritesStructuredAudit",
+      "status": "PASS",
+      "message": ""
+    }
+  ],
+  "sprint2": [
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "forceClosingWantedPostIsIdempotentAndCannotBeReopenedByOwner",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "upheldFalseInformationMustDeductTenImmediately",
+      "status": "FAIL",
+      "message": "V2.7 FR-P2-09-03: upheld false information must deduct 10 ==> expected: <90> but was: <100>"
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "creditWriteFailureMustRollBackTheWholeReportDecision",
+      "status": "FAIL",
+      "message": "Multiple Failures (3 failures)\n org.opentest4j.AssertionFailedError: credit storage unavailable must reject decision; actual=200 ==> expected: <true> but was: <false>\n org.opentest4j.AssertionFailedError: expected: <pending> but was: <processed>\n org.opentest4j.AssertionFailedError: expected: <on_sale> but was: <off_shelf>"
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "creditLabelsMustFollowV27BoundaryAtSixty",
+      "status": "FAIL",
+      "message": "score=60 ==> expected: <信用良好> but was: <信用待观察>"
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "hidingReviewRecalculatesOnceAndUsesV27LedgerReason",
+      "status": "FAIL",
+      "message": "V2.7 FR-P2-09-05 ledger reason ==> expected: <review_hidden_recalc> but was: <hidden_recalculation>"
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27BlackBoxHttpTest",
+      "name": "riskQueueOrdersHighFirstAndConversationReviewIsAuditedOnce",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27WhiteBoxContractTest",
+      "name": "diagnoseProductionPenaltyAdapterAsUnconfigured",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.EV27WhiteBoxContractTest",
+      "name": "v27LabelBranchesUseSixtyAndOneHundred",
+      "status": "FAIL",
+      "message": "Multiple Failures (2 failures)\n org.opentest4j.AssertionFailedError: score=60 ==> expected: <信用良好> but was: <信用待观察>\n org.opentest4j.AssertionFailedError: score=79 ==> expected: <信用良好> but was: <信用待观察>"
+    },
+    {
+      "class": "com.campusmarket.m08admin.Sprint2ContentGovernanceTest",
+      "name": "hidesReviewAndRecalculatesWithOneAudit",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m08admin.Sprint2ContentGovernanceTest",
+      "name": "forcesWantedPostOffShelfAndAuditsOnlyOnce",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.AERecoveryMySqlHttpTest",
+      "name": "failedListenerIsRetriedByMaintenance",
+      "status": "SKIP",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.AiAuditFlowTest",
+      "name": "listenerFailureLeavesPersistedDeliveryForRetryAfterRestart",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.AiAuditFlowTest",
+      "name": "modelTimeoutBecomesManualReviewAndDuplicateReviewWritesOneAudit",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.AiAuditFlowTest",
+      "name": "committedSourcesAreAuditedOnceAndRollbackIsIgnored",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.DeepSeekAuditModelTest",
+      "name": "rejectsMalformedOrUnboundedResults",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.DeepSeekAuditModelTest",
+      "name": "readsOnlyGeneratedUploadsAndStripsMetadata",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.DeepSeekAuditModelTest",
+      "name": "acceptsStructuredRiskPointsArray",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.DeepSeekAuditModelTest",
+      "name": "usesSeparateRouteAndRedactsBeforeSendingAndStoring",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.DeepSeekAuditModelTest",
+      "name": "gatewayFailurePropagatesForIntakeDegradation",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.DeepSeekAuditWiringTest",
+      "name": "selectsIndependentRouteWithoutCallingProvider",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.ECOrderMySqlRegressionTest",
+      "name": "ordersBlockOnlyNewActionsAndAdminCancellationRestoresItem",
+      "status": "SKIP",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.M02ItemAuditAcceptanceTest",
+      "name": "publishSubmitsItemAuditOnceAfterCommit",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.M02ItemAuditAcceptanceTest",
+      "name": "updateUsesStableSourceKeyPerRevision",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.M02ItemAuditAcceptanceTest",
+      "name": "rollbackPublishDoesNotSubmitAudit",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.M05MySqlAuditAcceptanceTest",
+      "name": "privacyDuplicateAndRollback",
+      "status": "SKIP",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.M07ReportAuditAcceptanceTest",
+      "name": "realReportsDeduplicateTimeoutAndRollback",
+      "status": "PASS",
+      "message": ""
+    },
+    {
+      "class": "com.campusmarket.m10audit.M10DeepSeekMySqlHttpTest",
+      "name": "syntheticChatUsesRealModelAndFailureDoesNotBlockSending",
+      "status": "SKIP",
+      "message": ""
+    }
+  ]
+}
