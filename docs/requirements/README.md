@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `Campus_Secondhand_Overall_SRS_V2.5.docx` | — | 一期总体 SRS（12-03 定稿） | Sprint 1 之前的整体范围 |
 | `Campus_Secondhand_Sprint1_SRS_V1.5.docx` | `XYJY-SRS-S1-2026-V1.5` | V1.5 正式修订版（2026-12-15） | M01–M08，`main` 骨架与 `ljy` 的 Sprint 1 部分 |
-| `Campus_Secondhand_Sprint2_SRS_V2.7.docx` | `XYJY-SRS-S2-2026-V2.7` | V2.7 正式修订版（2026-12-23），锁死 M09 阈值/举报固定扣分 | M09–M14，`ljy`；配套迁移 `database/migrations/V015__m09_credit_rules_v27.sql` |
+| `Campus_Secondhand_Sprint2_SRS_V2.13.docx` | `XYJY-SRS-S2-2026-V2.13` | V2.13 正式修订版（2026-12-25），含消息页内卖家直接确认 / 拒绝待确认订单体验要求 | M09–M14，`ljy`；配套迁移见 `database/migrations/` |
 
 ## 命名规范
 
@@ -23,7 +23,7 @@ Campus_Secondhand_{范围}_SRS_V{主}.{次}.docx
 
 ## 历史版本
 
-历史版本不进仓库，统一放在需求文档原目录下的 `_archive/`：`Phase1_*` 全系列、`Sprint1 V1.0–V1.4`、`Sprint2 V2.0–V2.6`、以及所有 `(1)(2)(3)` 副本。
+历史版本不进仓库，统一放在需求文档原目录下的 `_archive/`：`Phase1_*` 全系列、`Sprint1 V1.0–V1.4`、`Sprint2 V2.0–V2.7`、以及所有 `(1)(2)(3)` 副本。
 
 ## 原型
 
