@@ -1,88 +1,44 @@
 # 校园二手交易平台
 
-Vue 3 + Spring Boot 单体应用 + MySQL。`integration/ab` 第一阶段以 A V1.3 为认证基础合入 B M02/M03 工程；公共工程整合与编译检查不等于真实 A/B 业务联调验收。
+面向校园用户的二手商品交易平台，提供商品发布与检索、站内沟通、订单确认、评价信誉和举报治理。管理员通过独立后台处理审核、用户治理及审计。
 
-M01/M05 与 M02/M03 页面和 Java 边界的第一阶段接入记录见 [A/B 集成说明](docs/INTEGRATION_AB.md)。V001 编号冲突、数据库迁移及真实 A/B/C/D/E 联调仍待协调和验证；本轮未执行 SQL。
+## 系统组成
 
-## 环境要求
+- 用户端 · Vue 3、Vite、Vue Router、Axios，位于 [frontend](frontend/README.md)。
+- 管理端 · Vue 3、Vite，位于 [admin-frontend](admin-frontend/README.md)。
+- 后端 · Java 17、Spring Boot、Spring JDBC，位于 [backend](backend/README.md)。各模块在单体应用内通过 Java Service 协作。
+- 数据库 · MySQL 8，表归属与脚本说明见 [数据库文档](docs/DATABASE_ACCESS.md)。
 
-| 工具 | 要求／验证版本 |
-|---|---|
-| Java | Java 17 兼容；已用 JDK 21.0.6 按 release 17 编译 |
-| Maven | 3.6.3+；已用 3.9.16 |
-| Node.js | 22.12+；已用 24.14.0，npm 11.9.0 |
-| MySQL | 8.x；已验收 8.0.39，本机库名 campus_market |
-| Windows Shell | Windows PowerShell 5.1 与 PowerShell 7；中文脚本保持 UTF-8 with BOM |
+## 功能范围
 
-后端 Boot 3.5.16、JdbcTemplate；前端 JavaScript、Vue Router、Axios。模块间用 Java Service 协作，禁止 HTTP 自调或直接修改其他模块表。
+| 业务 | 功能 |
+| --- | --- |
+| 账号与消息 | 校园邮箱登录、个人资料、站内会话、通知、拉黑与消息风险提示 |
+| 商品与发现 | 商品发布、图片、分类、检索、收藏、求购与订阅匹配、发布辅助 |
+| 交易 | 购买申请、卖家确认、预约、线下交易完成与订单状态管理 |
+| 评价与信誉 | 双向评价、信誉流水、举报、评价隐藏与信誉重算 |
+| 管理与 AI | 商品与举报审核、用户治理、分类、审计、AI 辅助审核及客服问答 |
 
-## 数据库与 Windows 本地配置
+## 快速入口
 
-以下从仓库根目录执行。每位组员使用自己的本机 MySQL 和账号，**无需其他成员的个人邮箱或授权码**。
+- **部署** · 按 [现有 Docker 部署手册](deploy/README.md) 操作。部署基线为 [初始化结构](deploy/docker/initdb/01_schema.sql)，空库初始化与已有库升级须分别核对。部署配置以手册和仓库中的实际文件为准。
+- **本地开发** · 先阅读 [数据库规范](docs/DATABASE_ACCESS.md) 和 [后端说明](backend/README.md)。后端在 backend 目录使用 Maven 构建；两个前端分别在各自目录运行 npm ci 和 npm run dev。用户端默认 5173，管理端默认 5174，后端默认 8080。
+- **测试** · 后端在 backend 目录运行 mvn verify；前端在各自目录运行 npm test 和 npm run build。真实 MySQL、SMTP 与模型验收需要独立配置，环境跳过项不能计作通过。
+- **文档** · [文档总索引](docs/README.md) · [成员工作汇总](docs/team/README.md) · [需求正式稿](docs/requirements/README.md)。
 
-1. 按 [数据库规范](docs/DATABASE_ACCESS.md) 检查／创建 campus_market 和自己的开发账号，不删除或重建已有库。
-2. 配置本机连接，密码只在隐藏提示中输入：
+## 目录
 
-```powershell
-[Environment]::SetEnvironmentVariable('DB_URL', 'jdbc:mysql://127.0.0.1:3306/campus_market?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai', 'User')
-[Environment]::SetEnvironmentVariable('DB_USERNAME', (Read-Host '本机 MySQL 用户名'), 'User')
-New-Item -ItemType Directory -Force backend/target | Out-Null
-Read-Host '本机 MySQL 密码' -AsSecureString |
-  ConvertFrom-SecureString |
-  Set-Content -Encoding UTF8 backend/target/m01-db-password.dpapi
-```
+| 路径 | 内容 |
+| --- | --- |
+| backend/ | 后端源码、测试及模块说明 |
+| frontend/ | 用户端 |
+| admin-frontend/ | 管理端 |
+| database/ | 数据库协作资料、迁移与本地测试资料 |
+| deploy/ | Docker 部署手册、配置及初始化基线 |
+| docs/ | 需求、设计、联调、验收及成员工作汇总 |
+| worklog/ | 已保留的按日期工作记录 |
+| scripts/ | 辅助与验收脚本 |
 
-3. 执行 `./backend/scripts/Inspect-M01Database.ps1`，只读检查现有表；它通过 Import-M01LocalEnvironment.ps1 导入本项目安全配置，不输出值。
-4. **V001 编号尚未团队冻结。** database/migrations/drafts/V001__m01_auth.sql 只创建 M01 两表；先核对现有表、协调版本，再用本机数据库工具在正确库执行。已有表须比较并另作增量方案，不重放建表或删除数据；应用不自动迁移。详见 [M01 数据库设计](docs/m01/M01-数据库设计.md)。
+## 协作与验收
 
-DPAPI 仅当前 Windows 用户可解密，target 被 Git 忽略，mvn clean 后须重新配置。也可在当前进程安全注入 DB_URL、DB_USERNAME、DB_PASSWORD、M01_VERIFICATION_SECRET，不把秘密作为命令字面量共享。
-
-## Mock 与 SMTP
-
-Mock 开发启动：
-
-```powershell
-./backend/scripts/Start-M01Dev.ps1 -MailMode Mock
-```
-
-使用真实 MySQL、显式 dev Profile 和回环监听。申请验证码后从 backend/target/m01-mailbox/ 最新收件文件核对收件人并读取；没有 HTTP 收件接口。仅供本机或隔离测试，**正式部署禁止 Mock**。无凭据的 H2 备用联调见 [前端说明](frontend/README.md)，不能替代 MySQL 验收。
-
-真实 SMTP 使用组员自己有权使用的账号，From 与认证账号一致：
-
-```powershell
-./backend/scripts/Configure-M01Smtp.ps1
-./backend/scripts/Test-M01SmtpConnection.ps1
-# 停止已有后端后，启动 SMTP 模式
-./backend/scripts/Start-M01Dev.ps1 -MailMode Smtp
-```
-
-隐藏输入的新授权码与邮箱一起经 DPAPI 加密保存；不放进聊天、命令参数或仓库。连接测试不发送邮件。默认 smtp.qq.com:465，SSL、认证、证书身份校验开启；连接／读取／写入超时 3000/5000/5000 ms。SMTP 失败只返回 503，不降级 Mock。收件必须由使用者实际确认。环境覆盖、限流等见 [M01 README](backend/src/main/java/com/campusmarket/m01auth/README.md)。
-
-## 前端
-
-另一个终端从仓库根目录执行：
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-访问 http://127.0.0.1:5173；统一使用 127.0.0.1，Vite 将 /api 和 /uploads 代理到 http://127.0.0.1:8080，API 基础路径 /api/v1。Session Cookie 自动携带，写请求使用 CSRF，登录后重新领取令牌，401 返回登录。不要混用主机名或关闭 CSRF。
-
-## Linux 云部署
-
-Linux 不使用 Windows DPAPI 脚本。用部署平台环境变量或仅运行账号可读的配置文件（权限 600）注入 DB_URL、DB_USERNAME、DB_PASSWORD、M01_VERIFICATION_SECRET、CAMPUSMARKET_SMTP_USERNAME、CAMPUSMARKET_SMTP_AUTH_CODE、CAMPUSMARKET_SMTP_FROM。HMAC key 须为独立的至少 32 字节随机材料，不用测试 key。可用隐藏输入或服务管理器秘密配置，不能把密码写成 shell 命令字面量、提交或记录日志。
-
-在 backend 执行 mvn package，用 Java 17+ 运行 target/campusmarket-backend-0.1.0-SNAPSHOT.jar。设置 SPRING_PROFILES_ACTIVE=prod、M01_SMTP_ENABLED=true、M01_MOCK_MAIL_ENABLED=false、SESSION_COOKIE_SECURE=true。发件主机／端口可用 CAMPUSMARKET_SMTP_HOST／CAMPUSMARKET_SMTP_PORT 覆盖，不关闭 TLS 验证。通过 UPLOAD_DIR 指定独立持久化目录并授权应用账号写入。
-
-用 HTTPS 反向代理同源提供 frontend/dist、/api、/uploads，并配置 Vue history 回退。Vite dev/preview 不是生产服务器。当前 Session／来源限流为单实例内存状态，重启后重登；多节点、可信代理、云网络、备份和网关策略尚未验收。健康接口仅验证进程，必须另做真实 SQL 查询验证数据库。
-
-## 测试与交付边界
-
-- 在 backend 执行 `mvn verify`：隔离 H2／配置回归；真实 MySQL 和 SMTP 探测须显式启用，不把跳过视为通过。
-- 在仓库根目录执行 `./backend/scripts/Test-M01MySql.ps1`：独立真实 MySQL 合成记录验收，不清空表。
-- 在 frontend 执行 `npm test`、`npm run build`。
-- 不要把会清空测试数据的旧 H2 测试改指真实库。普通回归不会主动发送邮件。
-
-M01 独立登录／资料／头像／MySQL／SMTP 收件闭环已验收。integration/ab 中 A/B Java 适配已接入；真实 MySQL A/B 验收、C 订单、D 评价及 E 分类／管理仍未完成。共享上传统一处理 avatar/item/review，范围和限制见 [A/B 集成说明](docs/INTEGRATION_AB.md)。
+用户身份来自服务端 Session，写请求按既有机制校验 CSRF。跨模块操作通过所属模块服务执行。详细责任与证据见 [成员工作汇总](docs/team/README.md)。历史联调报告记录各自测试版本和环境，正式交付时应结合当前版本核对适用范围。AI 输出仅供辅助，处置由业务规则及管理员确认。
