@@ -7,7 +7,7 @@
 1. M01IntegrationTest 的商品图片上传用例仍要求 usage=item 返回 400，但 A/B 集成后已支持该用途，应返回 201。更新预期，并保留损坏图片、未知 usage、头像所有权和匿名读取的拒绝检查。扩展用例还发现 B 的 INVALID_IMAGE 异常经过 A UploadController 时落入全局 500。新增 UnifiedUploadExceptionHandler，仅作用于这个共享上传 Controller，保留 B 的 HTTP 状态、错误码和消息。
 2. 公开主页测试沿用未接入商品模块的预期 NOT_INTEGRATED，并且测试库仅有 M01 表。正式 ProfileItems 已调用 B 的 ItemService，因缺少 item/item_image 表返回 DATABASE_UNAVAILABLE。补齐 H2 测试表、创建实际商品，并断言 AVAILABLE 商品卡片、空的历史已售列表及敏感字段过滤。没有改变生产数据库异常的失败语义。
 
-测试与测试表改动保存于 docs/m01-ab-test-fixes.patch，已在未修改的 c29208d 上执行 git apply --check。生产异常映射代码直接保存在 backend/src/main/java/com/campusmarket/integration/ab/UnifiedUploadExceptionHandler.java。联合验证目录已应用这些修改。
+测试与测试表改动曾以过程补丁形式保存（交付整理时已清理），并已在未修改的 c29208d 上执行过 git apply --check。生产异常映射代码直接保存在 backend/src/main/java/com/campusmarket/integration/ab/UnifiedUploadExceptionHandler.java。联合验证目录已应用这些修改。
 
 ## 回归结果
 

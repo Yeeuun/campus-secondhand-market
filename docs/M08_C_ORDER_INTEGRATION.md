@@ -44,7 +44,7 @@ OrderAdminExceptionHandler 仅作用于 E 的 OrderAdminController，并明确�
 
 ## 后续修复及真实 MySQL 结果
 
-上述两项 M01 失败已排查并修复。上传测试按已接入的商品上传契约更新，新增集成层 UnifiedUploadExceptionHandler 保留 B 的无效图片等业务异常语义。公开主页测试补齐 B 商品表和实际商品夹具，并检查 AVAILABLE 商品卡片及隐私过滤。继承自 C 的测试与测试表修复保存在 docs/m01-ab-test-fixes.patch，可应用于 c29208d；新增异常处理器位于本仓库 backend/src/main/java/com/campusmarket/integration/ab。
+上述两项 M01 失败已排查并修复。上传测试按已接入的商品上传契约更新，新增集成层 UnifiedUploadExceptionHandler 保留 B 的无效图片等业务异常语义。公开主页测试补齐 B 商品表和实际商品夹具，并检查 AVAILABLE 商品卡片及隐私过滤。继承自 C 的测试与测试表修复曾以过程补丁形式保存（交付整理时已清理）；新增异常处理器位于本仓库 backend/src/main/java/com/campusmarket/integration/ab。
 
 最终定向回归 42 项全部通过。扩大到 M01 全部匹配测试及 E/C 测试后，共 92 项，其中 66 项执行通过、26 项按原有环境条件跳过，无失败或错误。
 

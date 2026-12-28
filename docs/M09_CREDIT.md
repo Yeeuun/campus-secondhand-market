@@ -65,6 +65,6 @@ V010 仍保留在团队 drafts 目录，不代表已冻结全组编号，禁止�
 
 M09 的隔离服务/HTTP 用例使用测试目录中的 M09TestConfiguration 和 m09-schema.sql，测试夹具不会进入生产构件。MySQL 专项以 M09_MYSQL_TEST_SERVER 显式启用，限制本机地址，在随机 m09_credit_test_<UUID> 库执行真实 V008、V010、V015、V016，结束只删除随机测试库。默认跳过 MySQL 专项不等于通过。精确时间边界：手动评价要求 now < 完成时间+7天，默认好评允许 now >= 截止时间；重复举报仅复用 created_at > now-24小时 的主单。默认好评仍须启用定时任务，由扫描产生，不保证截止瞬间生成。
 
-V2.7 的本地 V015 迁移、后端启动、真实 HTTP 裁决扣分及 24 项 MySQL 专项均已完成，具体环境、举报 ID、分数和流水见 [M09 V2.7 验收记录](M09_V27_MYSQL_ACCEPTANCE.md)。MySQL 专项现同时执行 V015。
+V2.7 的本地 V015 迁移、后端启动、真实 HTTP 裁决扣分及 24 项 MySQL 专项均已完成，结果汇总见 [M09 测试记录](M09_TEST_RESULTS.md)。MySQL 专项现同时执行 V015。
 
 ABCDIntegrationTest 已增加正式 Session、M01 账号适配、评价即时计分与个人流水隔离的接入测试。后端在 backend 执行 `mvn verify`，前端执行 `npm test`、`npm run test:m09` 和 `npm run build`。测试结果与独立版本的历史验收记录见 M09_TEST_RESULTS.md。
