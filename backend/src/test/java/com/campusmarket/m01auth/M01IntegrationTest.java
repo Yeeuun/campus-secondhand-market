@@ -75,7 +75,7 @@ class M01IntegrationTest {
     @Autowired AvatarService avatars;
     @Autowired jakarta.servlet.MultipartConfigElement multipartConfig;
     @Autowired ApplicationContext applicationContext;
-    final String email="20260001@mail.szpu.edu.cn";
+    final String email="demo-student-01@mail.szpu.edu.cn";
     @BeforeEach void reset() {
         jdbc.update("DELETE FROM email_verification_code"); jdbc.update("DELETE FROM `user`");
         registry.getAllPrincipals().forEach(p -> registry.getAllSessions(p,true).forEach(s -> registry.removeSessionInformation(s.getSessionId())));
