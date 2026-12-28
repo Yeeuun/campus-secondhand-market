@@ -1,0 +1,30 @@
+/* M13 secondary actions. Scoped to the A shell so other modules keep their own controls. */
+.m01-shell .m13-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 76px;
+  height: 34px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 6px;
+  flex: 0 0 auto;
+  border: 1px solid #d7dff0;
+  border-radius: 10px;
+  background: #fff;
+  color: #526789;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .18s, border-color .18s, color .18s;
+}
+.m01-shell .m13-action:hover:not(:disabled) { background: #eef2ff; border-color: #c7d2fe; color: #4338ca; }
+.m01-shell .m13-action:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+.m01-shell .m13-action:disabled { opacity: .6; cursor: not-allowed; }
+.m01-shell .m13-action svg { width: 16px; height: 16px; flex: 0 0 16px; }

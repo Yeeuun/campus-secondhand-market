@@ -1,0 +1,15 @@
+# Opt-in M10 route. Supply the M10 key only in the server environment.
+m10:
+  model:
+    provider: deepseek
+campus:
+  ai:
+    routes:
+      m10: m10-deepseek
+    models:
+      m10-deepseek:
+        endpoint: https://api.deepseek.com/chat/completions
+        model: deepseek-flash
+        api-key: ${M10_DEEPSEEK_API_KEY:}
+        timeout-ms: 8000
+        thinking-disabled: true
