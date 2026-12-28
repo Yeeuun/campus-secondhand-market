@@ -1,0 +1,17 @@
+{
+  "reviewRecipient" : 4,
+  "mode" : "timeout",
+  "mysqlPort" : 33080,
+  "database" : "campus_market_m07_http",
+  "audit" : {
+    "id" : 2,
+    "status" : "degraded",
+    "suggestion" : "manual_review",
+    "summary" : "模型调用超时，请人工复核。",
+    "source_key" : "report-submit-2"
+  },
+  "reviewId" : 2,
+  "score" : 102,
+  "reportResponseMs" : 34,
+  "reportId" : 2
+}

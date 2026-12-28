@@ -37,3 +37,7 @@ com.campusmarket/
 ## 持久层约定
 
 全组统一使用 Spring JDBC（JdbcTemplate）访问本机 MySQL 8.x。仓储类位于各自模块的 repository/ 包；业务规则留在 service/；模块间通过 Service 契约协作，不直接访问其他模块的数据表。本机连接变量、迁移顺序和数据归属见 [docs/DATABASE_ACCESS.md](../docs/DATABASE_ACCESS.md)。
+
+## M01 更新
+
+本分支已增加 M01 登录与资料、Spring Security Session/CSRF、JdbcTemplate 仓储和头像上传；上文“仍待实现”描述初始骨架。启动、必需 HMAC key、显式 Mock、本机收件与临时测试服务器见 [M01 README](src/main/java/com/campusmarket/m01auth/README.md)。SQL 为待协调编号草案，不会自动执行。执行 `mvn verify` 编译测试，H2 仅为 test scope。

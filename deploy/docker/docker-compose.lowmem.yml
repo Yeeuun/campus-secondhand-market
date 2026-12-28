@@ -1,0 +1,29 @@
+# 小内存机器的调优叠加层（2 核 2G 必需，2 核 4G 用不着）
+#
+#   docker compose -f deploy/docker/docker-compose.yml \
+#                  -f deploy/docker/docker-compose.lowmem.yml \
+#                  -f deploy/docker/docker-compose.http.yml \
+#                  --env-file deploy/docker/.env up -d --build
+#
+# 做的事：
+#   - MySQL 关掉 performance_schema（省 200~400MB）、buffer pool 压到 96M、连接数限 60
+#   - JVM 堆压到 384M、元空间限 160M、改用 SerialGC（小堆比 G1 省内存）
+#   - 总共把常驻内存从约 1.8G 压到约 1.2G
+#
+# 前提：机器必须开 2G swap，否则首次镜像构建（maven + vite）会被 OOM 杀掉：
+#   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+#   echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+services:
+  db:
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=96M
+      - --max-connections=60
+      - --performance-schema=OFF
+      - --table-open-cache=200
+
+  backend:
+    environment:
+      JAVA_OPTS: "-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC -Dfile.encoding=UTF-8"

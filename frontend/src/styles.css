@@ -1,0 +1,5 @@
+html { font-family: Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+body { margin: 0; min-width: 320px; background: #f6f7fb; color: #0f172a; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+button, input, textarea, select { font: inherit; }
+a { color: inherit; }

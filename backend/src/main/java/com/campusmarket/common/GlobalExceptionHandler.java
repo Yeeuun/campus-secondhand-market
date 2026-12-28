@@ -8,6 +8,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(com.campusmarket.m01auth.service.M01Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleIdentity(com.campusmarket.m01auth.service.M01Exception exception) {
+        return ResponseEntity.status(exception.status()).body(ApiResponse.error(exception.code(),exception.getMessage()));
+    }
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleInvalidInput(MethodArgumentNotValidException exception) {
         return ResponseEntity.badRequest()

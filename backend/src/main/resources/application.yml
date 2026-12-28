@@ -1,4 +1,18 @@
 spring:
+  mail:
+    host: ${CAMPUSMARKET_SMTP_HOST:smtp.qq.com}
+    port: ${CAMPUSMARKET_SMTP_PORT:465}
+    username: ${CAMPUSMARKET_SMTP_USERNAME:}
+    password: ${CAMPUSMARKET_SMTP_AUTH_CODE:}
+    default-encoding: UTF-8
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.ssl.enable]": true
+      "[mail.smtp.ssl.checkserveridentity]": true
+      "[mail.smtp.connectiontimeout]": 3000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+      "[mail.debug]": false
   application:
     name: campusmarket-backend
   datasource:
@@ -6,9 +20,41 @@ spring:
     username: ${DB_USERNAME:campus_market}
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 60MB
 
 server:
   port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: JSESSIONID
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+m01:
+  smtp:
+    enabled: ${M01_SMTP_ENABLED:false}
+    from: ${CAMPUSMARKET_SMTP_FROM:${CAMPUSMARKET_SMTP_USERNAME:}}
+  code-source-limit: ${M01_CODE_SOURCE_LIMIT:5}
+  allowed-email-domains: ${CAMPUSMARKET_ALLOWED_EMAIL_DOMAINS:mail.szpu.edu.cn}
+  verification-secret: ${M01_VERIFICATION_SECRET:}
+  mock-mail-enabled: ${M01_MOCK_MAIL_ENABLED:false}
+  mock-mailbox-dir: ${M01_MOCK_MAILBOX_DIR:./target/m01-mailbox}
+  upload-dir: ${campusmarket.upload-dir}
+m02:
+  # Retain this setting as the standalone fallback; ABC also resolves its legacy value into the shared root.
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  dev-auth: false
+
+campusmarket:
+  # UPLOAD_DIR is canonical; m02.upload-dir remains supported for B standalone runs.
+  upload-dir: ${UPLOAD_DIR:${m02.upload-dir:./uploads}}
 
 logging:
   level:

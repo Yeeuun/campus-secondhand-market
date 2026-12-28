@@ -1,0 +1,107 @@
+# Linux / 云主机线路
+#
+# 启动：
+#   cp deploy/docker/.env.example deploy/docker/.env   # 填好密码与域名
+#   docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env up -d --build
+#
+# 数据库结构：首次启动时由 initdb/ 里的脚本自动建库（挂到 /docker-entrypoint-initdb.d）。
+#   01_schema.sql       结构基线（22 表 + schema_version），幂等
+#   02_config_seed.sql  必需配置（分类字典、管理员账号），幂等
+#   注意 initdb 只在数据卷为空时执行一次；之后的结构变更用 deploy/db-apply.ps1 增量应用。
+
+name: campusmarket
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      # 2C4G 机器上的保守值，避免 MySQL 吃满内存被 OOM
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=120
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-campus_market_sprint2}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    # 不对外暴露 3306，只有 backend 容器能访问
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://db:3306/${DB_NAME:-campus_market_sprint2}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      M01_VERIFICATION_SECRET: ${M01_VERIFICATION_SECRET}
+      SPRING_PROFILES_ACTIVE: prod
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      M01_MOCK_MAIL_ENABLED: ${M01_MOCK_MAIL_ENABLED:-false}
+      M01_SMTP_ENABLED: ${M01_SMTP_ENABLED:-false}
+      CAMPUSMARKET_SMTP_HOST: ${CAMPUSMARKET_SMTP_HOST:-smtp.qq.com}
+      CAMPUSMARKET_SMTP_PORT: ${CAMPUSMARKET_SMTP_PORT:-465}
+      CAMPUSMARKET_SMTP_USERNAME: ${CAMPUSMARKET_SMTP_USERNAME:-}
+      CAMPUSMARKET_SMTP_AUTH_CODE: ${CAMPUSMARKET_SMTP_AUTH_CODE:-}
+      CAMPUSMARKET_SMTP_FROM: ${CAMPUSMARKET_SMTP_FROM:-}
+      CAMPUSMARKET_ALLOWED_EMAIL_DOMAINS: ${CAMPUSMARKET_ALLOWED_EMAIL_DOMAINS:-mail.szpu.edu.cn}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  # 静态站 + 同源反代；只在内网可达，对外由 caddy 暴露
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    expose:
+      - "8081"
+      - "8082"
+
+  # 对外唯一入口：自动申请并续期 Let's Encrypt 证书
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      USER_DOMAIN: ${USER_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile.docker:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  db_data:
+  uploads:
+  caddy_data:
+  caddy_config:
