@@ -22,9 +22,9 @@ let categories = [
 ]
 
 let users = [
-  { id: 18, name: '王同学', email: '240010188@mail.szpu.edu.cn', status: 'active', reports: 3, joinedAt: '2026-11-30' },
-  { id: 21, name: '陈同学', email: '240010211@mail.szpu.edu.cn', status: 'active', reports: 0, joinedAt: '2026-12-01' },
-  { id: 28, name: '周同学', email: '240010228@mail.szpu.edu.cn', status: 'banned', reports: 2, joinedAt: '2026-12-02' },
+  { id: 18, name: '王同学', email: 'demo-user-18@mail.szpu.edu.cn', status: 'active', reports: 3, joinedAt: '2026-11-30' },
+  { id: 21, name: '陈同学', email: 'demo-user-21@mail.szpu.edu.cn', status: 'active', reports: 0, joinedAt: '2026-12-01' },
+  { id: 28, name: '周同学', email: 'demo-user-28@mail.szpu.edu.cn', status: 'banned', reports: 2, joinedAt: '2026-12-02' },
 ]
 
 let auditLogs = [
